@@ -47,6 +47,7 @@ fn fake_user(id: i64) -> AuthUser {
         book_detail_scroll_stops: false,
         stack_series: false,
         share_stats: true,
+        others_highlights: Default::default(),
         stats_exclusions: Default::default(),
         session_id: 1,
         session_kind: SessionKind::Bearer,

@@ -126,6 +126,42 @@ async fn a_position_save_just_past_a_shared_highlight_unlocks_it() {
 }
 
 #[tokio::test]
+async fn book_shared_notes_with_through_unlocks_to_the_screen_and_saves_nothing() {
+    let (app, _, pool) = fixture().await;
+    let (_, author) = reader(&pool, "author").await;
+    let (_, other) = reader(&pool, "other").await;
+    let (uuid, tmp) = seed_book(&pool).await;
+    let uri = format!("/api/books/{uuid}/notes/quoted");
+    let body = Some(quoted("MARK1", "everyone"));
+    let res = send(&app, "POST", &uri, &author, body).await;
+    assert_eq!(res.status(), StatusCode::CREATED);
+
+    let notes = format!("/api/books/{uuid}/shared-notes");
+    let through = |offset: i64| format!("{notes}?through=epubcfi(/6/4!/4/2/1:{offset})");
+    for (uri, unlocked, locked) in [
+        (through(604), 0, 1),
+        (through(605), 1, 0),
+        (format!("{}&file_id=999", through(605)), 0, 1),
+        (notes.clone(), 0, 1),
+    ] {
+        let res = send(&app, "GET", &uri, &other, None).await;
+        assert_eq!(res.status(), StatusCode::OK);
+        let seen: SharedNotes = body_json(res).await;
+        assert_eq!(
+            (seen.notes.len(), seen.locked_count),
+            (unlocked, locked),
+            "{uri}"
+        );
+    }
+    let rows: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM reading_progress")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(rows, 0, "asking with a screen saves no position");
+    let _ = std::fs::remove_dir_all(tmp);
+}
+
+#[tokio::test]
 async fn quoted_note_answers_400_for_a_quote_not_in_the_chapter() {
     let (app, _, pool) = fixture().await;
     let (_, author) = reader(&pool, "author").await;

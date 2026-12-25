@@ -6,7 +6,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::ViewFilters;
+use crate::{OthersHighlights, ViewFilters};
 
 // A safe projection of a `users` row: no password field ever crosses the wire.
 /// A user account: who it is, what it may do, and its saved preferences. It never
@@ -57,6 +57,10 @@ pub struct UserSummary {
     /// default.
     #[serde(default = "share_stats_default")]
     pub share_stats: bool,
+    /// Whose shared highlights the EPUB reader marks on the page: `none`, `clubs` or
+    /// `everyone`, the default. The reader applies it; no route filters by it.
+    #[serde(default)]
+    pub others_highlights: OthersHighlights,
     /// Books matching this filter are left out of the user's reading stats. An empty
     /// filter leaves nothing out.
     #[serde(default)]
@@ -427,6 +431,16 @@ mod tests {
         )
         .unwrap();
         assert!(v.share_stats);
+    }
+
+    #[test]
+    fn user_summary_deserializes_payload_missing_others_highlights_as_everyone() {
+        let v: UserSummary = serde_json::from_str(
+            r#"{"id":1,"username":"alice","is_admin":false,
+                "can_upload":false,"can_edit":false,"can_download":true}"#,
+        )
+        .unwrap();
+        assert_eq!(v.others_highlights, OthersHighlights::Everyone);
     }
 
     // Payloads from a pre-0088 server lack `client`. The default must name the

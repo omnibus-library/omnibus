@@ -1,8 +1,8 @@
 //! Per-account preferences: Kindle email, hidden formats, book-detail
-//! scroll-stops, Stack series, share stats, and the stats exclusion rule — each
+//! scroll-stops, Stack series, share stats, whose highlights the reader marks, and the stats exclusion rule, each
 //! read back through `get_user_by_id`.
 
-use omnibus_shared::{FilterClause, FilterField, FilterMode, ViewFilters};
+use omnibus_shared::{FilterClause, FilterField, FilterMode, OthersHighlights, ViewFilters};
 
 use super::super::*;
 use crate::auth::test_support::pool;
@@ -249,4 +249,28 @@ async fn set_stats_exclusions_rejects_a_status_clause() {
     assert!(matches!(err, AuthError::Validation(ref m) if m.contains("reading status")));
     let reloaded = get_user_by_id(&p, u.id).await.unwrap().unwrap();
     assert!(reloaded.stats_exclusions.is_empty());
+}
+
+#[tokio::test]
+async fn set_others_highlights_round_trips_and_touches_only_that_reader() {
+    let p = pool().await;
+    let u = create_user(&p, "reader", "hunter2-real-long")
+        .await
+        .unwrap();
+    set_registration_enabled(&p, true).await.unwrap();
+    let other = create_user(&p, "other", "hunter2-real-long").await.unwrap();
+    assert_eq!(u.others_highlights, OthersHighlights::Everyone);
+
+    for whose in [
+        OthersHighlights::None,
+        OthersHighlights::Clubs,
+        OthersHighlights::Everyone,
+        OthersHighlights::None,
+    ] {
+        set_others_highlights(&p, u.id, whose).await.unwrap();
+        let saved = get_user_by_id(&p, u.id).await.unwrap().unwrap();
+        assert_eq!(saved.others_highlights, whose);
+    }
+    let untouched = get_user_by_id(&p, other.id).await.unwrap().unwrap();
+    assert_eq!(untouched.others_highlights, OthersHighlights::Everyone);
 }

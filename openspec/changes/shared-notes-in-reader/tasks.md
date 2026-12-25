@@ -2,16 +2,16 @@
 
 ## 1. Server: highlights up to the screen, and whose highlights show (#3372)
 
-- [ ] 1.1 Add optional `through` (CFI) and `file_id` to `GET /api/books/{uuid}/shared-notes`. Gating takes the larger of the saved reach and `through`'s floored basis points, only when `file_id` is the book's text source, and writes no progress. Verify with `db/src/shared_notes/tests/` tests:
+- [x] 1.1 Add optional `through` (CFI) and `file_id` to `GET /api/books/{uuid}/shared-notes`. Gating also unlocks highlights that end at or before `through`, compared to the character, only when `file_id` is left out or is the book's text source, and writes no progress. Verify with `db/src/shared_notes/tests/` tests:
   - `through` past a shared highlight unlocks it
-  - one past `through` stays locked and counted
+  - one past `through` stays locked and counted, and one ending on its last character unlocks
   - `through` with another file's id is ignored
   - no `reading_progress` row changes
 
   Also verify with a REST test in `server/src/backend/shared_notes` tests.
-- [ ] 1.2 Update the `SharedNote.epub_cfi_range` doc in `shared/src/shared_notes.rs`, which now says it is for ordering only, to say it places the highlight in the EPUB reader. Verify by reading the regenerated OpenAPI description.
-- [ ] 1.3 Add migration `NNNN_users_others_highlights.sql` (rule 06, numbered after `exact-shared-note-unlock`'s), `POST /api/account/others-highlights`, and `UserSummary.others_highlights`, an enum of `none`, `clubs` and `everyone`. Verify with `server/src/backend/account` tests that it defaults to `everyone`, each value persists, `/api/auth/me` returns it, an unknown value gets a 4xx, and an unauthenticated call gets 401.
-- [ ] 1.4 Run `just openapi-gen` and commit `openapi/openapi.json`. Verify that the OpenAPI staleness test passes.
+- [x] 1.2 Update the `SharedNote.epub_cfi_range` doc in `shared/src/shared_notes.rs`, which now says it is for ordering only, to say it places the highlight in the EPUB reader. Verify by reading the regenerated OpenAPI description.
+- [x] 1.3 Add migration `NNNN_users_others_highlights.sql` (rule 06, numbered after `exact-shared-note-unlock`'s), `POST /api/account/others-highlights`, and `UserSummary.others_highlights`, an enum of `none`, `clubs` and `everyone`. Verify with `server/src/backend/account` tests that it defaults to `everyone`, each value persists, `/api/auth/me` returns it, an unknown value gets a 4xx, and an unauthenticated call gets 401.
+- [x] 1.4 Run `just openapi-gen` and commit `openapi/openapi.json`. Verify that the OpenAPI staleness test passes.
 
 ## 2. Web reader (#3373)
 

@@ -191,7 +191,8 @@ No single module owns these, so a change to any one surface has to keep them:
   is a plain 404, and the `clubs_enabled` switch answers `clubs_disabled`), and
   every read of another reader's highlight goes through `db::shared_notes`'s
   gate, which unlocks a note only once the reader's floored place passes its
-  rounded-up one. Kobo and KOReader feeds stay filtered to the owner, and an
+  rounded-up one, or, for the EPUB reader alone, once it is on the page showing.
+  Kobo and KOReader feeds stay filtered to the owner, and an
   audience change never touches `annotations.updated_at`, so devices never see
   a share as an edit.
 - **Optional binaries.** Calibre and kepubify degrade rather than fail the

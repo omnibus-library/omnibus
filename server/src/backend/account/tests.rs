@@ -1,6 +1,6 @@
 //! Tests for the account preferences: hidden formats (set/normalize/validate
 //! via `POST /api/account/hidden-formats`), the book-detail scroll-stops,
-//! Stack series, and share-stats switches, and the stats exclusion filter. The `/api/auth/me` round trip is
+//! Stack series, and share-stats switches, whose highlights the reader marks, and the stats exclusion filter. The `/api/auth/me` round trip is
 //! covered in `crate::auth::handlers::tests` (the route lives on that router).
 
 use axum::{
@@ -13,7 +13,7 @@ use tower::ServiceExt;
 
 use omnibus_db::{self as db, auth::SessionKind};
 use omnibus_shared::{
-    FilterClause, FilterField, FilterMode, StatsSummary, UserSummary, ViewFilters,
+    FilterClause, FilterField, FilterMode, OthersHighlights, StatsSummary, UserSummary, ViewFilters,
 };
 
 use crate::auth::test_support as auth_test_support;
@@ -219,6 +219,7 @@ async fn post_stack_series_returns_500_when_the_db_is_unavailable() {
         book_detail_scroll_stops: false,
         stack_series: false,
         share_stats: true,
+        others_highlights: Default::default(),
         stats_exclusions: Default::default(),
         session_id: 1,
         session_kind: SessionKind::Bearer,
@@ -317,6 +318,7 @@ async fn post_share_stats_returns_500_when_the_db_is_unavailable() {
         book_detail_scroll_stops: false,
         stack_series: false,
         share_stats: true,
+        others_highlights: Default::default(),
         stats_exclusions: Default::default(),
         session_id: 1,
         session_kind: SessionKind::Bearer,
@@ -327,6 +329,74 @@ async fn post_share_stats_returns_500_when_the_db_is_unavailable() {
     let res = post_share_stats(user, State(state), Json(SetShareStats { enabled: false })).await;
 
     assert_eq!(res.status(), StatusCode::INTERNAL_SERVER_ERROR);
+}
+
+#[tokio::test]
+async fn post_others_highlights_starts_on_everyone_and_returns_each_choice_on_me() {
+    let (app, state, pool) = fixture().await;
+    let user = auth_test_support::create_user(&pool, "reader").await;
+    let token = auth_test_support::bearer_token(&pool, user.id).await;
+    assert_eq!(
+        me(&state, &token).await.others_highlights,
+        OthersHighlights::Everyone
+    );
+
+    for (value, saved) in [
+        ("none", OthersHighlights::None),
+        ("clubs", OthersHighlights::Clubs),
+        ("everyone", OthersHighlights::Everyone),
+    ] {
+        let response = app
+            .clone()
+            .oneshot(post_json(
+                "/api/account/others-highlights",
+                &token,
+                serde_json::json!({ "others_highlights": value }),
+            ))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(me(&state, &token).await.others_highlights, saved);
+    }
+}
+
+#[tokio::test]
+async fn post_others_highlights_refuses_an_unknown_value_and_an_anonymous_caller() {
+    let (app, state, pool) = fixture().await;
+    let user = auth_test_support::create_user(&pool, "reader").await;
+    let token = auth_test_support::bearer_token(&pool, user.id).await;
+    db::auth::set_others_highlights(&pool, user.id, OthersHighlights::None)
+        .await
+        .unwrap();
+
+    for (token, body, status) in [
+        (
+            token.as_str(),
+            serde_json::json!({ "others_highlights": "friends" }),
+            StatusCode::UNPROCESSABLE_ENTITY,
+        ),
+        (
+            token.as_str(),
+            serde_json::json!({}),
+            StatusCode::UNPROCESSABLE_ENTITY,
+        ),
+        (
+            "not-a-token",
+            serde_json::json!({ "others_highlights": "clubs" }),
+            StatusCode::UNAUTHORIZED,
+        ),
+    ] {
+        let response = app
+            .clone()
+            .oneshot(post_json("/api/account/others-highlights", token, body))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), status);
+    }
+    assert_eq!(
+        me(&state, &token).await.others_highlights,
+        OthersHighlights::None
+    );
 }
 
 fn sports_clause() -> serde_json::Value {
@@ -508,6 +578,7 @@ async fn post_stats_exclusions_returns_500_when_the_db_is_unavailable() {
         book_detail_scroll_stops: false,
         stack_series: false,
         share_stats: true,
+        others_highlights: Default::default(),
         stats_exclusions: Default::default(),
         session_id: 1,
         session_kind: SessionKind::Bearer,

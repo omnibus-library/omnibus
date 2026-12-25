@@ -57,7 +57,9 @@ precision its device reported, and is NULL when that was a whole percent (Kobo,
 the KOReader plugin), which then counts as that percent and no further. A write
 with no basis points clears the stored ones, which could be further on. A note
 whose place can't be worked out yet stays unplaced and locked, never parked at
-a guess. `shared_notes::gating` is the only read of other readers' notes;
+a guess. The EPUB reader may name where its screen ends (`through`): notes up to
+there, to the character, join that one answer, since the page already shows the
+words. Nothing is saved from it, and no other surface may pass it. `shared_notes::gating` is the only read of other readers' notes;
 a new surface calls it rather than filtering on its own.
 
 ## The boundary is cheap on purpose

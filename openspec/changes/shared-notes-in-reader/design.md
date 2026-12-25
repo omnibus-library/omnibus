@@ -27,7 +27,8 @@
 
 ### The EPUB reader asks for highlights up to its screen, and the server stores nothing
 
-- **The request.** `GET /api/books/{uuid}/shared-notes` gains optional `through` (the end-of-screen CFI) and `file_id` (the EPUB the reader has open). When the request has both and `file_id` is the book's text source, the reach is the larger of the saved reach and `floor(fraction_at(through) × 10000)`. Otherwise the reach is the saved reach alone.
+- **The request.** `GET /api/books/{uuid}/shared-notes` gains optional `through` (the end-of-screen CFI) and `file_id` (the EPUB the reader has open, left out for the default one, as on `/api/ebooks/{uuid}/file`). When that file is the book's text source, highlights up to `through` are unlocked too. Otherwise the saved reach alone counts.
+- **To the character at the screen's end.** A basis point is 50 to 150 characters, so comparing rounded places would leave a highlight on the screen's last line or two unmarked until the reader turned the page and came back. Stored basis points settle every highlight except those within one of the screen's end, and the server walks those to compare exact characters.
 - **The server stores nothing.** It writes no progress from the request. The book page, the club page and MCP never pass `through`.
 - **Trust.** A client can name any CFI, but the answer reaches only that reader. Jumping to that page would show them the same highlights, so no spoiler reaches anyone else.
 

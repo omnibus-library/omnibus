@@ -7,6 +7,8 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::OthersHighlights;
+
 /// The formats to hide from your library view.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
@@ -39,6 +41,13 @@ pub struct SetStackSeries {
 pub struct SetShareStats {
     /// `true` shares your stats with the household; `false` keeps them to yourself.
     pub enabled: bool,
+}
+
+/// Whose shared highlights the EPUB reader marks on the page.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+pub struct SetOthersHighlights {
+    pub others_highlights: OthersHighlights,
 }
 
 /// Your display name.
