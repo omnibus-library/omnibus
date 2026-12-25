@@ -282,14 +282,36 @@ export class WebGluePage extends BasePage {
     await this.page.touchscreen.tap(at.x, at.y);
   }
 
-  /** Presses on `from`, drags to `to` and lets go. */
+  /**
+   * Presses on `from`, drags to `to` and lets go. Over CDP: Playwright's own
+   * `mouse.move` never returns from a drag inside a frame that may not run scripts.
+   */
   async dragAcross(id: string, from: string, to: string): Promise<void> {
     const start = await this.wordPoint(id, from);
     const end = await this.wordPoint(id, to);
-    await this.page.mouse.move(start.x, start.y);
-    await this.page.mouse.down();
-    await this.page.mouse.move(end.x, end.y, { steps: 8 });
-    await this.page.mouse.up();
+    const cdp = await this.page.context().newCDPSession(this.page);
+    const send = (type: string, at: Point, buttons: number) =>
+      cdp.send("Input.dispatchMouseEvent", {
+        type: type as "mousePressed",
+        x: at.x,
+        y: at.y,
+        button: "left",
+        buttons,
+        clickCount: type === "mouseMoved" ? 0 : 1,
+      });
+    await send("mousePressed", start, 1);
+    for (const part of [0.25, 0.5, 0.75, 1]) {
+      await send(
+        "mouseMoved",
+        {
+          x: start.x + (end.x - start.x) * part,
+          y: start.y + (end.y - start.y) * part,
+        },
+        1,
+      );
+    }
+    await send("mouseReleased", end, 0);
+    await cdp.detach();
   }
 
   /** Every tap on a line the glue has reported; null for one elsewhere with a list open. */

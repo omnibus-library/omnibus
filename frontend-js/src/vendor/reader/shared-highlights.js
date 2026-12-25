@@ -32,9 +32,9 @@
   var SVG = "http://www.w3.org/2000/svg";
   var WORD_CHARACTER = /[\p{L}\p{N}]/u;
   // Soft hyphens and zero-width characters, which a stored passage may or may not hold.
-  var INVISIBLE = /[\s­​-‍⁠﻿]+/g;
+  var INVISIBLE = /[\s\u00ad\u200b-\u200d\u2060\ufeff]+/g;
 
-  // ── Text ──────────────────────────────────────────────────────────
+  // Text.
 
   function display(el) {
     var win = el.ownerDocument.defaultView;
@@ -133,14 +133,14 @@
       });
       return words;
     }
-    var each = /[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)*/gu;
+    var each = /[\p{L}\p{N}]+(?:['\u2019][\p{L}\p{N}]+)*/gu;
     for (var m = each.exec(text); m; m = each.exec(text)) {
       words.push([m.index, m.index + m[0].length]);
     }
     return words;
   }
 
-  // ── Ranges ────────────────────────────────────────────────────────
+  // Ranges.
 
   // Whether `a`'s start (or end) comes before `b`'s, for two ranges of one document.
   function startsBefore(a, b) {
@@ -222,7 +222,7 @@
     return rows;
   }
 
-  // ── Passages ──────────────────────────────────────────────────────
+  // Passages.
 
   // Offset in a line's text of a place inside the line.
   function offsetIn(starts, length, container, offset, atEnd) {
@@ -303,7 +303,7 @@
       });
   }
 
-  // ── The layer ─────────────────────────────────────────────────────
+  // The layer.
 
   function shape(name, attributes) {
     var el = document.createElementNS(SVG, name);

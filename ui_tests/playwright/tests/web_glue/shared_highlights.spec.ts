@@ -65,7 +65,11 @@ test.describe("others' highlights on the web reader's page", () => {
     test("draw a row of dots under each row of the words and nowhere else", async ({
       webGluePage,
     }) => {
-      const quote: Quote = { id: "three", from: "I measured", to: "the same" };
+      const quote: Quote = {
+        id: "three",
+        from: "I measured",
+        to: "beside it.",
+      };
       await show(webGluePage, [quote]);
 
       const [line, ...others] = await webGluePage.drawnLines();

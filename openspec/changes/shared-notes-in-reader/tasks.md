@@ -15,11 +15,11 @@
 
 ## 2. Web reader (#3373)
 
-- [ ] 2.1 In the web glue, add `setSharedHighlights` and `clearSharedHighlights`. They drop highlights whose text doesn't match, join those that overlap or touch into lines, and draw one neutral dotted line for each in an `omn-shared` layer of their own, never through `rendition.annotations`. Add `sharedHighlightsAt`, which groups a line's notes by passage, and `__omnibusOnSharedHighlightTap`. Verify with `pages/Reader/epubGlue.test.ts` cases for:
+- [x] 2.1 Write `shared-highlights.js` beside the web glue: it drops highlights whose text doesn't match, joins those that overlap or touch into lines, draws one neutral dotted line for each in an `omn-shared` layer of its own, never through `rendition.annotations`, and answers a hit test with the line's notes grouped by passage. In the web glue, add `setSharedHighlights`, `clearSharedHighlights`, `openSharedHighlight` and `__omnibusOnSharedHighlightTap`, and send the page's end with each relocate. Verify with `ui_tests/playwright/tests/web_glue/shared_highlights.spec.ts` cases for:
   - partial, nested, touching and separate highlights
-  - passages one word apart, four words apart, and a single word inside a phrase
+  - passages three words apart, four words apart, and a single word inside a phrase
   - a highlight whose text doesn't match
-  - a drag, a double-click and a tap that clears a selection, none of which reports a tap on the mark
+  - a drag, a double-click and a click that clears a selection, none of which reports a tap on the mark
   - a mark on exactly the reader's own highlighted range, where opening and closing the list, and recolouring or deleting the highlight, leave the other in place
 - [ ] 2.2 Add a `useSharedHighlights` hook in `pages/Reader/`. It fetches on open and when the screen end passes the furthest fetched `through`, sends `file_id`, keeps the CFI, makes no request when the reader chose "None", keeps only club highlights for "Book clubs", and stays silent on failure. Verify with a vitest unit test of the fetch policy and the filter and a `Reader.sharing.stories.tsx` story asserting the page renders before shared highlights arrive.
 - [ ] 2.3 Add `SharedHighlightsPopover`. It lists the line's notes by passage, each with its author, its clubs or "Everyone", and the assistant mark. The line of names comes next, then the reader's own note. It scrolls when it is too tall and docks at the foot below 720 px, and the glue tints the whole line while it is open. Verify with Storybook `play` tests for one passage, several passages, names only, eight readers with the reader's own note, and the narrow width.
@@ -30,7 +30,7 @@
 
 ## 3. iOS reader (#3374)
 
-- [ ] 3.1 In the iOS glue, add the same `setSharedHighlights`, `clearSharedHighlights` and `sharedHighlightsAt`, in the same separate layer, with the dotted line below the solid line that marks the reader's own note. Verify with `ui_tests/playwright/tests/ios_glue/` specs (rule 04b) for the joining, the passage grouping from 2.1's cases, the text match, both lines showing on a highlight with a note, two users on the same range not colliding, and a hold on a mark starting a selection without reporting a tap.
+- [ ] 3.1 Copy `shared-highlights.js` beside the iOS glue, unchanged, with a test that the two files match, and wire it in as on the web, with the dotted line below the solid line that marks the reader's own note. Verify with a `ui_tests/playwright/tests/ios_glue/` spec (rule 04b) for both lines showing on a highlight with a note, two users on the same range not colliding, a tap on a mark reporting its line with the reader's own highlight, and a hold on a mark starting a selection without reporting a tap.
 - [ ] 3.2 Add the shared highlights fetch in `ReaderView.swift` / `ReaderWebView.swift`, sending the screen end from the relocate payload and `file_id`. It goes through `APIClient`, never the outbox, never blocks, stores nothing, and doesn't run when the reader chose "None". "Book clubs" keeps only club highlights. Keep the CFI in `SharedNote` decoding. Verify with `omnibusTests` unit tests of the fetch policy, the filter and the decoding.
 - [ ] 3.3 Make `AnnotationMenu.swift` list the line's notes by passage, then the line of names, in a scroll view. Keep the reader's own note, colours and actions below it, always in view. Verify with an `omnibusTests` model test and an `ios-validate` tour of the tap states from the comps, Eight Readers and Selecting Over A Mark included.
 - [ ] 3.4 Add the "Others' highlights" choice of None, Book clubs and Everyone in `ReaderSettingsSheet.swift` and in `UserSettingsSection.swift`. Changing it offline fails with the usual message. Verify with `omnibusTests` tests of the setting round-trip.

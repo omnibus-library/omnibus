@@ -21,7 +21,7 @@
 - Android, any change to the unlock rule outside the EPUB reader (`exact-shared-note-unlock`), sharing defaults, replies, notifications, a list of others' highlights inside the EPUB reader, or an admin switch.
 - The wording in the shipped apps, which is #3395.
 - Which taps turn the page. On iOS, a tap on a highlight near the edge opens it instead, and a tap on a mark does the same.
-- Bringing the two glues back in line with each other. Each gets the same feature.
+- Bringing the two glues back in line with each other.
 
 ## Decisions
 
@@ -47,8 +47,10 @@
 
 ### A separate mark layer in each glue
 
-Both glues gain `setSharedHighlights(highlights)` and `clearSharedHighlights()`. They take `{id, cfi, createdAt, text, hasNote}` and never touch the reader's own highlight store. For the rendered section, the glue:
-1. Resolves each highlight's range and drops any whose normalised text, with whitespace collapsed, doesn't match `text`.
+The joining, the text match, the passage grouping, the drawing and the hit test live in one script, `shared-highlights.js`, with an identical copy beside each glue and a test that the two match. Each glue only says when to draw and when a tap happened.
+
+Both glues gain `setSharedHighlights(highlights)`, `clearSharedHighlights()` and `openSharedHighlight(id)`, which tints a line while its list is open. They take `{id, cfi, createdAt, text, hasNote}` and never touch the reader's own highlight store. For the rendered section, the glue:
+1. Resolves each highlight's range and drops any whose text doesn't match `text`, ignoring spacing, capitals and invisible characters, which differ by how the passage was copied.
 2. Joins ranges that overlap, or that have no word between them, into lines.
 3. Draws each line in its own SVG layer (`omn-shared`) over the section, built from the line's text rectangles, never through `rendition.annotations`. Adding, recolouring or removing the reader's own highlight on the same range then can't touch a mark, and a mark can't touch it.
 
@@ -64,7 +66,7 @@ Both glues gain `setSharedHighlights(highlights)` and `clearSharedHighlights()`.
 
 ### Taps
 
-The glue gains a hit test, `sharedHighlightsAt(point)`. It returns null off a line. On a line it returns:
+The script's hit test, `at(x, y)`, returns null off a line. On a line it returns:
 - the ids of every highlight on that line
 - `passages`, in list order, each with its words and the ids of its highlights that have a note
 - the reader's own highlight under the point, when there is one
@@ -72,7 +74,7 @@ The glue gains a hit test, `sharedHighlightsAt(point)`. It returns null off a li
 The glue does the grouping because it holds the page's text. A passage starts with the oldest ungrouped highlight that has a note. A later one joins the oldest passage whose first highlight starts within three words of its own, ends within three words of its own, and shares at least half the words of the longer of the two. `Intl.Segmenter` counts the words, so the rule also works for books in languages written without spaces. The three words and the half are named constants, since they are first guesses.
 
 - **iOS:** `annotationAtHostPoint` returns this result along with the reader's own highlight. `AnnotationMenu` lists the others' notes in a scroll view above the reader's own note, colours and actions, which stay outside it.
-- **Web:** the glue reports a tap through a new `__omnibusOnSharedHighlightTap`, and a new `SharedHighlightsPopover` lists the others' notes, then the reader's own. It sits beside `SelectionPopover.tsx`, uses its material, and docks at the foot below 720 px.
+- **Web:** the glue reports a tap through a new `__omnibusOnSharedHighlightTap`, and a tap elsewhere while a list is open, and a new `SharedHighlightsPopover` lists the others' notes, then the reader's own. It sits beside `SelectionPopover.tsx`, uses its material, and docks at the foot below 720 px.
 - **Both:** while the list is open, the glue tints the whole line in the same neutral colour, in the marks' own layer, so closing the list never removes the reader's own highlight.
 
 *Alternative:* list only the highlights covering the tapped word. Rejected because every mark is one colour, so two taps on the same line would give different lists with nothing on the page to say why.
@@ -82,7 +84,7 @@ The glue does the grouping because it holds the page's text. A passage starts wi
 Marks take no pointer events of their own. The glue hit-tests a finished tap or click, so holding and dragging reach the text as they do today.
 
 - **iOS:** a mark is one more thing for `annotationAtHostPoint` to find, after the hold check. A hold sets `skipTap` before the lift, so it starts a selection and never opens the list.
-- **Web, with a mouse:** the glue ignores a click that ends with text selected, which covers dragging. A double-click starts with a click, so the glue waits 250 ms before it reports a click on a mark, and drops it when a second click follows. When a slower second click selects a word after the list has opened, the selection closes the list.
+- **Web, with a mouse:** the glue ignores a click that ends with text selected, which covers dragging, and one that clears a selection. A double-click starts with a click, so the glue waits 250 ms before it reports a click on a mark, and drops it when a second click follows. When a slower second click selects a word after the list has opened, the selection closes the list.
 - **Web, on a touch screen:** a tap that clears a selection only clears it, using the `hadSel` check that already guards page turns.
 
 *Alternative:* open the list on the first click and close it on the second. Rejected because the list would flash each time a reader double-clicks a word.
@@ -115,7 +117,7 @@ Marks take no pointer events of their own. The glue hit-tests a finished tap or 
 - **[Trade-off]** One very long highlight joins every highlight inside it into one line, so a tap there opens a long list. The passage under the tap comes first, and the list scrolls.
 - **[Trade-off]** The page never shows how many readers highlighted a line, or where one highlight ends inside it. The list shows both.
 - **[Trade-off]** With a mouse, the list opens a quarter of a second after the click, because the glue has to rule out a double-click first.
-- **[Risk]** The two glues drift further apart. Both get the same function names, and Playwright tests each one, the iOS glue in `ui_tests/playwright/tests/ios_glue/` (rule 04b) and the web glue in the reader flow.
+- **[Risk]** The two copies of `shared-highlights.js` drift apart. A test compares them, and Playwright drives each through its own glue, in `ui_tests/playwright/tests/web_glue/` and `tests/ios_glue/` (rule 04b).
 
 ## Migration Plan
 
