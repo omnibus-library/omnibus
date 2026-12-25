@@ -24,6 +24,7 @@ import { MaintenanceCard } from "./MaintenanceCard";
 import { McpCard } from "./McpCard";
 import { MetadataOrderCard } from "./MetadataOrderCard";
 import { NotificationConnectionsCard } from "./NotificationConnectionsCard";
+import { OmnisyncCard } from "./OmnisyncCard";
 import { PublicReviewsCard } from "./PublicReviewsCard";
 import { PublicUrlCard } from "./PublicUrlCard";
 import { PublicUrlNote } from "./PublicUrlNote";
@@ -40,6 +41,7 @@ function Maintenance() {
   return (
     <>
       <MaintenanceCard />
+      <OmnisyncCard />
       <RecentTasksCard />
     </>
   );

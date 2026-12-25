@@ -177,6 +177,39 @@ const FIXTURES: AudiobookInput[] = [
     track: 1,
     frames: 1150,
   },
+
+  // Omnisync, RESERVED for the omnisync_*.spec.ts files (see
+  // tests/fixtures/omnisync_books.ts). "Word for Word" auto-attaches to its
+  // EPUB; ~30s, so every word the stub aligner times lands inside it. "Read
+  // Again" is a second complete narration of that book: its own title and
+  // artist keep it from attaching (a book takes one MP3 that way), and the
+  // `omnisyncBook` fixture merges it in. "The Patient Queue" attaches to its
+  // EPUB and is matched first, so the other book waits behind it. All three
+  // artists appear in no other fixture.
+  {
+    filename: "kathleen_booth_solo/word_for_word.mp3",
+    title: "Word for Word",
+    artist: "Kathleen Booth",
+    album: "Word for Word",
+    track: 1,
+    frames: 1150,
+  },
+  {
+    filename: "evelyn_berezin_solo/word_for_word_read_again.mp3",
+    title: "Word for Word, Read Again",
+    artist: "Evelyn Berezin",
+    album: "Word for Word, Read Again",
+    track: 1,
+    frames: 1150,
+  },
+  {
+    filename: "mary_kenneth_keller_solo/the_patient_queue.mp3",
+    title: "The Patient Queue",
+    artist: "Mary Kenneth Keller",
+    album: "The Patient Queue",
+    track: 1,
+    frames: 80,
+  },
 ];
 
 // ---------------------------------------------------------------------------

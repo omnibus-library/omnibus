@@ -16,6 +16,7 @@ import { useStartRequest } from "../BookRequest/useStartRequest";
 import type { BookDialog } from "./BookDialogs";
 import { ExportMenu } from "./ExportMenu";
 import { type DetailRow, detailRows } from "./identifiers";
+import { OmnisyncStatusLine } from "./OmnisyncStatusLine";
 import { PhysicalCopies, WishlistRow } from "./PhysicalCopies";
 import { alignmentQuery } from "./queries";
 import { SyncLine } from "./SyncLine";
@@ -95,7 +96,7 @@ function Detail({ book, row }: { book: BookDetail; row: DetailRow }) {
   );
 }
 
-/** Each format's own place, linked or not: the lead sentence goes once the formats follow each other. */
+/** Each format's own place, linked or not, and whether they are matched word by word: the lead sentence goes once the formats follow each other. */
 function SyncRow({ book }: { book: BookDetail }) {
   const { link } = useQuery(alignmentQuery(book.uuid)).data ?? {};
   const linked = Boolean(link && !link.stale);
@@ -119,6 +120,7 @@ function SyncRow({ book }: { book: BookDetail }) {
         <ImmersiveGlyph size={18} />
         Immersive
       </ButtonLink>
+      <OmnisyncStatusLine uuid={book.uuid} />
     </div>
   );
 }

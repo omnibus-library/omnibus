@@ -195,6 +195,8 @@ type ConfirmDialogProps = {
   busyLabel: string;
   busy: boolean;
   note?: ReactNode;
+  /** The dismiss button's label, when "Cancel" would read as the destructive action. */
+  dismissLabel?: string;
   onCancel: () => void;
   onConfirm: () => void;
 };
@@ -208,6 +210,7 @@ export function ConfirmDialog({
   busyLabel,
   busy,
   note,
+  dismissLabel = "Cancel",
   onCancel,
   onConfirm,
 }: ConfirmDialogProps) {
@@ -227,7 +230,7 @@ export function ConfirmDialog({
         actions={[
           {
             testId: `${testId}-cancel`,
-            label: "Cancel",
+            label: dismissLabel,
             tone: "ghost",
             disabled: busy,
             onClick: onCancel,

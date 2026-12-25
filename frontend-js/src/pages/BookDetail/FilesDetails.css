@@ -157,6 +157,204 @@
   font: 400 14px / 1.4 var(--sans);
 }
 
+/* Omnisync: its name over the status on the left, an admin's controls on the right, set off from the sync line by a hairline. */
+.bp-omnisync {
+  flex: 1 1 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.bp-omnisync-status {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+.bp-sync-row .bp-omnisync-name {
+  color: var(--ink-0);
+  font: 600 15px / 1.4 var(--sans);
+}
+.bp-omnisync-lines {
+  display: grid;
+  gap: 2px;
+}
+.bp-sync-row .bp-omnisync-line {
+  color: var(--ink-2);
+  font: 400 14px / 1.4 var(--sans);
+  overflow-wrap: anywhere;
+}
+.bp-sync-row .bp-omnisync-line.is-warn {
+  color: var(--bad);
+}
+.bp-omnisync-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.bp-root .bp-files .btn.bp-omnisync-stop {
+  color: var(--bad);
+}
+/* How far a running match is: a hairline of accent across the row. */
+.bp-omnisync-bar {
+  flex: 1 1 100%;
+  appearance: none;
+  height: 3px;
+  border: 0;
+  border-radius: 3px;
+  background: var(--bg-3);
+  overflow: hidden;
+}
+.bp-omnisync-bar::-webkit-progress-bar {
+  background: var(--bg-3);
+}
+.bp-omnisync-bar::-webkit-progress-value {
+  background: var(--accent);
+}
+.bp-omnisync-bar::-moz-progress-bar {
+  background: var(--accent);
+}
+
+/* The generate dialog: two single-choice groups, the cost under a hairline, then the buttons. */
+.mg-modal.bp-os-dialog {
+  width: min(560px, 100%);
+  overflow-y: auto;
+}
+.bp-os-body {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 26px 28px 24px;
+}
+.bp-os-title {
+  margin: 0;
+  font-family: var(--serif);
+  font-weight: 600;
+  font-size: 31px;
+  --lh: 1.1;
+  line-height: var(--lh);
+}
+.bp-os-dialog .bp-os-lede {
+  margin-top: 6px;
+  color: var(--ink-1);
+  font-size: 14px;
+}
+.bp-os-form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.bp-os-groups {
+  display: grid;
+  gap: 18px;
+}
+.bp-os-group {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.bp-os-group legend {
+  margin-bottom: 8px;
+  padding: 0;
+}
+.bp-os-choice {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--ink-0);
+  font-size: 14px;
+  cursor: pointer;
+  transition:
+    border-color 0.15s,
+    background-color 0.15s;
+}
+.bp-os-choice:has(input:checked) {
+  border-color: var(--accent);
+  background: var(--bg-2);
+}
+.bp-os-choice:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.bp-os-choice input {
+  margin: 0;
+  accent-color: var(--accent);
+}
+.bp-os-choice-name {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.bp-os-choice-meta {
+  color: var(--ink-2);
+  font: 400 11px / 1 var(--mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.bp-os-foot {
+  display: grid;
+  gap: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.bp-os-dialog .bp-os-cost {
+  color: var(--ink-2);
+  font-size: 13px;
+}
+.bp-os-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+/* The panel's pill rule reaches into the dialog, which opens inside it; its buttons keep the dialog's own shape, and Generate the primary fill. */
+.bp-root .bp-files .bp-os-dialog .btn {
+  min-height: 36px;
+  border-radius: 10px;
+  font: 500 14px / 1 var(--sans);
+}
+.bp-root .bp-files .bp-os-dialog .btn.primary {
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+.bp-root .bp-files .bp-os-dialog .btn.primary:disabled {
+  opacity: 0.4;
+}
+@media (hover: hover) {
+  .bp-root .bp-files .bp-os-dialog .btn.primary:hover:not(:disabled) {
+    background: color-mix(in oklch, var(--accent) 88%, white);
+    color: var(--accent-ink);
+  }
+}
+.bp-os-dialog .bp-os-error {
+  margin: 0;
+  color: var(--bad);
+  font-size: 13px;
+}
+.bp-os-load-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .bp-os-choice {
+    transition: none;
+  }
+}
+@media (max-width: 720px) {
+  .bp-os-choice {
+    min-height: 44px;
+  }
+}
+
 /* Physical copies: the same rows, on the panel. */
 .bp-copies .bp-panel-title {
   margin-bottom: 4px;

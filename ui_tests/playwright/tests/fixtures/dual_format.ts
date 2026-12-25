@@ -11,7 +11,8 @@
  * library the indexer walks first.
  *
  * `RESUME_PROMPT_BOOK` is the second intentional pair, reserved for
- * `cross_format_prompts.spec.ts`; every other EPUB/audiobook pair is
+ * `cross_format_prompts.spec.ts`, and `fixtures/omnisync_books.ts` holds the
+ * two the Omnisync specs reserve; every other EPUB/audiobook pair is
  * deliberately distinct so the combined library count stays additive.
  */
 export const DUAL_FORMAT_BOOK = {
@@ -22,13 +23,17 @@ export const DUAL_FORMAT_BOOK = {
 } as const;
 
 /**
- * Number of (EPUB, audiobook) fixture pairs that share a normalized
- * (title, author) and therefore auto-attach into ONE combined book. A spec
- * that seeds BOTH libraries and asserts an exact combined total must
- * subtract this from the naive `FIXTURE_BOOKS.length + AUDIOBOOK_BOOK_COUNT`
- * sum — each attached pair is two files but only one book.
+ * How many fixture files end up inside another book rather than as one of
+ * their own. Four (EPUB, audiobook) pairs share a normalized (title, author)
+ * and auto-attach into one combined book each ("Immersive Voyage",
+ * "Parallel Latitudes", and the Omnisync pair "Word for Word" and "The
+ * Patient Queue"); and "Word for Word, Read Again" is its own book until the
+ * Omnisync specs merge it into "Word for Word". A spec that seeds BOTH
+ * libraries must subtract this from the naive
+ * `FIXTURE_BOOKS.length + AUDIOBOOK_BOOK_COUNT` sum. The seeds wait for *at
+ * least* that many books, which holds before the merge and after it.
  */
-export const AUTO_ATTACHED_PAIRS = 2;
+export const AUTO_ATTACHED_PAIRS = 5;
 
 /**
  * The dual-format pair RESERVED for `cross_format_prompts.spec.ts` — that

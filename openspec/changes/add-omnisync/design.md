@@ -17,7 +17,7 @@ See proposal.md for the motivation and specs/omnisync/spec.md for the behavior.
 - **The Files & Details tab** (`pages/BookDetail/FilesDetails.tsx`) already holds the `SyncRow` and `SyncLine` for books with both formats. The generate controls go there.
 - **The worker** (`db/src/worker/`) runs `Task` variants under keyed mutexes and per-kind semaphores. It already shells out to ffmpeg for HLS.
 - **Target hardware** is a NAS-class box with no GPU. A Raspberry Pi 5 is the floor we design for, and a Pi 4 has to work, slowly.
-- **The Phase 0 prototype** (Python, `prototypes/omnisync/`) produced every number below. It is the reference the Rust port must match, not something that ships.
+- **The Phase 0 prototype** (Python, `prototypes/omnisync/` until task 4.6 removed it; it is in git history) produced every number below. It is the reference the Rust port must match, not something that ships.
 
 ## Goals / Non-Goals
 
@@ -66,7 +66,7 @@ It was the fastest and the most accurate candidate (see Benchmarks). The licence
 
 *Alternatives:*
 - **wav2vec2-base-960h** (MIT): 7× slower and slightly less accurate.
-- **Citrinet-512** (CC-BY-4.0): matched it on accuracy and was within 4% on 4-thread speed, but is 149 MB. It stays in the prototype as the fallback if the Conformer misbehaves on ARM.
+- **Citrinet-512** (CC-BY-4.0): matched it on accuracy and was within 4% on 4-thread speed, but is 149 MB. The prototype's Citrinet path, in git history, is the fallback if the Conformer misbehaves on ARM.
 - **MMS_FA:** CC-BY-NC, so unusable, and 6.3× realtime.
 - **The int8 Conformer export** (46 MB): not adopted until it is measured on ARM. int8 was slower and lossy for wav2vec2 on x86.
 
@@ -94,7 +94,11 @@ Every parameter below is the one the prototype validated.
 8. **Search.** A CTC Viterbi over `[blank, t0, blank, t1, …]`:
    - A star token sits at the window start and between sentences, so audio with no text (credits, music) parks there.
    - **Free end:** the path may stop in any state on the last frame. Without this, the 36 s LibriVox preamble plus overflowing text dragged chapter 1 about 330 s out of place.
-   - **Skip arcs** jump from one star to a later star at a cost of 50 per skipped sentence, up to 6 sentences, so text with no audio is skipped rather than smeared across real speech. In the prototype's perturbation probe this took injected text from 69.7% to 99.4% of sentences within 1 s, with the clean book unchanged (1,297 of 1,299 sentences aligned).
+   - **Skip arcs** jump from one star to a later star at a cost of 50 per skipped sentence, up to 6 sentences, so text with no audio is skipped rather than smeared across real speech. In the prototype's perturbation probe (wav2vec2, 50 fps) this took injected text from 69.7% to 99.4% of sentences within 1 s, with the clean book unchanged (1,297 of 1,299 sentences aligned). Task 4.3 re-ran the probe on the Rust aligner with the Conformer at 25 fps, with no change to these values:
+     - The 5 injected sentences are all skipped, and every sentence start within 10 sentences of either perturbation lands within 1 s (worst 0.61 s). The perturbed book scores 98.42% of sentence starts within 1 s against the clean book's 98.43%.
+     - The clean book commits all 1,299 body sentences, 1,297 with a matched word: the other two are one-word interjections.
+     - The values have margin: a skip cost of 25, 100 or 200, or a star of −2 or −4, gives the same result.
+     - With skip arcs off the result is the same, because decision 8's pick-up recovers after two empty windows, so the 69.7% has no Rust equivalent. Pick-up also covers an injection longer than 6 sentences.
    - **The blank between two pieces of one word** holds at most 20 frames (0.8 s). Without the cap a word ending in a faint piece (*question* + *s*) waited there across the next sentence for a clearer *s*, ending its sentence 23 s late, so the next window started past the first sentence after a cut. On the full fixture 99.9% of these gaps are 13 frames or fewer. The count is kept along each state's best path, so it costs one `u16` per state and the backpointers stay `i16`.
    - **Windows** are 90 s long with a 15 s margin and 1.5× slack on the text budget.
      - A sentence is committed once it ends before the margin.
@@ -115,7 +119,7 @@ Every parameter below is the one the prototype validated.
 
      *Alternatives:* wider skip arcs or a bigger text budget. Both stay capped, and their cost grows with the size of the jump, so a cut of several pages still loses the place. Transcribing everything (Whisper) was rejected in decision 1.
 9. **Confidence and the two shares, per word.** Sentences stay the unit the search commits and skips, but what counts as matched is the word.
-   - **A word's confidence** is the mean posterior over its own token frames. A word the path never reached (a skipped sentence) or that scores below 0.5 is unmatched, never guessed. A single word spans few frames, so its score is noisier than a sentence's; task 4.3 re-checks the 0.5 floor at word level.
+   - **A word's confidence** is the mean posterior over its own token frames. A word the path never reached (a skipped sentence) or that scores below 0.5 is unmatched, never guessed. Task 4.3 checked the floor at word level on the full fixture, against Whisper's times. It doesn't filter mistiming: confidence barely predicts timing error (median 0.996 for words within 0.5 s of Whisper, 0.991 for words further off), so the floor rejects 1.6% of well-timed words and keeps 96.5% of mistimed ones, and any floor from 0.3 to 0.7 behaves alike. What it does filter is text the narrator didn't read: it rejects 35% of the words outside Whisper-confirmed runs, the Gutenberg header among them. It stays at 0.5 for that, at a cost of about 1.6 points of text matched.
    - **Text matched** is matched narrated words over all narrated words. Words in documents the EPUB marks as front or back matter (`epub:type` such as `copyright-page`, `acknowledgments` or `appendix`, or the landmarks nav) are aligned but left out, so unnarrated extras don't sink a good map.
    - **An unnarrated tail is left out too.** Many EPUBs mark nothing, so a bonus chapter or acknowledgments after the last narrated chapter count as body. Text matched leaves out the trailing run of body documents that each have under 10% of their words matched, as long as that run holds at most 15% of the body words. Only a trailing run is left out.
    - **Audio matched** is the share of the audio, cut into 30-second stretches, whose stretch holds at least one matched word. It tells a recording that follows the text, with cuts, from one that doesn't follow it at all, which text matched alone can't: an abridged recording and a truncated one both leave text unmatched.
@@ -161,6 +165,7 @@ A 300k-word book is about 15–25k segment rows and about 1.2 MB of packed word 
 
 - **Regenerate inserts a new row** beside the current one. The old row and its segments stay in use until the new one is ready, then go in the same transaction. If the new run fails, including on coverage, the old map stays.
 - **Remove deletes** the book's rows and segments, including a queued or running one, whose child is killed. Nothing re-queues on its own, so no tombstone is needed.
+- **Cancel deletes** only the book's queued or running row, and kills its child. The ready map and its segments stay.
 - **Admin state** lives in settings: `omnisync_enabled` (boolean, off by default) and the model's id, status and error.
 - **The `omnisync_` prefix** avoids `alignment`, which already names an endpoint and `db/src/cross_format/alignment.rs`.
 
@@ -188,6 +193,7 @@ Both directions snap to a word start instead of interpolating inside a word. How
 Candidates report `confidence: user_anchored` and `word_matched: true` (decision 8). Devices follow through one rule, `follow_position` in `db/src/cross_format/follow.rs`: a follow-linked book whose ebook resume is a `Candidate` (the listening position is newer) with a fraction. It never writes the candidate back to the ebook row.
 - **Kobo:** a newer listening position on a follow-linked book counts toward the book's state clock, so a device already holding the book gets it on its next incremental sync, not only on a full resync. The bookmark carries the listening time.
 - **KOReader:** kosync's `get_progress` and the plugin's `get_state` answer with the candidate's XPointer and the listening time. Before this change neither followed a listening position at all.
+- **A known echo:** KOReader records the top of the page after any page turn. A reader who follows into mid-page, turns forward and back, then closes, pushes the page top, a few hundred characters before the word, and a following player then resumes up to about 20 s early. Kobo's sentence spans and an untouched KOReader push stay within a second.
 
 Each lands as precisely as its position format allows (a kepub span holds several words).
 
@@ -270,14 +276,15 @@ There are no Figma comps. This section records the mock-up agreed for version 1,
   | Running | *Matching · 38%*, over a 3px accent progress bar the width of the row | *Cancel* |
   | Ready | *Matched word by word · Book.epub with all files* | *Regenerate*, *Remove* |
   | Ready, abridged | *Matched, abridged · 64% of the text · Book.epub with all files* | *Regenerate*, *Remove* |
-  | Out of date | *Out of date · Book.epub has changed since it was matched*, in `bad` | *Regenerate*, *Remove* |
+  | Out of date | *Out of date · a file changed after Book.epub with all files was matched*, in `bad` (the server doesn't say which file) | *Regenerate*, *Remove* |
   | Failed | *Couldn't match · only 41% of the text lined up*, *· only 60% of the audio lined up*, or *· the audio ends at 80% of the text*, in `bad` | *Generate Omnisync Map* |
   | Not English | *Language not supported yet · English only for now* | none |
 
   - **Who sees what.** A reader who isn't an admin sees the label and status with no controls, and no line at all on a book that was never matched. Admins see the controls only while Omnisync is on and its model installed (decision 10).
   - **The pair is named** once a map exists (the EPUB file, and *all files* or the single audio file), so a reader on another pair can see why their book isn't matched word by word.
   - **Buttons** are the panel's pills. *Generate Omnisync Map* and *Regenerate* are filled; *Cancel* and *Remove* are unfilled text in `bad`.
-  - *Cancel* and *Remove* are the same request (`DELETE`); the label says what it will do in that state. Both confirm through the shared `ConfirmDialog`.
+  - *Cancel* and *Remove* are different requests. *Cancel* (`DELETE …/omnisync/request`) stops the waiting or running match and leaves a finished map in use, so cancelling a regeneration doesn't cost the reader their map. *Remove* (`DELETE …/omnisync`) deletes the map. Both confirm through the shared `ConfirmDialog`.
+  - While a match waits or runs, *Cancel* is the only control, even over a map in use.
   - **The generate flow.** *Generate Omnisync Map* and *Regenerate* open a dialog titled *Generate Omnisync map*, with the lede *Pick the ebook and the audio to match word by word.* and two single-choice groups, each option a bordered row with its size or duration in Space Mono on the right:
 
     ```
@@ -419,6 +426,26 @@ The full book with nine cuts from `test_data/omnisync/abridged_cuts.json`: a par
 - **Five cuts are picked up** by the greedy decode; skip arcs carry the other four.
 - **Cut 2's first sentence needed the cap on the blank inside a word** (step 8). Without it the sentence before the cut, ending on *questions* (`question` + `s`), waited between the two pieces across the next sentence's audio and ended 23 s late, so the next window started past the first sentence after the cut: 8 of 9 cuts scored, and 67.8% of the text matched.
 
+**Harder recordings** (task 4.2)
+
+Two LibriVox recordings, each aligned against a Standard Ebooks edition and a Project Gutenberg one, scored against Whisper small.en as above. Same machine, but shared with other runs (load average 8–25), so the realtime factors are a floor.
+
+| | *A Christmas Carol*, dramatic reading | *Through the Looking-Glass*, solo |
+|---|---|---|
+| Recording | `christmascarol_1104_librivox`, 5 files, 3.03 h | `looking-glass_1007`, 10 files, 3.12 h |
+| What makes it hard | A narrator plus a reader per character; performed laughter and interjections. No music. | The prefatory poem, the chess-problem preamble and the contents aren't narrated. |
+| Text matched (Standard Ebooks / Gutenberg) | 96.7% / see below | 97.7% / 97.9% |
+| Audio matched, unnarrated tail | 98.9%, 0 | 100%, 0 |
+| Verdict | word by word | word by word |
+| Word starts: median / p90 / within 0.5 s | 0.08 / 0.21 s / 99.13% (27,276 words) | 0.08 / 0.21 s / 99.12% (28,942 words) |
+| Sentence starts: median / within 1 s | 0.16 s / 99.5% | 0.25 s / 96.96% (Standard Ebooks), 96.65% (Gutenberg) |
+| Realtime factor, 4 threads | 110× | 108–116× |
+
+- **Both pass 4.2's bars:** at least 95% of word starts within 0.5 s, and every correct pair at 90% text matched or more.
+- **Looking-Glass's sentence starts fall just under `eval --check`'s 97% floor.** Fifteen of the 16 misses are our start 1–2 s after Whisper's on the first word after a long pause, where Whisper stretches that word back to the end of the one before: the same reference artefact behind the Jekyll fixture's shared misses. One is a real miss, placed 5.8 s early inside a pause.
+- **What goes unmatched** is scattered: short function words, *Mr.* and *Mrs.*, performed laughs (*Ha, ha, ha!*), names the model mishears now and then, and the unnarrated front matter. Standard Ebooks types that front matter `epigraph` and `preamble`, which the exclusion doesn't cover, at a cost of up to 1.5 points. The marked extras (imprint, half-title, list of illustrations, colophon, uncopyright) are all left out. No pair came near 90%, so the exclusion isn't widened.
+- **The Gutenberg *Carol* found a bug, since fixed:** its converter put the licence header and four of the five staves in one document, which the boilerplate rule left out whole, so text matched was judged on 9% of the book. A document is now left out only when most of its words are Gutenberg's boilerplate.
+
 **Without chapter pairs** (2026-12-15, six aligner threads, ten commercial M4Bs against their EPUBs)
 
 Each book aligned twice by the same build: cut at the chapter pairs `anchors.rs` gave, then as one stream.
@@ -445,12 +472,12 @@ These assume a Pi 5 is 6–10× slower than 4 desktop cores, and a Pi 4 a furthe
 
 ## Risks / Trade-offs
 
-- **[One clean, single-narrator book]** Music, accents, several narrators and abridgement are untested. → Before release, measure a commercial-style recording and a multi-narrator recording (task 4.2), and a full-cast dramatization (task 4.7). The two bars fail a map that doesn't line up, and readers keep today's sync.
+- **[Few recordings measured]** One clean narrator, a dramatic reading with a reader per character, and a solo recording with unnarrated front matter all align word by word (Benchmarks); a full-cast dramatization passes as abridged, its cuts not yet spot-checked; music and commercial abridgements are still unmeasured. → Before release, spot-check that dramatization and measure a commercial abridgement (task 4.7), and commercial EPUBs with their narrations (task 4.2). The two bars fail a map that doesn't line up, and readers keep today's sync.
 - **[Abridged maps reach readers unchecked]** A partial map is used without an admin's approval, and in a heavily cut book a gap can send a reader pages ahead. → The sync row says the map is abridged and how much of the text matched, and *Remove* takes it out of use at once.
 - **[Picking up after a cut lands on the wrong passage]** A repeated phrase can look like the place the audio resumed. → The search looks only ahead, the best stretch must clear a score floor, and a map that lands wrong often loses audio matched and fails the 80% bar. The abridged fixture (task 1.15) checks word accuracy on both sides of each cut.
 - **[A hopeless pair costs more time]** Picking up after a cut retries the search through a recording that never lines up. → Each attempt costs one greedy decode of 30 s, and the run's time limit still applies. Stopping a hopeless run early is tracked in #3343.
 - **[Pi numbers are projections]** Conformer attention may scale differently on ARM. → Benchmark on a real Pi 5 and Pi 4 (task 4.1). The release gate is at least 10× realtime on a Pi 5. Citrinet and the int8 export are the fallbacks.
-- **[Search parameters were tuned at 50 fps]** The star penalty and skip-arc cost were tuned for wav2vec2, and the Conformer run didn't use skip arcs. → Re-run the perturbation probe with the Conformer and re-tune (task 4.3).
+- **[Search parameters were tuned at 50 fps]** The star penalty and skip-arc cost were tuned for wav2vec2, and the Conformer run didn't use skip arcs. → Resolved: task 4.3 re-ran the perturbation probe with the Conformer at 25 fps, and the values hold with margin (decision 3, step 8).
 - **[Host load from requests]** An admin could queue dozens of books, and each takes an hour or more on a Pi. → One book at a time, under `nice`; the generate dialog says a map can take an hour or more; the admin switch drops the queue.
 - **[One pair per book]** Readers of another EPUB, or of another narration, get today's sync even though the book has a map. → The sync row names the mapped pair, so the reason is visible. More maps per book are a later change, and per-file audio positions (decision 5) keep it additive.
 - **[A reader's link doesn't match the pair the admin picked]** For example, the admin maps all files but readers linked the book as narrations. → The admin sees the files and picks the pair deliberately; *Regenerate* can change it.

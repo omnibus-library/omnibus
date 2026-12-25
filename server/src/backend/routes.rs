@@ -156,6 +156,7 @@ fn progress_routes() -> OpenApiRouter<AppState> {
             omnisync::delete_omnisync
         ))
         .routes(routes!(omnisync::get_omnisync_choices))
+        .routes(routes!(omnisync::cancel_omnisync_request))
         .routes(routes!(
             omnisync::get_admin_omnisync,
             omnisync::put_admin_omnisync

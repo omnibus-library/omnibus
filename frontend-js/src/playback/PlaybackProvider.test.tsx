@@ -194,6 +194,37 @@ describe("PlaybackProvider", () => {
       expect(player.rate).toBe(1.5);
     });
 
+    it("starts the audio immersive reading docks at the word the reading position was matched to", async () => {
+      // Immersive opens the dock with no file picked; follow is on and the map matched the word.
+      server.use(
+        ...listenHandlers(BOOK, {
+          writes,
+          row: TEN_MINUTES_IN,
+          resume: {
+            state: "candidate",
+            follow: true,
+            candidate: {
+              target: "audio",
+              source_format: "epub",
+              confidence: "user_anchored",
+              word_matched: true,
+              book_file_id: 917,
+              audio_position_seconds: 1234.56,
+              source_client_updated_at: 1_760_000_000,
+              source_ahead: true,
+            },
+          },
+        }),
+      );
+      mount();
+
+      act(() => player.open(UUID, null));
+
+      await waitFor(() => expect(player.loadedFileId).toBe(917));
+      // The word's exact start, not the saved ten minutes and not rounded to a chapter.
+      expect(player.elapsed).toBe(1234.56);
+    });
+
     it("keeps playing when a link names the file already playing", async () => {
       mount();
       act(() => player.open(UUID, null));

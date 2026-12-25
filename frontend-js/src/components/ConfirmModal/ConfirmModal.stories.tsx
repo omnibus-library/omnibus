@@ -100,3 +100,15 @@ export const ShowsANoteAboveTheButtons: Story = {
     );
   },
 };
+
+export const NamesItsDismissButton: Story = {
+  args: { dismissLabel: "Keep it" },
+  play: async ({ canvas, userEvent, args }) => {
+    await expect(canvas.queryByRole("button", { name: "Cancel" })).toBeNull();
+
+    await userEvent.click(canvas.getByRole("button", { name: "Keep it" }));
+
+    await expect(args.onCancel).toHaveBeenCalledOnce();
+    await expect(args.onConfirm).not.toHaveBeenCalled();
+  },
+};

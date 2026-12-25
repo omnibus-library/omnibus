@@ -65,6 +65,11 @@ finds itself on one of them has wandered off a flow.
   its own, not a flow here. That includes the review-links switch and the
   admin's list of shared reviews; the reader's half is
   [sharing_a_review](sharing_a_review.md).
+- **Generating, cancelling, regenerating or removing an Omnisync map** from a book's
+  Files & Details tab, and the Omnisync card under Administration →
+  Maintenance. Admin-only, and a map costs the server an hour or more of CPU
+  and changes how every linked reader's book syncs. The status line beside
+  them is read in [browsing_book_details](browsing_book_details.md).
 - **User management** — creating, editing, promoting or deleting users. Same
   reason; and `provision.sh` already owns the accounts.
 - **Send to Kindle and Send to Kobo (the download).** They deliver real files

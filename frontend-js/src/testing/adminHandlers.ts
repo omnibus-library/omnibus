@@ -51,6 +51,7 @@ import {
   UserPermissions,
   type WorkerStatus,
 } from "../api/generated/schemas";
+import { omnisyncSettingsHandlers } from "./omnisyncHandlers";
 import { aWireAuthSession } from "./wire";
 
 // MSW fakes and fixtures for the server-administration screens, typed by the
@@ -1105,6 +1106,7 @@ export function adminHandlers() {
     ...publicUrlHandlers(aWirePublicUrl()),
     ...clubsSettingHandlers(),
     ...reviewLinksHandlers({ enabled: true, shared: [aWireSharedReview()] }),
+    ...omnisyncSettingsHandlers(),
     ...notificationHandlers([aWireNotificationConnection()]),
     getGetAdminHealthMockHandler200(() => aWireAdminHealth()),
     logsHandler(() => aWireLogPage()),
