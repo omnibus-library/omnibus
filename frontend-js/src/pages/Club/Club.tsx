@@ -48,7 +48,8 @@ import "./Club.css";
 
 const TABS: readonly PageTab<ClubTab>[] = [
   { id: "overview", label: "Overview" },
-  { id: "notes", label: "Notes" },
+  // Still `notes` in the address, so links from when it was the Notes tab open it.
+  { id: "notes", label: "Highlights" },
   { id: "books", label: "Books" },
 ];
 

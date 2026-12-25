@@ -136,7 +136,9 @@ const playNotesAhead = async ({ canvas }: { canvas: Canvas }) => {
   const map = await canvas.findByTestId("book-map");
   const ahead = await canvas.findAllByTestId("club-notes-ahead");
   await expect(ahead).toHaveLength(1);
-  await expect(ahead[0]).toHaveTextContent(`${NOTES_AHEAD} club notes ahead`);
+  await expect(ahead[0]).toHaveTextContent(
+    `${NOTES_AHEAD} club highlights ahead`,
+  );
   // Once, after the last chapter: never on the map.
   await expect(map).not.toHaveTextContent(String(NOTES_AHEAD));
   await expect(map).not.toHaveTextContent(/ahead/);
@@ -172,7 +174,7 @@ export const SharedNotesWaitOnTheirOwn: Story = {
     await canvas.findByTestId("book-map");
     await expect(cards(canvas)).toHaveLength(15);
     await expect(
-      canvas.getByText("Looking for club notes"),
+      canvas.getByText("Looking for club highlights"),
     ).toBeInTheDocument();
     await expect(canvas.queryByTestId("club-notes-ahead")).toBeNull();
   },
@@ -185,7 +187,7 @@ export const SharedNotesThatFailSaySo: Story = {
   play: async ({ canvas }) => {
     await expect(
       await canvas.findByTestId("shared-notes-error"),
-    ).toHaveTextContent("Club notes couldn’t load.");
+    ).toHaveTextContent("Club highlights couldn’t load.");
     await expect(cards(canvas)).toHaveLength(15);
   },
 };
@@ -549,14 +551,14 @@ export const AClubmatesNoteSitsInItsChapter: Story = {
     ).toBeVisible();
     // Shared with you through the book, so the row doesn't call it a club's.
     await expect(three.querySelector(".cr-club-count")).toHaveTextContent(
-      "1 shared note",
+      "1 shared highlight",
     );
     await expect(canvas.getByTestId("highlights-count")).toHaveTextContent(
       "15",
     );
     // Its author marks part three on the map.
     const faces = within(map).getByRole("img", {
-      name: "Notes from 1 club member",
+      name: "Highlights from 1 club member",
     });
     await expect(within(map).getAllByTestId("map-column")[2]).toContainElement(
       faces,
@@ -591,7 +593,7 @@ export const FiveClubmatesStackThreeAvatars: Story = {
   play: async ({ canvas }) => {
     const map = await canvas.findByTestId("book-map");
     const faces = await within(map).findByRole("img", {
-      name: "Notes from 5 club members",
+      name: "Highlights from 5 club members",
     });
     await expect(faces.querySelectorAll(".bm-av")).toHaveLength(3);
     await expect(faces).toHaveTextContent("+2");
@@ -729,7 +731,7 @@ export const NotesBesideNoHighlightsOfYourOwn: Story = {
     ).toHaveTextContent("No highlights yet");
     await waitFor(() => expect(cards(canvas)).toHaveLength(2));
     await expect(canvas.getByTestId("club-notes-ahead")).toHaveTextContent(
-      "3 club notes ahead",
+      "3 club highlights ahead",
     );
   },
 };

@@ -64,9 +64,9 @@ card (a five-line preview behind "Read your review") and the household sits in o
 row whose heading gives the count and average, with "See all" opening every review stacked;
 the clamps are CSS and `useClampOverflow` decides which cards offer "Read more". Highlights has the Book Map over chapter
 rows (or one sorted list), with search and colour filters and quote cards that flip to a shareable face; in a club it adds
-clubmates' unlocked notes in their chapters, who can see each of yours, the count still ahead, and select mode to share,
+clubmates' unlocked highlights in their chapters, who can see each of yours, the count still ahead, and select mode to share,
 recolour or delete many at once. Its body is `HighlightsBrowse.tsx`, its card `HighlightCard.tsx`, the writes and dialogs
-behind the card `useHighlightActions.tsx` and the wait on the book's structure `useBookStructure.ts`, which a club's Notes
+behind the card `useHighlightActions.tsx` and the wait on the book's structure `useBookStructure.ts`, which a club's Highlights
 tab renders through too. Files & Details has each file's name,
 size and length with Send to Kindle and Kobo, Export, the sync line, physical
 copies and the wishlist, the details with an Add link on each one that is unset,
@@ -151,9 +151,9 @@ until the server answers `403 clubs_disabled`; with clubs off both pages are Not
 a failed connection shows the offline state, since clubs are never cached. A club
 (`/clubs/:id`) reuses the book page's stage and tabs (`PageTabs` in `BookTabs.tsx`), tinted
 by the current book's accent: Overview (About, Up next, members as lanes cut by the book's
-chapters, pending invitations with Cancel, Invite a reader, and the latest note), Notes (the
-club's notes on its book through the book page's Highlights modules, with every note counted
-and no select mode or audience tag: other members' notes once you've read past them, your own
+chapters, pending invitations with Cancel, Invite a reader, and the latest highlight), Highlights (the
+club's highlights on its book through the book page's Highlights modules, with every one counted
+and no select mode or audience tag: other members' once you've read past them, your own
 with Open in book, recolour, delete and Who can see it, the count still ahead at the foot, and
 Share highlights to the book page's Highlights tab in select mode) and Books (up next, which the owner orders by drag or the arrow keys,
 and past books by year with All). The ⋯ menu holds the owner's powers (Finish, Edit, Hand
@@ -296,11 +296,11 @@ shell provides it.
   `hiddenFormats`, `goals`, `apiTokens`, `impersonation`, `viewPrefs`, `focusTrap`, book
   detail's `readout`, `stats`, `lean`, `identifiers` (the details list included),
   `shelves`, `highlightAnchors`, `highlightList` (colour, scope, search, the select filters and the five sorts),
-  `bookMap` (columns, placement, other readers' notes beside the counted ones, dots or bars, the open-chapter rule),
+  `bookMap` (columns, placement, other readers' highlights beside the counted ones, dots or bars, the open-chapter rule),
   `searchMarks`, `journalMarkdown`, `rating`,
   `reviews` (a patch applied to your review and the household's list, what a save sends, the composer's seed, spoiler veiling and the household average) and delete copy, the palette's `selection`, the results page's `results`, Register's
   `refusal`, the library's `filters`, `saveAsShelf`, `libraryView`, `seriesStacks`,
-  `seriesInProgress`, `shelfLens`, the clubs' `clubsView`, `clubView` and `notesView` (which of your highlights are the club's, the latest note), the highlight audiences' `audience`, `sorting`, `bulkMetadata` and `inlineEdit`, the editor's `metadata` (form
+  `seriesInProgress`, `shelfLens`, the clubs' `clubsView`, `clubView` and `notesView` (which of your highlights are the club's, the latest one), the highlight audiences' `audience`, `sorting`, `bulkMetadata` and `inlineEdit`, the editor's `metadata` (form
   schema, the rules a field is refused by and the override diff), `dirty`,
   `editionFields` and `fetch`, `uploads`,
   check-in's `checkInFlow` and `scan`, `findCopy`, the wishlists' `wishlistView` (scope, headings,

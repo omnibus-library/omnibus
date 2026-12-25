@@ -107,9 +107,9 @@ export const notesIn = (
 
 export async function openNotes(canvas: Canvas, userEvent: User) {
   await opened(canvas);
-  await userEvent.click(canvas.getByRole("tab", { name: "Notes" }));
+  await userEvent.click(canvas.getByRole("tab", { name: "Highlights" }));
   await panelSlidIn();
-  return within(await canvas.findByRole("tabpanel", { name: "Notes" }));
+  return within(await canvas.findByRole("tabpanel", { name: "Highlights" }));
 }
 
 /** Each note card's author line, in the order shown. */

@@ -1,8 +1,8 @@
 /**
  * The book map over its chapter rows, or one sorted list, with the search, the colour filter and select mode:
- * the body of a book's Highlights tab and of a club's Notes tab. What differs between the two comes in as props:
- * what is counted (`list`), other readers' notes beside it (`notes`), the noun, the heading, the line after the
- * last chapter, and select mode's writes, which only the book's page has.
+ * the body of a book's Highlights tab and of a club's. What differs between the two comes in as props: what is
+ * counted (`list`), other readers' highlights beside it (`notes`), the heading, the line after the last chapter,
+ * and select mode's writes, which only the book's page has.
  */
 import { type ReactNode, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
@@ -35,7 +35,6 @@ import {
   buildBookMap,
   chapterRows,
   initialOpenChapters,
-  type Noun,
   OPEN_ALL_BELOW,
   readerMark,
 } from "./bookMap";
@@ -78,12 +77,13 @@ export type ListingProps = {
   notes?: readonly Highlight[];
   /** Other readers' notes' authors, by highlight id, for the avatars. */
   authors: ReadonlyMap<number, ClubPerson>;
-  /** What a chapter row calls the other readers' notes in it: a club's, or any shared with you. */
+  /** What a chapter row calls the other readers' highlights in it: a club's, or any shared with you. */
   theirNoun: TheirNoun;
   structure: Structure;
   card: CardFor;
   coarse: boolean;
-  noun: Noun;
+  /** Said while the map waits for the book's structure. */
+  placing: string;
   /** The section's heading, around the tools it is given; `searchLine` is what a search says of itself, for its count. */
   head: (tools?: ReactNode, searchLine?: string) => ReactNode;
   /** Said once after the last chapter, such as how many notes are still ahead. */
@@ -145,18 +145,16 @@ function clearLabel(filter: HighlightFilter): string {
 
 /** Said when a colour or a search leaves nothing, with the way back. */
 function NoMatch({
-  noun,
   filter,
   onClear,
 }: {
-  noun: Noun;
   filter: HighlightFilter;
   onClear: () => void;
 }) {
   return (
     <EmptyNote
       heading="h3"
-      title={`No ${noun}s match`}
+      title="No highlights match"
       testId="highlights-no-match"
       action={
         <Button size="sm" onClick={onClear}>
@@ -178,7 +176,7 @@ export function Listing({
   structure,
   card,
   coarse,
-  noun,
+  placing,
   head,
   footer,
   select,
@@ -218,7 +216,6 @@ export function Listing({
       onFilter={setFilter}
       phone={phone}
       fieldRef={field}
-      noun={noun}
     />
   );
   const selectToggle = select && !selecting && (
@@ -248,7 +245,6 @@ export function Listing({
     filter,
     onClear: clearFilters,
     card: cardFor,
-    noun,
     footer,
     bodyRef: setBody,
   };
@@ -301,15 +297,7 @@ export function Listing({
       return (
         <>
           {head()}
-          <Loading
-            kind="section"
-            className="start"
-            label={
-              noun === "highlight"
-                ? "Placing your highlights"
-                : "Placing the notes"
-            }
-          />
+          <Loading kind="section" className="start" label={placing} />
         </>
       );
     case "failed":
@@ -370,7 +358,6 @@ type ShownProps = {
   filter: HighlightFilter;
   onClear: () => void;
   card: (h: Highlight) => ReactNode;
-  noun: Noun;
   footer: ReactNode;
   bodyRef: (el: HTMLDivElement | null) => void;
 };
@@ -382,7 +369,6 @@ function PlainList({
   filter,
   onClear,
   card,
-  noun,
   footer,
   bodyRef,
 }: ShownProps) {
@@ -396,7 +382,7 @@ function PlainList({
       />
       <div ref={bodyRef} className="hl-body">
         {shown === 0 ? (
-          <NoMatch noun={noun} filter={filter} onClear={onClear} />
+          <NoMatch filter={filter} onClear={onClear} />
         ) : (
           <CardList
             list={sortHighlights([...list, ...notes], "book")}
@@ -454,15 +440,13 @@ const SORTS = [
 function ViewSwitch({
   view,
   onView,
-  noun,
 }: {
   view: View;
   onView: (view: View) => void;
-  noun: Noun;
 }) {
   return (
     // biome-ignore lint/a11y/useSemanticElements: a fieldset brings a border and min-width the au-sort rules never reset
-    <div className="au-sort" role="group" aria-label={`${capital(noun)}s view`}>
+    <div className="au-sort" role="group" aria-label="Highlights view">
       {VIEWS.map(([key, label, icon]) => (
         <button
           key={key}
@@ -479,23 +463,19 @@ function ViewSwitch({
   );
 }
 
-const capital = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
-
 /** The sort button, named for the sort in force, and its menu of the five. */
 function SortMenu({
   sort,
   onSort,
-  noun,
 }: {
   sort: HighlightSort;
   onSort: (sort: HighlightSort) => void;
-  noun: Noun;
 }) {
   return (
     <MenuButton
       className="hl-pill"
       wrapClass="hl-sort"
-      menuLabel={`Sort ${noun}s`}
+      menuLabel="Sort highlights"
       radio
       items={SORTS.map((key) => ({
         label: SORT_LABELS[key],
@@ -609,7 +589,6 @@ function Browse({
   filter,
   onClear,
   card,
-  noun,
   footer,
   bodyRef,
   everything,
@@ -748,10 +727,8 @@ function Browse({
         <div className="hl-toolbar" data-searching={searching || undefined}>
           {toolbar}
           <div className="hl-views">
-            <ViewSwitch view={view} onView={setView} noun={noun} />
-            {view === "all" && (
-              <SortMenu sort={sort} onSort={setSort} noun={noun} />
-            )}
+            <ViewSwitch view={view} onView={setView} />
+            {view === "all" && <SortMenu sort={sort} onSort={setSort} />}
             {touch && <JumpToChapter map={foundMap} onJump={jump} />}
             {selectToggle}
           </div>
@@ -764,7 +741,6 @@ function Browse({
         onJump={touch ? undefined : selecting ? tickColumn : jump}
         matches={matches}
         authors={authors}
-        noun={noun}
         selecting={selecting}
       />
       <Summary
@@ -773,7 +749,7 @@ function Browse({
       />
       <div ref={bodyRef} className="hl-body">
         {filtering && shown === 0 ? (
-          <NoMatch noun={noun} filter={filter} onClear={onClear} />
+          <NoMatch filter={filter} onClear={onClear} />
         ) : view === "all" ? (
           <ul
             className="bp-quote-list cr-cards cr-all"
@@ -795,7 +771,6 @@ function Browse({
             card={card}
             authors={authors}
             theirNoun={theirNoun}
-            noun={noun}
             ticks={ticks}
           />
         )}

@@ -520,7 +520,7 @@ export function ClubDialogs({
         <ConfirmWrite
           testId="delete-club"
           title={`Delete ${club.name}?`}
-          body="Shared notes become private again."
+          body="Shared highlights become private again."
           action="Delete"
           busyLabel="Deleting…"
           run={() => deleteClub(club.id)}
@@ -533,7 +533,7 @@ export function ClubDialogs({
         <ConfirmWrite
           testId="leave-club"
           title={`Leave ${club.name}?`}
-          body="Your notes stay with the club."
+          body="Your highlights stay with the club."
           action="Leave"
           busyLabel="Leaving…"
           run={() => leaveClub(club.id)}
@@ -546,7 +546,7 @@ export function ClubDialogs({
         <ConfirmWrite
           testId="remove-member"
           title={`Remove ${dialog.member.name}?`}
-          body={`Notes ${dialog.member.name} shared stay with the club.`}
+          body={`Highlights ${dialog.member.name} shared stay with the club.`}
           action="Remove"
           busyLabel="Removing…"
           run={() => removeMember(club.id, dialog.member.id)}

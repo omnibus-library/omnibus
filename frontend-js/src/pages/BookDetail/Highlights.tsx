@@ -83,20 +83,20 @@ function Head({
   );
 }
 
-/** The one line about the notes still ahead of the reader, after the last chapter; only their count is known. */
+/** The one line about the highlights still ahead of the reader, after the last chapter; only their count is known. */
 function NotesAhead({ shared }: { shared: UseQueryResult<SharedNotes> }) {
   if (shared.isPending)
     return (
       <Loading
         kind="section"
         className="start"
-        label="Looking for club notes"
+        label="Looking for club highlights"
       />
     );
   if (shared.isError)
     return (
       <p className="hl-note" data-testid="shared-notes-error">
-        Club notes couldn’t load.{" "}
+        Club highlights couldn’t load.{" "}
         <Button size="sm" onClick={() => void shared.refetch()}>
           Try again
         </Button>
@@ -107,7 +107,7 @@ function NotesAhead({ shared }: { shared: UseQueryResult<SharedNotes> }) {
   return (
     <p className="hl-ahead" data-testid="club-notes-ahead">
       <LockGlyph size={14} />
-      {count(locked, "club note")} ahead
+      {count(locked, "club highlight")} ahead
     </p>
   );
 }
@@ -240,11 +240,11 @@ function Passages({
           list={list}
           notes={notes}
           authors={authors}
-          theirNoun="shared note"
+          theirNoun="shared highlight"
           structure={structure}
           card={card}
           coarse={coarse}
-          noun="highlight"
+          placing="Placing your highlights"
           head={(tools, searchLine) => (
             <Head count={list.length} searchLine={searchLine}>
               {tools}

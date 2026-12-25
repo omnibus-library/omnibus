@@ -47,7 +47,7 @@ export const OwnerSeesTheBookTabsAndLanes: Story = {
     await expect(canvas.getByText("5 readers")).toBeVisible();
     await expect(
       canvas.getAllByRole("tab").map((tab) => tab.textContent),
-    ).toEqual(["Overview", "Notes", "Books"]);
+    ).toEqual(["Overview", "Highlights", "Books"]);
     // There is no Continue: the book's name is the way to it.
     await expect(
       canvas.queryByRole("button", { name: /Continue/ }),
@@ -378,7 +378,7 @@ export const DeletingConfirmsAndLeavesForClubs: Story = {
       canvas.getByRole("dialog", { name: "Delete Sunday Readers?" }),
     );
     await expect(
-      dialog.getByText("Shared notes become private again."),
+      dialog.getByText("Shared highlights become private again."),
     ).toBeVisible();
 
     await userEvent.click(dialog.getByRole("button", { name: "Delete" }));
@@ -403,7 +403,7 @@ export const OwnerRemovesAMemberFromTheirRow: Story = {
     );
     const dialog = within(canvas.getByRole("dialog", { name: "Remove Ines?" }));
     await expect(
-      dialog.getByText("Notes Ines shared stay with the club."),
+      dialog.getByText("Highlights Ines shared stay with the club."),
     ).toBeVisible();
     await userEvent.click(dialog.getByRole("button", { name: "Remove" }));
 
@@ -434,7 +434,7 @@ export const AMemberCanOnlyLeave: Story = {
       canvas.getByRole("dialog", { name: "Leave Hard Science?" }),
     );
     await expect(
-      dialog.getByText("Your notes stay with the club."),
+      dialog.getByText("Your highlights stay with the club."),
     ).toBeVisible();
     await userEvent.click(dialog.getByRole("button", { name: "Leave" }));
 

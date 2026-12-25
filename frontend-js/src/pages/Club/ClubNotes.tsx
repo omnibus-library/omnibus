@@ -33,12 +33,12 @@ import "./ClubNotes.css";
 
 /** The empty Notes tab's line. */
 export const NO_NOTES = "Highlights shared with the club show here.";
-/** Said when the reader's place in the book isn't tracked, so no note can unlock for them. */
+/** Said when the reader's place in the book isn't tracked, so no highlight can unlock for them. */
 export const NOT_TRACKED =
-  "Your place in this book isn’t tracked, so shared notes stay closed.";
+  "Your place in this book isn’t tracked, so shared highlights stay closed.";
 
-/** Said to a server admin who isn't a member: the club's notes are its members' alone. */
-export const MEMBERS_ONLY = "Only members see the club’s notes.";
+/** Said to a server admin who isn't a member: the club's highlights are its members' alone. */
+export const MEMBERS_ONLY = "Only members see the club’s highlights.";
 
 /** Where Share highlights lands: the book's Highlights tab, in select mode. */
 const shareHighlights = { tab: "highlights", select: true } as const;
@@ -156,7 +156,7 @@ export function useClubNoteCards(
   return { cardWith, coarse, dialogs };
 }
 
-/** The line at the foot of the list: how many notes lie ahead, or why none can open. */
+/** The line at the foot of the list: how many highlights lie ahead, or why none can open. */
 function Ahead({
   count: ahead,
   notTracked,
@@ -168,12 +168,12 @@ function Ahead({
   return (
     <p className="hl-ahead" data-testid="club-notes-ahead">
       <LockGlyph size={14} />
-      {notTracked ? NOT_TRACKED : `${count(ahead, "note")} ahead of you`}
+      {notTracked ? NOT_TRACKED : `${count(ahead, "highlight")} ahead of you`}
     </p>
   );
 }
 
-/** The Notes heading, its count and Share highlights, around the tools the list gives it. */
+/** The Highlights heading, its count and Share highlights, around the tools the list gives it. */
 function Head({
   club,
   book,
@@ -191,7 +191,7 @@ function Head({
   return (
     <div className="bp-section-head club-notes-head">
       <h2 id="club-notes-title">
-        Notes{" "}
+        Highlights{" "}
         {total > 0 && (
           <span className="bp-count" data-testid="club-notes-count">
             {searchLine ?? total}
@@ -244,11 +244,11 @@ function BookNotes({
       <Listing
         list={notes}
         authors={authors}
-        theirNoun="club note"
+        theirNoun="club highlight"
         structure={structure}
         card={cardWith(chapters)}
         coarse={coarse}
-        noun="note"
+        placing="Placing the highlights"
         head={(tools, searchLine) => (
           <Head
             club={club}
@@ -266,7 +266,7 @@ function BookNotes({
   );
 }
 
-/** Notes: the club's notes on its book laid out like the Book Map, with the count still ahead of you. */
+/** Highlights: the club's highlights on its book laid out like the Book Map, with the count still ahead of you. */
 export function ClubNotes({ club, me }: { club: Club; me: UserId }) {
   const book = club.current?.book ?? null;
   const notes = useClubNotes(club);
@@ -293,14 +293,14 @@ export function ClubNotes({ club, me }: { club: Club; me: UserId }) {
           <Loading
             kind="section"
             className="start"
-            label="Gathering the notes"
+            label="Gathering the highlights"
           />
         </>
       ) : notes.status === "error" ? (
         <>
           <Head club={club} book={book} total={0} />
           <div role="alert" className="club-notes-empty">
-            The notes couldn’t be loaded.{" "}
+            The highlights couldn’t be loaded.{" "}
             <Button size="sm" onClick={notes.retry}>
               Try again
             </Button>

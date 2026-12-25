@@ -409,7 +409,7 @@ const playLabelsClear: Play = async ({ canvas, userEvent }) => {
     expect(within(map).getByTestId("map-faces")).toBeVisible(),
   );
   await expect(map).toHaveAttribute("data-marks", "bars");
-  // The row names the note for whoever shared it, not a club.
+  // The row names the highlight for whoever shared it, not a club.
   const row = found(
     canvas
       .getAllByTestId("chapter-row")
@@ -417,7 +417,7 @@ const playLabelsClear: Play = async ({ canvas, userEvent }) => {
     "Chapter 28's row",
   );
   await expect(row.querySelector(".cr-club-count")?.textContent).toBe(
-    "1 shared note",
+    "1 shared highlight",
   );
   await expectReadingColumnClear(map);
 

@@ -16,7 +16,6 @@ import {
   chapterLabel,
   colorMix,
   columnAuthors,
-  type Noun,
   numberedColumns,
   type ReaderMark,
 } from "./bookMap";
@@ -106,7 +105,7 @@ export function AvatarStack({
       {...(named
         ? {
             role: "img",
-            "aria-label": `Notes from ${count(people.length, "club member")}`,
+            "aria-label": `Highlights from ${count(people.length, "club member")}`,
           }
         : { "aria-hidden": true })}
     >
@@ -138,7 +137,6 @@ export function BookMapView({
   onJump,
   matches,
   authors = NO_AUTHORS,
-  noun = "highlight",
   selecting = false,
 }: {
   map: BookMap;
@@ -148,7 +146,6 @@ export function BookMapView({
   matches: ReadonlyMap<number, number> | null;
   /** Other readers' notes' authors, by highlight id. */
   authors?: ReadonlyMap<number, ClubPerson>;
-  noun?: Noun;
   /** In select mode a column ticks its chapter's highlights rather than jumping to it. */
   selecting?: boolean;
 }) {
@@ -197,7 +194,6 @@ export function BookMapView({
               name={`${selecting ? "Select " : ""}${chapterLabel(
                 column.title,
                 matches ? hits : column.highlights.length,
-                noun,
               )}`}
               hits={matches ? hits : null}
               onJump={onJump && !dim ? () => onJump(column.index) : undefined}
