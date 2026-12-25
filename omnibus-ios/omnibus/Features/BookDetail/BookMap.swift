@@ -416,33 +416,31 @@ enum BookMapRules {
     }
 
     /// What a column or a row is called to a screen reader: its title and how many highlights it holds,
-    /// led by where the reader is when it is theirs. `noun` names what the tab lists.
-    static func chapterLabel(
-        _ title: String, highlights: Int, reading: Bool = false, noun: String = "highlight"
-    ) -> String {
-        let label = "\(title), \(StatsFormat.counted(Int64(highlights), noun))"
+    /// led by where the reader is when it is theirs.
+    static func chapterLabel(_ title: String, highlights: Int, reading: Bool = false) -> String {
+        let label = "\(title), \(StatsFormat.counted(Int64(highlights), "highlight"))"
         return reading ? "Reading now, \(label)" : label
     }
 
     // MARK: - Words
 
     /// The row the open rule folds the other chapters into: "27 other chapters · 480 highlights", the
-    /// count left off when the chapters hold only other readers' notes.
-    static func foldLine(chapters: Int, items: Int, noun: String = "highlight") -> String {
+    /// count left off when the chapters hold only other readers' highlights.
+    static func foldLine(chapters: Int, items: Int) -> String {
         let folded = StatsFormat.counted(Int64(chapters), "other chapter")
-        return items == 0 ? folded : "\(folded) · \(StatsFormat.counted(Int64(items), noun))"
+        return items == 0 ? folded : "\(folded) · \(StatsFormat.counted(Int64(items), "highlight"))"
     }
 
     /// The row after the last chapter: "4 more chapters, no highlights yet".
-    static func emptyChaptersLine(_ count: Int, noun: String = "highlight") -> String {
-        "\(count) more chapter\(count == 1 ? "" : "s"), no \(noun)s yet"
+    static func emptyChaptersLine(_ count: Int) -> String {
+        "\(count) more chapter\(count == 1 ? "" : "s"), no highlights yet"
     }
 
     /// The most other readers' faces a column or a row shows before "+N".
     static let avatarLimit = 3
 
-    /// What a column's or a row's faces are called: "Notes from 5 club members".
+    /// What a column's or a row's faces are called: "Highlights from 5 club members".
     static func avatarsLabel(_ people: Int) -> String {
-        "Notes from \(StatsFormat.counted(Int64(people), "club member"))"
+        "Highlights from \(StatsFormat.counted(Int64(people), "club member"))"
     }
 }

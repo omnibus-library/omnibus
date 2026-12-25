@@ -125,16 +125,16 @@ enum NoteAudienceChoice {
         }
     }
 
-    /// `4 notes ahead of you`, or nil when none are.
+    /// `4 highlights ahead of you`, or nil when none are.
     static func lockedLine(_ count: Int64) -> String? {
         guard count > 0 else { return nil }
-        return count == 1 ? "1 note ahead of you" : "\(count) notes ahead of you"
+        return count == 1 ? "1 highlight ahead of you" : "\(count) highlights ahead of you"
     }
 
-    /// `13 club notes ahead`: the book page's count of notes still locked, or nil when none are.
+    /// `13 club highlights ahead`: the book page's count of those still locked, or nil when none are.
     static func clubNotesAhead(_ count: Int64) -> String? {
         guard count > 0 else { return nil }
-        return count == 1 ? "1 club note ahead" : "\(count) club notes ahead"
+        return count == 1 ? "1 club highlight ahead" : "\(count) club highlights ahead"
     }
 
     /// Where another reader's note is shared, for its card on the book page: its clubs' names

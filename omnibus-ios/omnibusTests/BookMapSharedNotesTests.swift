@@ -245,14 +245,15 @@ struct HighlightSelectionTests {
 
 @Suite("Book map words")
 struct BookMapWordsTests {
-    @Test("names what the tab lists in its lines")
-    func namesWhatTheTabLists() {
+    @Test("counts highlights in its lines, whoever made them")
+    func countsHighlightsInItsLines() {
         #expect(BookMapRules.foldLine(chapters: 27, items: 480) == "27 other chapters · 480 highlights")
-        #expect(BookMapRules.foldLine(chapters: 1, items: 1, noun: "note") == "1 other chapter · 1 note")
+        #expect(BookMapRules.foldLine(chapters: 1, items: 1) == "1 other chapter · 1 highlight")
         #expect(BookMapRules.foldLine(chapters: 2, items: 0) == "2 other chapters")
-        #expect(BookMapRules.emptyChaptersLine(4, noun: "note") == "4 more chapters, no notes yet")
+        #expect(BookMapRules.emptyChaptersLine(4) == "4 more chapters, no highlights yet")
         #expect(BookMapRules.emptyChaptersLine(1) == "1 more chapter, no highlights yet")
-        #expect(BookMapRules.chapterLabel("Four", highlights: 2, noun: "note") == "Four, 2 notes")
+        #expect(BookMapRules.avatarsLabel(1) == "Highlights from 1 club member")
+        #expect(BookMapRules.avatarsLabel(5) == "Highlights from 5 club members")
     }
 }
 

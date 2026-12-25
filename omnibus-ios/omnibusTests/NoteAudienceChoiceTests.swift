@@ -111,16 +111,16 @@ struct NoteAudienceChoiceTests {
         #expect(SetAudience.everyone.adding(club: 1) == .club(1))
     }
 
-    @Test func lockedLineCountsNotesAheadAndSaysNothingForNone() {
+    @Test func lockedLineCountsHighlightsAheadAndSaysNothingForNone() {
         #expect(NoteAudienceChoice.lockedLine(0) == nil)
-        #expect(NoteAudienceChoice.lockedLine(1) == "1 note ahead of you")
-        #expect(NoteAudienceChoice.lockedLine(4) == "4 notes ahead of you")
+        #expect(NoteAudienceChoice.lockedLine(1) == "1 highlight ahead of you")
+        #expect(NoteAudienceChoice.lockedLine(4) == "4 highlights ahead of you")
     }
 
-    @Test func clubNotesAheadCountsTheBookPagesLockedNotesAndSaysNothingForNone() {
+    @Test func clubNotesAheadCountsTheBookPagesLockedHighlightsAndSaysNothingForNone() {
         #expect(NoteAudienceChoice.clubNotesAhead(0) == nil)
-        #expect(NoteAudienceChoice.clubNotesAhead(1) == "1 club note ahead")
-        #expect(NoteAudienceChoice.clubNotesAhead(13) == "13 club notes ahead")
+        #expect(NoteAudienceChoice.clubNotesAhead(1) == "1 club highlight ahead")
+        #expect(NoteAudienceChoice.clubNotesAhead(13) == "13 club highlights ahead")
     }
 
     @Test func audienceWordNamesWhereAnotherReadersNoteIsShared() {

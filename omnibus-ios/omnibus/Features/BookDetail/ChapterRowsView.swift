@@ -16,8 +16,6 @@ struct ChapterRowsView<Card: View>: View {
     var index: HighlightIndex? = nil
     /// Who wrote the notes that are not the reader's own, for the faces on their rows.
     var authors: SharedNoteIndex = .none
-    /// What the tab lists, singular.
-    var noun = "highlight"
     /// Leads each row's accessibility identifier: `<prefix>-chapter-3` for the third chapter.
     var idPrefix = "highlights"
     /// How far above a row a jump has to aim, for the row to land below the pinned tabs rather than under them.
@@ -53,7 +51,7 @@ struct ChapterRowsView<Card: View>: View {
                 }
             }
             if browse.countsEmptyChapters, emptyChapters > 0 {
-                Text(BookMapRules.emptyChaptersLine(emptyChapters, noun: noun))
+                Text(BookMapRules.emptyChaptersLine(emptyChapters))
                     .font(.ui(15))
                     .foregroundStyle(palette.ink2Color)
                     .padding(.vertical, 14)
@@ -110,7 +108,7 @@ struct ChapterRowsView<Card: View>: View {
     }
 
     private func rowLabel(_ key: RowKey, title: String, count: Int, people: Int) -> String {
-        let label = BookMapRules.chapterLabel(title, highlights: count, reading: key == readingKey, noun: noun)
+        let label = BookMapRules.chapterLabel(title, highlights: count, reading: key == readingKey)
         return people == 0 ? label : "\(label), \(BookMapRules.avatarsLabel(people))"
     }
 
@@ -209,7 +207,7 @@ struct ChapterRowsView<Card: View>: View {
             onFold()
         } label: {
             HStack(spacing: 8) {
-                Text(BookMapRules.foldLine(chapters: rows.folded.count, items: hidden, noun: noun))
+                Text(BookMapRules.foldLine(chapters: rows.folded.count, items: hidden))
                     .foregroundStyle(palette.ink1Color)
                 Spacer(minLength: 8)
                 Text(browse.foldOpen ? "Hide" : "Show")
