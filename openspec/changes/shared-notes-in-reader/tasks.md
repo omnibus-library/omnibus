@@ -39,7 +39,7 @@
 
 ## 4. Docs (#3375)
 
-- [ ] 4.1 Update `site/src/docs/shared-notes.html` to cover the marks on the page, when they appear, what a tap lists, and the three "Others' highlights" options. Add cross-links to `highlights-and-bookmarks.html` and `clubs.html`, and say there that a shared highlight now also shows on readers' pages. Verify with `just site-docs` and `just site-docs-check`.
+- [x] 4.1 Update `site/src/docs/shared-notes.html` to cover the marks on the page, when they appear, what a tap lists, and the three "Others' highlights" options. Add cross-links to `highlights-and-bookmarks.html` and `clubs.html`, and say there that a shared highlight now also shows on readers' pages. Verify with `just site-docs` and `just site-docs-check`.
 
 ## 5. Wrap-up
 
