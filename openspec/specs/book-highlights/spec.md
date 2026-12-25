@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Sets what a book page's Highlights tab shows and how a reader finds, filters and acts on their highlights there, and, once clubs exist, how other readers' unlocked notes appear beside them.
+Sets what a book page's Highlights tab shows and how a reader finds, filters and acts on their highlights there, and, once clubs exist, how other readers' unlocked highlights appear beside them.
 
 ## Requirements
 
