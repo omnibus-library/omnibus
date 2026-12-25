@@ -51,7 +51,7 @@ The joining, the text match, the passage grouping, the drawing and the hit test 
 
 Both glues gain `setSharedHighlights(highlights)`, `clearSharedHighlights()` and `openSharedHighlight(id)`, which tints a line while its list is open. They take `{id, cfi, createdAt, text, hasNote}` and never touch the reader's own highlight store. For the rendered section, the glue:
 1. Resolves each highlight's range and drops any whose text doesn't match `text`, ignoring spacing, capitals and invisible characters, which differ by how the passage was copied.
-2. Joins ranges that overlap, or that have no word between them, into lines.
+2. Joins ranges that overlap, or that have neither a word nor a paragraph break between them, into lines.
 3. Draws each line in its own SVG layer (`omn-shared`) over the section, built from the line's text rectangles, never through `rendition.annotations`. Adding, recolouring or removing the reader's own highlight on the same range then can't touch a mark, and a mark can't touch it.
 
 - **Colour.** The dots take the reading theme's text colour at reduced strength, set in the glue's mark stylesheet next to `markStyleCss`, so a theme change needs no redraw.

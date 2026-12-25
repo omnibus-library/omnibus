@@ -158,11 +158,27 @@
     return range;
   }
 
-  // Whether no word lies between the end of `a` and the start of `b`, which starts no
-  // earlier than `a`. True when they overlap.
+  // A range drawn in to the text it shows. A highlight can end at the next paragraph's
+  // first letter, or start at the last one's end, and show none of that paragraph.
+  function drawnIn(range) {
+    var shown = pieces(range).filter(function (piece) {
+      return piece.boxes.length;
+    });
+    if (!shown.length) return range;
+    var last = shown[shown.length - 1];
+    var within = range.cloneRange();
+    within.setStart(shown[0].node, shown[0].from);
+    within.setEnd(last.node, last.to);
+    return within;
+  }
+
+  // Whether `b`, which starts no earlier than `a`, carries on its line: they overlap, or
+  // no word and no paragraph break lies between them. Both ranges are drawn in.
   function touches(a, b) {
     // END_TO_START compares b's start with a's end.
     if (b.compareBoundaryPoints(3 /* END_TO_START */, a) <= 0) return true;
+    var known = new Map();
+    if (blockOf(a.endContainer, known) !== blockOf(b.startContainer, known)) return false;
     var gap = a.cloneRange();
     gap.collapse(false);
     gap.setEnd(b.startContainer, b.startOffset);
@@ -342,7 +358,7 @@
         try {
           var range = view.contents.range(item.cfi);
           if (range && !range.collapsed && holds(range, item.text)) {
-            found.push({ item: item, range: range });
+            found.push({ item: item, range: drawnIn(range) });
           }
         } catch (e) {
           /* a place this file doesn't have */

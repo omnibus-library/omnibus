@@ -13,6 +13,8 @@ const LIT: Quote = { id: "one", from: "The lamps", to: "were lit." };
 const SAID: Quote = { id: "one", from: "Nobody", to: "about it." };
 const TIDE: Quote = { id: "one", from: "The tide", to: "stones." };
 const THREE_SENTENCES = [LIT, SAID, TIDE] as const;
+/** Opens the paragraph after the one `TIDE` closes. */
+const BOATS: Quote = { id: "two", from: "Boats", to: "high " };
 
 /** A shared highlight on `quote`, with a note unless told otherwise. */
 async function mark(
@@ -117,12 +119,32 @@ test.describe("others' highlights on the web reader's page", () => {
       expect(await webGluePage.drawnLines()).toHaveLength(1);
     });
 
-    test("join highlights either side of a paragraph break", async ({
+    test("keep highlights either side of a paragraph break apart", async ({
+      webGluePage,
+    }) => {
+      await show(webGluePage, [TIDE, BOATS]);
+      expect(await webGluePage.drawnLines()).toHaveLength(2);
+    });
+
+    test("keep them apart when one ends at the next paragraph's first letter", async ({
+      webGluePage,
+    }) => {
+      // What a triple click on the paragraph selects.
+      const { text } = await webGluePage.passage(spanning(LIT, TIDE));
+      await show(webGluePage, [
+        [LIT, { cfi: "epubcfi(/6/2!/4,/2/1:0,/4/1:0)", text }],
+        BOATS,
+      ]);
+      expect(await webGluePage.drawnLines()).toHaveLength(2);
+    });
+
+    test("join both paragraphs' highlights with one that runs across the break", async ({
       webGluePage,
     }) => {
       await show(webGluePage, [
         TIDE,
-        { id: "two", from: "Boats", to: "high " },
+        BOATS,
+        { id: "one", from: "stones", to: "Boats", toId: "two" },
       ]);
       expect(await webGluePage.drawnLines()).toHaveLength(1);
     });
@@ -257,8 +279,9 @@ test.describe("others' highlights on the web reader's page", () => {
     });
 
     test("list only the line clicked", async ({ webGluePage }) => {
-      await show(webGluePage, [LIT, TIDE]);
+      await show(webGluePage, [LIT, TIDE, BOATS]);
       expect((await lineAt(webGluePage, "one", "stones"))?.ids).toEqual([2]);
+      expect((await lineAt(webGluePage, "two", "rode"))?.ids).toEqual([3]);
     });
 
     test("group notes within three words of each other, newest first", async ({

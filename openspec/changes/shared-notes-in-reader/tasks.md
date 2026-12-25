@@ -15,8 +15,8 @@
 
 ## 2. Web reader (#3373)
 
-- [x] 2.1 Write `shared-highlights.js` beside the web glue: it drops highlights whose text doesn't match, joins those that overlap or touch into lines, draws one neutral dotted line for each in an `omn-shared` layer of its own, never through `rendition.annotations`, and answers a hit test with the line's notes grouped by passage. In the web glue, add `setSharedHighlights`, `clearSharedHighlights`, `openSharedHighlight` and `__omnibusOnSharedHighlightTap`, and send the page's end with each relocate. Verify with `ui_tests/playwright/tests/web_glue/shared_highlights.spec.ts` cases for:
-  - partial, nested, touching and separate highlights
+- [x] 2.1 Write `shared-highlights.js` beside the web glue: it drops highlights whose text doesn't match, joins those that overlap, or touch within a paragraph, into lines, draws one neutral dotted line for each in an `omn-shared` layer of its own, never through `rendition.annotations`, and answers a hit test with the line's notes grouped by passage. In the web glue, add `setSharedHighlights`, `clearSharedHighlights`, `openSharedHighlight` and `__omnibusOnSharedHighlightTap`, and send the page's end with each relocate. Verify with `ui_tests/playwright/tests/web_glue/shared_highlights.spec.ts` cases for:
+  - partial, nested, touching and separate highlights, and two that meet at a paragraph break
   - passages three words apart, four words apart, and a single word inside a phrase
   - a highlight whose text doesn't match
   - a drag, a double-click and a click that clears a selection, none of which reports a tap on the mark
