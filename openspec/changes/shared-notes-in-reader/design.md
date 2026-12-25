@@ -5,7 +5,7 @@
 - **Words.** A highlight is the marked passage, and a note is the words written on it. The existing API calls another reader's highlight a `SharedNote`, and those names stay. New names say highlight.
 - **The server already sends what the EPUB reader needs.** `GET /api/books/{uuid}/shared-notes` returns each unlocked `SharedNote` with `epub_cfi_range`, `text` (the passage), `note` (the written words, if any), `color`, `created_at`, `author`, `clubs`, `by_assistant` and `book_position_bp`. Gating lives in `db/src/shared_notes/gating.rs`, which compares `viewer_reach_bp` with the highlight's `book_position_bp`. Both clients currently drop the CFI, in `sharedNoteAsHighlight` (`frontend-js/src/api/sharedNotes.ts`) and `SharedNote.asHighlight` (`omnibus-ios/.../SharedNoteIndex.swift`).
 - **Both EPUB readers run epub.js, each with its own vendored glue.** The web glue (`frontend-js/src/vendor/reader/epub-reader-glue.js`) and the iOS glue (`omnibus-ios/omnibus/Reader/Web/epub-reader-glue.js`) have drifted apart, and Android copies iOS. Both paint the reader's own highlights as `"highlight"` annotations with class `hl-<color>`. iOS also adds an `"underline"` (`omn-note`) when a highlight has a note.
-  - epub.js keys annotations by `cfiRange + type`, and iOS `applyHighlights` keys by CFI alone, so two marks on the same range would collide.
+  - epub.js keys annotations by `cfiRange + type` and takes no other key, and iOS `applyHighlights` keys by CFI alone. A second mark of the same type on the same range replaces the first, and removing either removes both.
 - **Taps.** On iOS, a tap goes from `annotationAtHostPoint` to `AnnotationTapData` to `AnnotationMenu.swift`. The web glue passes no tap callback, so the web reader has no highlight tap at all. A tap on iOS is a quick lift. Holding for 420 ms calls `beginSelectionAt` and sets `skipTap`, so the lift that follows is never a tap.
 - **The visible page's end is in the relocate payload.** Both glues receive `location.end.cfi` in `buildRelocateData`, but never send it out.
 - **Account preferences** are `users` columns with one `POST /api/account/<name>` route each (`server/src/backend/account.rs`), returned on `UserSummary` from `/api/auth/me`. Reader display settings are per device: web `pages/Reader/typography.ts` in localStorage, iOS `ReaderSettings` in UserDefaults.
@@ -49,13 +49,14 @@
 Both glues gain `setSharedHighlights(highlights)` and `clearSharedHighlights()`. They take `{id, cfi, createdAt, text, hasNote}` and never touch the reader's own highlight store. For the rendered section, the glue:
 1. Resolves each highlight's range and drops any whose normalised text, with whitespace collapsed, doesn't match `text`.
 2. Joins ranges that overlap, or that have no word between them, into lines.
-3. Draws each line as one epub.js `"underline"` with a dotted class (`omn-shared`) and a key in its own namespace (`shared:<n>`), so it never collides with `hl-*`, `omn-note` or another mark on the same range.
+3. Draws each line in its own SVG layer (`omn-shared`) over the section, built from the line's text rectangles, never through `rendition.annotations`. Adding, recolouring or removing the reader's own highlight on the same range then can't touch a mark, and a mark can't touch it.
 
 - **Colour.** The dots take the reading theme's text colour at reduced strength, set in the glue's mark stylesheet next to `markStyleCss`, so a theme change needs no redraw.
 - **Position.** The dotted line sits about 3 px below where `omn-note` draws its solid line, on every line of text and not only under highlights with a note. Both lines then stay readable on iOS, and the dots never shift partway along a line.
-- **Redraw.** The glue redraws the marks on each section render and each `setSharedHighlights` call.
+- **Redraw.** The glue redraws the layer on each section render, on each `setSharedHighlights` call, and wherever it already repaints the reader's own highlights after a layout change, such as a new font size.
 
 *Alternatives:*
+- Draw marks as epub.js annotations. Rejected because a mark on the same range as the reader's own highlight would take its place, and a custom annotation type draws nothing.
 - Colour each stretch by its newest highlight. Rejected because the Note action always makes an amber highlight, so most highlights with a note look alike, and with several readers the line changes colour mid-sentence.
 - Draw denser dots where several readers highlighted the words. Rejected because heavier marks distract from the page.
 - Hide marks under the reader's highlight when it has a note. Rejected because the passages with the most notes would then show the least.
@@ -71,7 +72,7 @@ The glue does the grouping because it holds the page's text. A passage starts wi
 
 - **iOS:** `annotationAtHostPoint` returns this result along with the reader's own highlight. `AnnotationMenu` lists the others' notes in a scroll view above the reader's own note, colours and actions, which stay outside it.
 - **Web:** the glue reports a tap through a new `__omnibusOnSharedHighlightTap`, and a new `SharedHighlightsPopover` lists the others' notes, then the reader's own. It sits beside `SelectionPopover.tsx`, uses its material, and docks at the foot below 720 px.
-- **Both:** while the list is open, the glue tints the whole line with a temporary `"highlight"` (`omn-shared-tint`) in the same neutral colour.
+- **Both:** while the list is open, the glue tints the whole line in the same neutral colour, in the marks' own layer, so closing the list never removes the reader's own highlight.
 
 *Alternative:* list only the highlights covering the tapped word. Rejected because every mark is one colour, so two taps on the same line would give different lists with nothing on the page to say why.
 
@@ -101,6 +102,9 @@ Marks take no pointer events of their own. The glue hit-tests a finished tap or 
 - **Web:** `sharedNoteAsHighlight` keeps the CFI as the card's anchor, so `HighlightCard.tsx` and `ClubNotes.tsx` offer Open in book with the existing `/read/{uuid}?cfi=` deep link.
 - **iOS:** `DetailRead.opensInBook` drops its own-highlights-only condition for EPUB CFIs.
 - **Both:** the EPUB reader opens at the passage and fetches with that screen's `through`, so it marks the highlight.
+- **The saved position stays put.** Both glues tag the landing after opening at a CFI as an `echo`, and neither client saves an echo, so opening a passage never moves the saved position. Turning a page there saves, as it does after any jump. Neither client changes for this.
+
+*Alternative:* never move the saved position backwards from a passage. Rejected because a reader who goes back to reread would lose their new place when they close the book.
 
 ## Risks / Trade-offs
 
