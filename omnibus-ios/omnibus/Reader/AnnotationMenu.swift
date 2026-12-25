@@ -9,6 +9,10 @@
 //  Look Up and Translate are carried over so nothing the callout gave up is
 //  actually lost. In an EPUB a "Seen by" row sits between the colours and the
 //  verbs: who the highlight is shared with, as a system menu.
+//
+//  A tap on a dotted line puts others' highlights on it above all that, then the
+//  reader's own note. Those scroll and the rest stays put, so a line eight
+//  readers marked never pushes the colours off the screen.
 
 import SwiftUI
 
@@ -54,20 +58,36 @@ struct AnnotationMenu: View {
     var tail: PanelTail = .none
     /// Who sees the highlight; nil leaves the row out (a PDF can't share).
     var audience: AudienceRow?
+    /// Others' highlights on the tapped line; nil for a tap or a selection with no list.
+    var others: SharedLineList?
+    /// The reader's own note, shown under a list.
+    var ownNote: String?
+    /// Whether there is a passage of the reader's to colour and act on: false on a line that
+    /// only others highlighted.
+    var offersActions = true
+    /// How tall the list and the note stand, and where they report what they would take.
+    var scrolled = ScrolledHeights()
+    var natural: Binding<ScrolledHeights> = .constant(ScrolledHeights())
 
-    /// Sized rather than measured: the anchor has to know the box before the
-    /// menu is laid out, and a measured size buys nothing but a frame of the
-    /// menu jumping into place.
+    /// Sized rather than measured, but for what scrolls: the anchor has to know
+    /// the box before the menu is laid out.
     static let width: CGFloat = 300
     static let tailHeight: CGFloat = 8
     private static let contentHeight: CGFloat = 112
     private static let audienceRowHeight: CGFloat = 44.5
+    /// The colours, Seen by and the actions under a list, with no air above them, and their rule.
+    private static let listedActionsHeight: CGFloat = 145.5
     /// What the anchor places, tail included.
     static let height: CGFloat = contentHeight + tailHeight
 
     /// The height with or without the Seen by row.
     static func height(showingAudience: Bool) -> CGFloat {
         height + (showingAudience ? audienceRowHeight : 0)
+    }
+
+    /// The height under a list, without the parts that scroll.
+    static func listedHeight(ownNote: Bool, actions: Bool) -> CGFloat {
+        tailHeight + (ownNote ? 0.5 : 0) + (actions ? listedActionsHeight : 0)
     }
 
     private var actions: [(PassageAction, String, String)] {
@@ -89,18 +109,18 @@ struct AnnotationMenu: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            colorRow
-            rule
-            if let audience {
-                audienceRow(audience)
-                rule
+            if let others {
+                listed(others)
+                if offersActions {
+                    rule
+                    passageRows
+                }
+            } else {
+                passageRows
+                    .frame(height: Self.contentHeight + (audience == nil ? 0 : Self.audienceRowHeight))
             }
-            actionRow
         }
-        .frame(
-            width: Self.width,
-            height: Self.contentHeight + (audience == nil ? 0 : Self.audienceRowHeight)
-        )
+        .frame(width: Self.width)
         // The tail is reserved out of the frame rather than drawn over the
         // page, so the anchor's placement maths and the shape agree on where
         // the menu ends.
@@ -120,10 +140,36 @@ struct AnnotationMenu: View {
         .environment(\.colorScheme, ReaderTheme.isLightPage(theme) ? .light : .dark)
     }
 
-    private var rule: some View {
-        Rectangle()
-            .fill(ink.opacity(0.12))
-            .frame(height: 0.5)
+    private var rule: some View { MenuRule(ink: ink) }
+
+    /// Others' highlights, then the reader's own note under a firmer rule.
+    @ViewBuilder
+    private func listed(_ others: SharedLineList) -> some View {
+        Group {
+            SharedHighlightsList(list: others, ink: ink) { natural.wrappedValue.list = $0 }
+                .frame(height: scrolled.list)
+            if let ownNote, let current {
+                MenuRule(ink: ink, opacity: 0.28)
+                OwnNoteRow(color: current, note: ownNote) { natural.wrappedValue.note = $0 }
+                    .frame(height: scrolled.note)
+            }
+        }
+        // The page's palette, not the app's: the menu sits on the reading theme.
+        .environment(\.palette, ReaderTheme.palette(theme))
+    }
+
+    /// What can be done with the reader's own passage.
+    @ViewBuilder
+    private var passageRows: some View {
+        VStack(spacing: 0) {
+            colorRow
+            rule
+            if let audience {
+                audienceRow(audience)
+                rule
+            }
+            actionRow
+        }
     }
 
     /// `SEEN BY   👥 Sunday Readers + 1 ⌃⌄`: a system menu of Only me, each club reading the

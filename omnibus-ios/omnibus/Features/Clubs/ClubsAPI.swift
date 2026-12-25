@@ -47,6 +47,9 @@ struct ClubsAPI: Sendable {
     var clubNotes: @Sendable (Int64) async throws -> SharedNotes
     /// Every note others shared on a book that you may see.
     var bookNotes: @Sendable (String) async throws -> SharedNotes
+    /// Those, and every one up to where the EPUB page on screen ends, for the reader to mark:
+    /// the book's uuid, then that place as a CFI in the EPUB the server serves by default.
+    var pageHighlights: @Sendable (String, String) async throws -> SharedNotes
     /// Your own highlights in a book, as the server holds them now.
     var myHighlights: @Sendable (String) async throws -> [Highlight]
     /// Your saved position in every format of a book and which is furthest, nil when you have none:
@@ -122,6 +125,11 @@ struct ClubsAPI: Sendable {
         chapterList: { try await APIClient.shared.get("/api/ebooks/\(ClubsAPI.pathSegment($0))/chapters") },
         clubNotes: { try await APIClient.shared.get("/api/clubs/\($0)/notes") },
         bookNotes: { try await APIClient.shared.get("/api/books/\(ClubsAPI.pathSegment($0))/shared-notes") },
+        pageHighlights: { uuid, through in
+            try await APIClient.shared.get(
+                "/api/books/\(ClubsAPI.pathSegment(uuid))/shared-notes", query: ["through": through]
+            )
+        },
         myHighlights: { try await APIClient.shared.get("/api/highlights/book/\(ClubsAPI.pathSegment($0))") },
         // Unfiltered, so `furthest` is decided from every format in the same answer.
         readingPosition: { try await APIClient.shared.get("/api/progress/\(ClubsAPI.pathSegment($0))") },

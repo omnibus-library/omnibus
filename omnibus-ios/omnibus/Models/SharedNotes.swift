@@ -1,7 +1,7 @@
 //  SharedNotes.swift
 //  Wire types for shared notes — the Swift side of `omnibus_shared::shared_notes`:
-//  who can see a highlight, the bodies that set it, and the notes other readers
-//  shared, as the server lets this reader see them. Online-only like clubs, so
+//  who can see a highlight, the bodies that set it, the notes other readers
+//  shared, as the server lets this reader see them, and whose the reader marks. Online-only like clubs, so
 //  nothing here is cached except the audience a highlight itself carries.
 
 import Foundation
@@ -9,6 +9,46 @@ import Foundation
 /// Who can see a highlight: only you, the clubs you pick, or every reader on the server.
 enum NoteAudience: String, Codable, Hashable, Sendable, CaseIterable {
     case `private`, club, everyone
+}
+
+/// Whose shared highlights the EPUB reader marks on the page: an account setting, the same on
+/// every device. The book page and a club's page list everyone's whatever it is.
+enum OthersHighlights: String, Codable, Hashable, Sendable, CaseIterable {
+    /// `none` on the wire. Not in Swift, where `.none` given to an optional means no value at all.
+    case nobody = "none"
+    case clubs, everyone
+
+    /// A value a newer server added reads as the default rather than failing the whole `/me` read.
+    init(from decoder: Decoder) throws {
+        self = Self(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .everyone
+    }
+
+    var label: String {
+        switch self {
+        case .nobody: "None"
+        case .clubs: "Book clubs"
+        case .everyone: "Everyone"
+        }
+    }
+
+    /// Whether the reader marks this highlight. One shared with everyone is no club's, whoever
+    /// shared it, as on the club's page.
+    func includes(_ note: SharedNote) -> Bool {
+        switch self {
+        case .nobody: false
+        case .clubs: note.audience == .club
+        case .everyone: true
+        }
+    }
+}
+
+/// Body of `POST /api/account/others-highlights`.
+struct OthersHighlightsUpdate: Encodable, Hashable, Sendable {
+    var othersHighlights: OthersHighlights
+
+    enum CodingKeys: String, CodingKey {
+        case othersHighlights = "others_highlights"
+    }
 }
 
 /// An audience to give a highlight; `clubIds` names the clubs when `audience` is `club`.
@@ -117,7 +157,8 @@ struct NoteClub: Codable, Hashable, Sendable {
     var name: String
 }
 
-/// Another reader's highlight shared with you, unlocked because you've read past it.
+/// Another reader's highlight shared with you, unlocked because you've read past it or your EPUB
+/// page shows it.
 struct SharedNote: Codable, Hashable, Sendable, Identifiable {
     var id: Int64
     var bookUUID: String
@@ -133,7 +174,8 @@ struct SharedNote: Codable, Hashable, Sendable, Identifiable {
     /// The author's note, as Markdown.
     var note: String?
     var noteHtml: String?
-    /// The passage's range, which orders it among your own highlights in its chapter; never opened.
+    /// The passage's range: where the reader marks it and Open in book lands, and its order among
+    /// your own highlights in its chapter.
     var epubCFIRange: String? = nil
     var spineIndex: Int64?
     var chapterTitle: String?

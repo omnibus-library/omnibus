@@ -1,67 +1,10 @@
 //  UserSettingsSection.swift
-//  The You tab's per-account switches: Stack series, book-detail scroll stops
-//  and sharing stats with the household, then the way in to the stats exclusion filter. Account configuration under rule 08: saved
-//  directly, never queued, disabled offline, and a failed save shows its error
-//  rather than claiming a change that exists nowhere.
+//  The You tab's per-account settings: Stack series, sharing stats with the
+//  household and whose highlights the EPUB reader marks, then the way in to the
+//  stats exclusion filter. Saved by `AccountSetting`'s rules; the switches are
+//  disabled offline.
 
 import SwiftUI
-
-/// An account switch's save rules, separated from the view so they're testable
-/// without a UI or a server.
-struct AccountSettingToggle: Equatable {
-    /// What the switch shows.
-    var value = true
-    /// The last value this device confirmed the server holds. Compared
-    /// against on every flip rather than `app.user` — a `refreshUser()` that
-    /// silently fails to land would otherwise leave the next flip believing
-    /// nothing had changed and skip its own write.
-    var saved = true
-    /// True for the life of a save, so a flip made mid-save can't be
-    /// dropped by another flip landing on top of it.
-    var isSaving = false
-    /// Set by the first seed, so a later appearance doesn't re-seed from a
-    /// value the server may since have changed.
-    var hasSeeded = false
-    var error: String?
-
-    mutating func seed(_ current: Bool) {
-        guard !hasSeeded else { return }
-        hasSeeded = true
-        value = current
-        saved = current
-    }
-
-    /// Follows the server's value, except mid-save, when the save's own answer wins.
-    mutating func serverChanged(to next: Bool?) {
-        guard hasSeeded, !isSaving, let next else { return }
-        value = next
-        saved = next
-    }
-
-    /// Whether the switch's value needs a write; marks one in flight if so.
-    mutating func beginSave() -> Bool {
-        guard value != saved else { return false }
-        isSaving = true
-        return true
-    }
-
-    mutating func saveSucceeded(wrote next: Bool) {
-        saved = next
-        error = nil
-    }
-
-    /// A failed write never happened, so the switch goes back to what the server holds.
-    mutating func saveFailed(revertTo previous: Bool, message: String) {
-        value = previous
-        error = message
-    }
-
-    mutating func finishSave() {
-        isSaving = false
-    }
-
-    func isDisabled(online: Bool) -> Bool { !online || isSaving }
-}
 
 /// The native twin of the web client's preferences settings
 /// (`frontend-js/src/pages/Settings/PreferencesSection.tsx`).
@@ -71,6 +14,7 @@ struct UserSettingsSection: View {
 
     @State private var stack = AccountSettingToggle(value: false, saved: false)
     @State private var share = AccountSettingToggle()
+    @State private var othersHighlights = AccountSetting(value: OthersHighlights.everyone, saved: .everyone)
     private var connectivity = Connectivity.shared
 
     // Explicit: the private stored properties would make the memberwise init private.
@@ -93,8 +37,19 @@ struct UserSettingsSection: View {
         }
     }
 
+    /// What the reader marks for each choice, or why the last change didn't save.
+    nonisolated static func caption(_ whose: OthersHighlights, error: String?) -> String {
+        if let error { return error }
+        return switch whose {
+        case .nobody: "The reader marks no one else\u{2019}s highlights."
+        case .clubs: "The reader marks highlights shared with your book clubs."
+        case .everyone: "The reader marks highlights shared with your book clubs or with everyone."
+        }
+    }
+
     /// A server that never sent the field can't save it either.
     private var showsShareStats: Bool { app.user?.shareStatsSetting != nil }
+    private var showsOthersHighlights: Bool { app.user?.othersHighlightsSetting != nil }
     private var statsExclusions: StatsExclusions? { app.user?.statsExclusionsSetting }
 
     var body: some View {
@@ -104,7 +59,9 @@ struct UserSettingsSection: View {
             Plate {
                 PlateRow(
                     label: "Stack series", isFirst: true,
-                    detail: captionText(.stackSeries, isOn: stack.value, error: stack.error)
+                    detail: captionText(
+                        Self.caption(.stackSeries, isOn: stack.value, error: stack.error), error: stack.error
+                    )
                 ) {
                     Toggle("Stack series", isOn: $stack.value)
                         .labelsHidden()
@@ -115,12 +72,26 @@ struct UserSettingsSection: View {
                 if showsShareStats {
                     PlateRow(
                         label: "Share stats with household",
-                        detail: captionText(.shareStats, isOn: share.value, error: share.error)
+                        detail: captionText(
+                            Self.caption(.shareStats, isOn: share.value, error: share.error), error: share.error
+                        )
                     ) {
                         Toggle("Share stats with household", isOn: $share.value)
                             .labelsHidden()
                             .tint(palette.accentColor)
                             .disabled(share.isDisabled(online: connectivity.isOnline))
+                    }
+                }
+
+                if showsOthersHighlights {
+                    PlateRow(
+                        label: "Others\u{2019} highlights in the reader",
+                        detail: captionText(
+                            Self.caption(othersHighlights.value, error: othersHighlights.error),
+                            error: othersHighlights.error
+                        )
+                    ) {
+                        OthersHighlightsMenu(setting: $othersHighlights)
                     }
                 }
 
@@ -151,46 +122,20 @@ struct UserSettingsSection: View {
         .onChange(of: app.user?.stackSeries) { _, next in stack.serverChanged(to: next) }
         .onChange(of: app.user?.shareStats) { _, next in share.serverChanged(to: next) }
         .onChange(of: stack.value) { previous, next in
-            save($stack, from: previous, to: next, write: AuthService.setStackSeries) {
+            app.save($stack, from: previous, to: next, write: AuthService.setStackSeries) {
                 $0.stackSeries = next
             }
         }
         .onChange(of: share.value) { previous, next in
-            save($share, from: previous, to: next, write: AuthService.setShareStats) {
+            app.save($share, from: previous, to: next, write: AuthService.setShareStats) {
                 $0.shareStatsSetting = next
             }
         }
+        .savesOthersHighlights($othersHighlights)
     }
 
-    /// Writes a flipped switch to the account; a refusal puts it back with the reason.
-    /// `confirm` sets the written value on `app.user`, which every reader of it follows.
-    private func save(
-        _ toggle: Binding<AccountSettingToggle>, from previous: Bool, to next: Bool,
-        write: @escaping (Bool) async throws -> Void,
-        confirm: @escaping (inout UserSummary) -> Void
-    ) {
-        guard toggle.wrappedValue.beginSave() else { return }
-        Task {
-            do {
-                try await write(next)
-                toggle.wrappedValue.saveSucceeded(wrote: next)
-                // Before the refresh, which keeps the old identity if it fails.
-                app.applyConfirmed(confirm)
-                await app.refreshUser()
-                Haptics.success()
-            } catch let failure {
-                toggle.wrappedValue.saveFailed(
-                    revertTo: previous,
-                    message: (failure as? APIError)?.errorDescription ?? failure.localizedDescription
-                )
-                Haptics.warning()
-            }
-            toggle.wrappedValue.finishSave()
-        }
-    }
-
-    private func captionText(_ row: Row, isOn: Bool, error: String?) -> Text {
-        Text(Self.caption(row, isOn: isOn, error: error))
+    private func captionText(_ caption: String, error: String?) -> Text {
+        Text(caption)
             .font(.ui(12))
             .foregroundStyle(error == nil ? palette.ink3Color : palette.badColor)
     }

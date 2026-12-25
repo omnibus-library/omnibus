@@ -33,6 +33,7 @@ func fakeClubsAPI(
     },
     clubNotes: @escaping @Sendable (Int64) async throws -> SharedNotes = { _ in .none },
     bookNotes: @escaping @Sendable (String) async throws -> SharedNotes = { _ in .none },
+    pageHighlights: @escaping @Sendable (String, String) async throws -> SharedNotes = { _, _ in throw FakeFailure() },
     myHighlights: @escaping @Sendable (String) async throws -> [Highlight] = { _ in [] },
     readingPosition: @escaping @Sendable (String) async throws -> BookProgress? = { _ in nil },
     setAudience: @escaping @Sendable (Highlight, SetAudience) async throws -> Void = { _, _ in throw FakeFailure() },
@@ -44,8 +45,8 @@ func fakeClubsAPI(
         handOver: handOver, invitable: invitable, invite: invite, cancelInvitation: cancelInvitation,
         startBook: startBook, finishBook: finishBook, suggest: suggest, removeSuggestion: removeSuggestion,
         reorder: reorder, chapters: chapters, chapterList: chapterList, clubNotes: clubNotes,
-        bookNotes: bookNotes, myHighlights: myHighlights, readingPosition: readingPosition,
-        setAudience: setAudience,
+        bookNotes: bookNotes, pageHighlights: pageHighlights, myHighlights: myHighlights,
+        readingPosition: readingPosition, setAudience: setAudience,
         setAudiences: setAudiences
     )
 }

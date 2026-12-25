@@ -293,7 +293,7 @@ struct PanelPlacement: Equatable {
             )
         }
 
-        let union = rects.dropFirst().reduce(first.cgRect) { $0.union($1.cgRect) }
+        let union = Self.union(first, rects)
         let x = min(
             max(union.midX, panel.width / 2 + screenEdge),
             max(panel.width / 2 + screenEdge, bounds.width - panel.width / 2 - screenEdge)
@@ -315,6 +315,29 @@ struct PanelPlacement: Equatable {
             tail: PanelTail(pointsDown: fitsAbove, offset: tailX / panel.width)
         )
     }
+
+    private static func union(_ first: PageRect, _ rects: [PageRect]) -> CGRect {
+        rects.dropFirst().reduce(first.cgRect) { $0.union($1.cgRect) }
+    }
+
+    /// The least a scrolling list is cut to: a note and the edge of the next.
+    static let minimumList: CGFloat = 132
+
+    /// How tall a panel's scrolling list stands beside its other parts, `rest`: all of `natural`
+    /// where that fits above or below the passage, else what the roomier side leaves. Beside a
+    /// passage that fills the page the panel covers it rather than squeezing the list out.
+    static func listHeight(
+        natural: CGFloat, rest: CGFloat, rects: [PageRect], in bounds: CGSize
+    ) -> CGFloat {
+        let page = bounds.height - 2 * chromeBand
+        var room = page
+        if let first = rects.first {
+            let passage = union(first, rects)
+            room = max(passage.minY - gap - chromeBand, bounds.height - chromeBand - gap - passage.maxY)
+        }
+        let cut = min(max(room - rest, minimumList), page - rest)
+        return min(natural, max(0, cut.rounded(.down)))
+    }
 }
 
 /// Places a floating panel beside the passage it acts on.
@@ -323,21 +346,28 @@ struct PanelPlacement: Equatable {
 /// screen is what makes it read as acting *on that sentence* — the Apple Books
 /// model — instead of as a global toolbar that happens to be showing. The tail
 /// is the rest of that sentence: without it the panel is merely nearby.
+///
+/// A panel with parts that scroll is placed by their measured heights, handed to
+/// `content` cut to fit with the binding they report through.
 struct PassageAnchor<Content: View>: View {
     /// The passage, one rect per line. Empty falls back to the bottom bar.
     let rects: [PageRect]
     let width: CGFloat
+    /// The panel's height without what scrolls.
     let height: CGFloat
-    @ViewBuilder var content: (PanelTail) -> Content
+    @ViewBuilder var content: (PanelTail, ScrolledHeights, Binding<ScrolledHeights>) -> Content
+
+    @State private var natural = ScrolledHeights()
 
     var body: some View {
         GeometryReader { geometry in
+            let scrolled = natural.fitted(rest: height, beside: rects, in: geometry.size)
             let place = PanelPlacement.resolve(
                 rects: rects,
-                panel: CGSize(width: width, height: height),
+                panel: CGSize(width: width, height: height + scrolled.list + scrolled.note),
                 in: geometry.size
             )
-            content(place.tail)
+            content(place.tail, scrolled, $natural)
                 .frame(width: width)
                 .position(place.center)
         }
