@@ -206,7 +206,9 @@ function Head({
           data-testid="club-share-highlights"
         >
           <PlusGlyph />
-          Share highlights
+          <span>
+            Share <span className="club-share-what">highlights</span>
+          </span>
         </ButtonLink>
       )}
       {children}

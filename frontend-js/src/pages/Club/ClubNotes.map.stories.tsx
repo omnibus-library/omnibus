@@ -221,6 +221,29 @@ export const JumpToChapterOnAPhone: Story = {
   },
 };
 
+/** A busy club's heading in a window `width` pixels wide: the word, its count and both buttons side by side. */
+const headingFits = (width: number): Story => ({
+  ...windowOf(width),
+  beforeEach: FORTY,
+  play: async ({ canvas, userEvent }) => {
+    const panel = await openNotes(canvas, userEvent);
+    await mapOf(panel);
+    const share = panel.getByRole("link", { name: "Share highlights" });
+    const count = panel.getByTestId("club-notes-count").getBoundingClientRect();
+    const word = document.createRange();
+    word.selectNodeContents(
+      panel.getByRole("heading", { name: /^Highlights/ }).childNodes[0] as Node,
+    );
+    const title = word.getBoundingClientRect();
+    await expect(count.left).toBeGreaterThanOrEqual(title.right);
+    await expect(count.bottom).toBeLessThanOrEqual(title.bottom);
+    await expect(count.right).toBeLessThan(share.getBoundingClientRect().left);
+  },
+});
+
+export const TheHeadingKeepsItsCountOnAPhone: Story = headingFits(390);
+export const TheHeadingKeepsItsCountOnANarrowPhone: Story = headingFits(344);
+
 export const ClubmatesStackOnTheirColumn: Story = {
   beforeEach: () =>
     seedNotes(

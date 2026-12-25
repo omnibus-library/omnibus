@@ -24,3 +24,18 @@
     grid-column: 3;
   }
 }
+
+/* Too narrow for the count beside the whole label: the button shows Share, and screen readers still get Share highlights. */
+@media (max-width: 480px) {
+  .bp-highlights.club-notes:has(.hl-toolbar) {
+    column-gap: 8px;
+  }
+  .club-share-what {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+}
