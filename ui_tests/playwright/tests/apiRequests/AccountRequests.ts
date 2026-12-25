@@ -11,6 +11,15 @@ export class AccountRequests extends BaseRequests {
     return this.post("/api/account/stack-series", { enabled });
   }
 
+  /** Whose shared highlights the reader marks. */
+  postOthersHighlights(
+    whose: "none" | "clubs" | "everyone",
+  ): Promise<APIResponse> {
+    return this.post("/api/account/others-highlights", {
+      others_highlights: whose,
+    });
+  }
+
   /** A null name clears the display name. */
   postProfile(displayName: string | null): Promise<APIResponse> {
     return this.post("/api/account/profile", { display_name: displayName });

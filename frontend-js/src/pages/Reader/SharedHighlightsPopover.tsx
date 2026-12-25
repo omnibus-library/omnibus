@@ -18,13 +18,15 @@ type SharedHighlightsPopoverProps = {
 /** The gap between the line and the popover, and between the popover and the window's edges. */
 const GAP = 12;
 
+/** The reader's top bar and footer, which the popover keeps clear of. */
+const BARS = { top: 60, bottom: 54 };
+
 /** Above or below the line, whichever holds it, and as tall as that side allows; a phone's CSS docks it at the foot instead. */
 function placed(line: SharedLine, width: number, height: number) {
   const top = Math.min(...line.rects.map((r) => r.y));
   const bottom = Math.max(...line.rects.map((r) => r.y + r.height));
-  // Clear of the footer.
-  const below = window.innerHeight - bottom - 2 * GAP - 54;
-  const above = top - 2 * GAP;
+  const below = window.innerHeight - bottom - 2 * GAP - BARS.bottom;
+  const above = top - 2 * GAP - BARS.top;
   const goesBelow = below >= height || below >= above;
   const left = Math.min(
     Math.max(line.at.x - width / 2, GAP),

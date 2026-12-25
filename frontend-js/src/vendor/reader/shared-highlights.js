@@ -22,7 +22,7 @@
   var DOTS_BELOW = 2;
   var DOT_SIZE = 1.6;
   var DOT_STEP = 5;
-  var DOTS_OPACITY = 0.62;
+  var DOTS_OPACITY = 0.78;
   var TINT_OPACITY = 0.2;
 
   // How far a tap may land from a marked word: a finger aims low.

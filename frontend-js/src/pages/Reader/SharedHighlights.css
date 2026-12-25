@@ -32,7 +32,8 @@
 .rd-shared-passage + .rd-shared-others {
   border-top: 1px solid var(--line-2);
 }
-.rd-shared-quote {
+/* Two classes deep, past `.atrium p`. */
+.rd-shared .rd-shared-quote {
   margin: 0;
   padding-top: 11px;
   overflow: hidden;
@@ -65,7 +66,7 @@
 .rd-shared-quote + .rd-shared-note::before {
   top: 7px;
 }
-.rd-shared-by {
+.rd-shared .rd-shared-by {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -90,7 +91,7 @@
   color: var(--ink-2);
   font-size: 12px;
 }
-.rd-shared-clubs {
+.rd-shared .rd-shared-clubs {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
@@ -227,7 +228,10 @@
   }
 }
 
-.rd-aa-failed {
+.rd-toggle-row + .rd-aa-row {
+  margin-top: 16px;
+}
+.rd-aa-panel .rd-aa-failed {
   margin: 6px 0 0;
   color: var(--bad);
   font-size: 12px;

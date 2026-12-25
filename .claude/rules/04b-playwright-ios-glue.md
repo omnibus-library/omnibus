@@ -1,5 +1,5 @@
 ---
-paths: "ui_tests/playwright/tests/ios_glue/**, ui_tests/playwright/tests/pages/IosGluePage.ts, ui_tests/playwright/tests/data/iosGlue.ts, omnibus-ios/omnibus/Reader/Web/**"
+paths: "ui_tests/playwright/tests/ios_glue/**, ui_tests/playwright/tests/web_glue/**, ui_tests/playwright/tests/pages/WebGluePage.ts, frontend-js/src/vendor/reader/**, ui_tests/playwright/tests/pages/IosGluePage.ts, ui_tests/playwright/tests/data/iosGlue.ts, omnibus-ios/omnibus/Reader/Web/**"
 ---
 # 04b — The iOS reader glue harness
 
@@ -49,6 +49,17 @@ spec supplies only its chapters and its drive.
 The one-layout-test rule in 04 is for `tests/flows/`; a glue spec has no page
 of its own to lay out. It needs no server, but it runs under the suite's
 `globalSetup` like every other spec.
+
+## The web glue's lane
+
+`tests/web_glue/` does the same for the web reader's fork
+(`frontend-js/src/vendor/reader/`), through `pages/WebGluePage.ts` on
+`http://web-glue.test/`. It is for what that glue draws and hit-tests, which a
+story's stand-in glue can't show; the React reader around it is
+`EpubReaderPage`. `shared-highlights.js` has a copy beside each glue, so its
+cases live here once and the iOS lane covers only its own wiring. Playwright's
+`mouse.move` never returns from a drag inside the web reader's frame, which may
+not run scripts: drag with `WebGluePage.dragAcross`.
 
 ## What it does not prove
 

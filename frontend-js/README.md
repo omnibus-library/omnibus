@@ -19,7 +19,7 @@ Its screens are listed under [Routes](#routes).
 | `src/api/generated/` | zod schemas, fetchers, TanStack Query hooks and MSW handlers that orval generates from `../openapi/openapi.json`; gitignored, rebuilt by `pnpm run generate` (`pnpm install` runs it too) |
 | `src/vendor/hls/` | hls.js, loaded by `<script>` from a Vite `?url` import when a transcoded book plays, so it stays out of the main bundle |
 | `src/vendor/barcode/` | the camera scanner's zxing decoder, its wasm and the glue, loaded by `<script>` from Vite `?url` imports (the zxing IIFE declares a global that bundling would scope away) |
-| `src/vendor/reader/` | the EPUB and PDF reader runtimes (epub.js, PDF.js and the two glue files), loaded from Vite `?url` imports; the iOS reader carries its own fork of `epub-reader-glue.js` |
+| `src/vendor/reader/` | the EPUB and PDF reader runtimes (epub.js, PDF.js and the two glue files), loaded from Vite `?url` imports; the iOS reader carries its own fork of `epub-reader-glue.js`. `shared-highlights.js` marks other readers' highlights on the page for both EPUB glues |
 | `public/` | `vendor/pdfjs-wasm/` and `reader-fonts/`, copied verbatim and kept by name because PDF.js and `reader-fonts.css` build URLs onto their directories |
 | `src/testing/` | `AppHarness`, parsed and wire-format fixtures, the MSW handlers orval can't generate (`handlers.ts`, and `adminHandlers.ts` for the admin screens, `wishlistHandlers.ts` for the wishlists page), the Vitest setup |
 | `.storybook/` | Storybook's config, the preview every story renders inside, and MSW's worker |
@@ -101,7 +101,11 @@ quotes and bookmarks, and the EPUB reader adds contents, search, the Aa panel an
 cross-format follow; with follow off, it and the player offer the jump instead.
 Only the EPUB reader shares: its selection popover asks Who can see it (Only me, any of the clubs
 reading the book together, or Everyone; the one such club by default), and its highlights list shows who
-sees each passage and shares several picked at once.
+sees each passage and shares several picked at once. It also marks other readers' shared highlights
+with a dotted line under the words, on the page they are on and never before: `useSharedHighlights`
+asks for them as the page's end moves further on, and a click on a line opens `SharedHighlightsPopover`,
+its notes grouped by passage. Others' highlights (None, Book clubs or Everyone), in the Aa panel and in
+Preferences, is the account's.
 The audiobook mini dock on `/read` waits for the player.
 Administration shares `/settings`' frame, `SettingsShell`, which takes its
 navigation as data. Its eleven sections are Sources, Maintenance, Metadata and
@@ -153,8 +157,8 @@ a failed connection shows the offline state, since clubs are never cached. A clu
 by the current book's accent: Overview (About, Up next, members as lanes cut by the book's
 chapters, pending invitations with Cancel, Invite a reader, and the latest highlight), Highlights (the
 club's highlights on its book through the book page's Highlights modules, with every one counted
-and no select mode or audience tag: other members' once you've read past them, your own
-with Open in book, recolour, delete and Who can see it, the count still ahead at the foot, and
+and no select mode or audience tag: other members' once you've read past them, with Open in book, your own
+with recolour, delete and Who can see it too, the count still ahead at the foot, and
 Share highlights to the book page's Highlights tab in select mode) and Books (up next, which the owner orders by drag or the arrow keys,
 and past books by year with All). The ⋯ menu holds the owner's powers (Finish, Edit, Hand
 over, Delete) or a member's Leave; an invitee or a passer-by at an open club sees a preview
@@ -310,6 +314,7 @@ shell provides it.
   `authorProgress`, `seriesOrder`, `seriesProgress`, `shelvesIndex`, the shelf rules' `rules`, the picker's
   `picker`, the shelf page's `shelfAccess` and `narrow`, the readers' `pager`,
   `pdfAnchors`, `start`, `relocate`, `typography`, `epubGlue`, `pdfGlue`,
+  `sharedHighlights` (when to ask, whose to mark, what a line lists),
   `readingSession` and `autoReadStatus`, the player's `PlaybackProvider`,
   `engine`, `boot`, `sleep`, `loadHls` and `listenView`, stats' `calendar`,
   `summary`, `picker`, `hero`, `goal`, `clock`, `donut`, `superlatives`,
