@@ -1,0 +1,39 @@
+# The Omnisync forced aligner: a library and the `omnisync` binary the
+# worker spawns to match a book's narrated text to its audio word by word.
+# The only crate that loads ONNX Runtime, and only at run time (`ort`'s
+# `load-dynamic`), so nothing else links it. Out of default-members like
+# `mcp/`: build it explicitly with `cargo build -p omnisync`.
+
+[package]
+name = "omnisync"
+version = "0.1.0"
+edition = "2021"
+license.workspace = true
+
+[[bin]]
+name = "omnisync"
+path = "src/main.rs"
+
+[dependencies]
+# The binary's handlers propagate foreign failures (ffmpeg, ONNX Runtime, files).
+anyhow = "1"
+# The worker <-> aligner protocol types.
+omnibus-shared = { path = "../shared" }
+# ONNX Runtime, opened at run time from `ORT_DYLIB_PATH`. No api-N feature: the
+# baseline API (17) runs on any runtime from 1.17 up, including nixpkgs' and
+# distro builds that trail the newest release.
+ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "load-dynamic"] }
+# The 512-point real FFT behind the Kaldi filterbank.
+realfft = "3"
+serde = { workspace = true }
+serde_json = { workspace = true }
+# Bundle checksums. Held at 0.10 like `db/` and `server/`, so one copy builds.
+sha2 = "0.10"
+# `omnisync eval`'s word matching, the same diff `compare.py` did with difflib.
+similar = "3"
+thiserror = { workspace = true }
+# Folds accented letters to the ASCII the model's vocabulary spells with.
+unicode-normalization = "0.1"
+
+[dev-dependencies]
+tempfile = { workspace = true }

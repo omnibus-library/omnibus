@@ -1,32 +1,37 @@
 #!/usr/bin/env bash
-# Fetch the public-domain test fixtures (EPUBs + audiobooks) that are NOT
-# tracked in git. They live as a GitHub release asset so the ~156 MB of
-# binaries stays out of the git-tracked tree — which `nix develop` copies
-# into /nix/store on every working-copy change.
+# Fetch the public-domain test fixtures (EPUBs, audiobooks and the short
+# Omnisync alignment set) that are NOT tracked in git. They live as a GitHub
+# release asset so the ~171 MB of binaries stays out of the git-tracked
+# tree — which `nix develop` copies into /nix/store on every working-copy
+# change.
 #
 # What it does:
 #   1. No-ops instantly when test_data/.fixtures-version matches the pinned
 #      version and a sentinel file exists.
 #   2. Otherwise downloads the pinned release tarball, verifies its sha256,
-#      and extracts into test_data/{epubs,audiobooks}/public_domain/.
+#      and extracts into test_data/{epubs,audiobooks,omnisync}/public_domain/.
+#
+# The full 10-file Omnisync set is a separate, optional asset: see
+# scripts/fetch-omnisync-full.sh.
 #
 # Runs OUTSIDE any nix shell on purpose (curl + tar only). Invoked by
 # `just fixtures` (and transitively `just test`); CI calls it directly.
 # To publish a new fixtures release, see scripts/publish-fixtures.sh.
 set -euo pipefail
 
-FIXTURES_VERSION="fixtures-v2"
-FIXTURES_URL="https://github.com/omnibus-library/omnibus/releases/download/${FIXTURES_VERSION}/omnibus-fixtures-v2.tar.gz"
-FIXTURES_SHA256="f2c95dafccdc553f34706372a5eb24f83888516d5b7b01dbc33a45916165bf50"
+FIXTURES_VERSION="fixtures-v3"
+FIXTURES_URL="https://github.com/omnibus-library/omnibus/releases/download/${FIXTURES_VERSION}/omnibus-fixtures-v3.tar.gz"
+FIXTURES_SHA256="9820d1b5be52d48f693b98b763a0f03db06c3698359b671283d511242667dcd2"
 
 repo_root="$(cd "$(dirname "$0")/.." && pwd)"
 marker="$repo_root/test_data/.fixtures-version"
 # One committed-era file per media type — catches a wiped dir behind a stale marker.
 sentinel_epub="$repo_root/test_data/epubs/public_domain/count_of_monte_cristo.epub"
 sentinel_audio="$repo_root/test_data/audiobooks/public_domain/Arthur Conan Doyle/A Womans Love.m4b"
+sentinel_omnisync="$repo_root/test_data/omnisync/public_domain/reference.jsonl"
 
 if [ -f "$marker" ] && [ "$(cat "$marker")" = "$FIXTURES_VERSION" ] \
-   && [ -f "$sentinel_epub" ] && [ -f "$sentinel_audio" ]; then
+   && [ -f "$sentinel_epub" ] && [ -f "$sentinel_audio" ] && [ -f "$sentinel_omnisync" ]; then
   exit 0
 fi
 
@@ -39,7 +44,7 @@ sha256_check() {
   fi
 }
 
-echo "Fetching test fixtures ($FIXTURES_VERSION, ~158 MB)..." >&2
+echo "Fetching test fixtures ($FIXTURES_VERSION, ~171 MB)..." >&2
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 curl -fsSL --retry 3 -o "$tmp/fixtures.tar.gz" "$FIXTURES_URL"
