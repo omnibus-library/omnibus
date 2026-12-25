@@ -2,8 +2,9 @@
 //! in any of its clubs, and names only the clubs the viewer is in. A note
 //! unlocks for a viewer whose furthest place in the book, rounded down to a
 //! basis point (a whole percent where that is all a device reports), reaches
-//! the note's stored place (rounded up), or who marked the book read. An unknown place unlocks nothing, and a locked note is only
-//! counted, never described.
+//! the note's stored place (rounded up), or who marked the book read. An
+//! unknown place unlocks nothing, and a locked note is only counted, never
+//! described.
 
 use std::collections::HashMap;
 
