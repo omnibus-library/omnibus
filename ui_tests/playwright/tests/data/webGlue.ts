@@ -1,7 +1,7 @@
 import type { Point } from "./iosGlue";
 
-// Types for the web reader glue lane (`tests/web_glue/`): others' highlights as the
-// React reader hands them to the glue, and what the glue answers.
+// Types for the reader glue lanes (`tests/web_glue/`, and `tests/ios_glue/` where the two
+// glues agree): others' highlights as the host hands them to the glue, and what it answers.
 
 /** One highlight `setSharedHighlights` takes. */
 export interface SharedMark {
@@ -35,20 +35,24 @@ export interface DrawnLine {
   rows: { left: number; right: number; y: number }[];
 }
 
-/** The page's globals a web glue spec reads and writes. */
-export interface WebGlueWindow {
+/** The calls both glues take, and epub.js's way from a range to its CFI. */
+export interface SharedGlueWindow {
   OmnibusReader: {
     init(elementId: string, fileUrl: string, opts: object): void;
     next(): void;
     setTheme(name: string): void;
     setFontSize(px: number): void;
-    addAnnotation(cfiRange: string, color: string): void;
+    addAnnotation(cfiRange: string, color: string, hasNote: boolean): void;
     removeAnnotation(cfiRange: string): void;
     setSharedHighlights(marks: SharedMark[]): void;
     clearSharedHighlights(): void;
     openSharedHighlight(id: number | null): void;
   };
   ePub: { CFI: new (range: Range, base: string) => { toString(): string } };
+}
+
+/** The page's globals a web glue spec reads and writes. */
+export interface WebGlueWindow extends SharedGlueWindow {
   __omnibusOnStatus: (state: string) => void;
   __omnibusOnRelocate: (json: string) => void;
   __omnibusOnSelection: (json: string) => void;

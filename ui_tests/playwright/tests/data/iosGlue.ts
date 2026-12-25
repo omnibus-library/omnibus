@@ -2,6 +2,8 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import JSZip from "jszip";
 
+import type { SharedGlueWindow, SharedLine } from "./webGlue";
+
 // Types and the in-memory book for the iOS reader glue lane (rule 04b): what
 // the glue reports to the host, and the page globals `IosGluePage` drives.
 
@@ -42,6 +44,8 @@ export interface EarlyCalls {
 /** What `emitRelocate` posts to `__omnibusOnRelocate`. */
 export interface RelocatePayload {
   cfi: string;
+  /** Where the page on screen ends. */
+  endCfi: string | null;
   echo: boolean;
   pct: number;
   /** 0 until the locations pass lands. */
@@ -67,6 +71,15 @@ export interface SelectionPayload {
   dragging: boolean;
 }
 
+/** What a tap on a highlight posts to `__omnibusOnAnnotationTap`. */
+export interface AnnotationTap {
+  /** The reader's own highlight there, and its rows. */
+  cfiRange: string | null;
+  rects: SelectionRect[];
+  /** The dotted line there. */
+  line: Omit<SharedLine, "own"> | null;
+}
+
 /** What `whenSettled` resolves: what the host decides a curl by. */
 export interface Settled {
   columns: number;
@@ -77,9 +90,8 @@ export interface Settled {
 
 /** The page's globals a glue spec reads and writes. */
 export interface GlueWindow {
-  OmnibusReader: {
-    init(elementId: string, fileUrl: string, opts: object): void;
-    next(): void;
+  OmnibusReader: SharedGlueWindow["OmnibusReader"] & {
+    clearAnnotations(): void;
     seek(fraction: number, id?: number): void;
     display(target: string): void;
     setSpread(mode: "none" | "auto"): void;
@@ -98,9 +110,13 @@ export interface GlueWindow {
   __omnibusOnStatus: (state: string) => void;
   __omnibusOnRelocate: (json: string) => void;
   __omnibusOnTurnRequest: (dir: string) => void;
+  __omnibusOnAnnotationTap: (json: string) => void;
+  __omnibusOnToggleChrome: () => void;
   glueSelections: SelectionPayload[];
   glueRelocates: RelocatePayload[];
   glueTurnRequests: string[];
+  glueTaps: AnnotationTap[];
+  glueChromeToggles: number;
   glueStatus: string | null;
 }
 

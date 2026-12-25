@@ -16,28 +16,10 @@ const THREE_SENTENCES = [LIT, SAID, TIDE] as const;
 /** Opens the paragraph after the one `TIDE` closes. */
 const BOATS: Quote = { id: "two", from: "Boats", to: "high " };
 
-/** A shared highlight on `quote`, with a note unless told otherwise. */
-async function mark(
-  glue: WebGluePage,
-  id: number,
-  quote: Quote,
-  over: Partial<SharedMark> = {},
-): Promise<SharedMark> {
-  const passage = await glue.passage(quote);
-  return { id, createdAt: id, hasNote: true, ...passage, ...over };
-}
-
-async function show(
+const show = (
   glue: WebGluePage,
   quotes: readonly (Quote | [Quote, Partial<SharedMark>])[],
-): Promise<void> {
-  const marks: SharedMark[] = [];
-  for (const [i, entry] of quotes.entries()) {
-    const [quote, over] = Array.isArray(entry) ? entry : [entry, {}];
-    marks.push(await mark(glue, i + 1, quote, over));
-  }
-  await glue.setSharedHighlights(marks);
-}
+): Promise<void> => glue.markPassages(quotes);
 
 const spanning = (from: Quote, to: Quote): Quote => ({
   id: from.id,

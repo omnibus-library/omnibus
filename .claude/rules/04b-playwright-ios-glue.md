@@ -1,5 +1,5 @@
 ---
-paths: "ui_tests/playwright/tests/ios_glue/**, ui_tests/playwright/tests/web_glue/**, ui_tests/playwright/tests/pages/WebGluePage.ts, frontend-js/src/vendor/reader/**, ui_tests/playwright/tests/pages/IosGluePage.ts, ui_tests/playwright/tests/data/iosGlue.ts, omnibus-ios/omnibus/Reader/Web/**"
+paths: "ui_tests/playwright/tests/ios_glue/**, ui_tests/playwright/tests/web_glue/**, ui_tests/playwright/tests/pages/GluePage.ts, ui_tests/playwright/tests/pages/IosGluePage.ts, ui_tests/playwright/tests/pages/WebGluePage.ts, ui_tests/playwright/tests/data/iosGlue.ts, ui_tests/playwright/tests/data/webGlue.ts, omnibus-ios/omnibus/Reader/Web/**, frontend-js/src/vendor/reader/**"
 ---
 # 04b — The iOS reader glue harness
 
@@ -12,7 +12,7 @@ XCUITest cannot see inside the web view, and the iOS unit suite has no DOM.
 ## How a spec reaches it
 
 - **Serve the files off disk on a routed origin.** `page.route` on
-  `http://ios-glue.test/**` fulfils `reader.html` and its three scripts from
+  `http://ios-glue.test/**` fulfils `reader.html` and its four scripts from
   `omnibus-ios/omnibus/Reader/Web/`, unchanged, plus a book. Never copy them
   next to the spec — a copy only tests itself. Anything else the page asks
   for is recorded (`unservedRequests`): on iOS each is a scheme-handler
@@ -56,8 +56,10 @@ of its own to lay out. It needs no server, but it runs under the suite's
 (`frontend-js/src/vendor/reader/`), through `pages/WebGluePage.ts` on
 `http://web-glue.test/`. It is for what that glue draws and hit-tests, which a
 story's stand-in glue can't show; the React reader around it is
-`EpubReaderPage`. `shared-highlights.js` has a copy beside each glue, so its
-cases live here once and the iOS lane covers only its own wiring. Playwright's
+`EpubReaderPage`. `shared-highlights.js` has a copy beside each glue, byte for
+byte, which `ios_glue/shared_highlights.spec.ts` checks. Its cases live here once,
+and the iOS lane covers only its own wiring. The calls both glues take are on
+their shared base, `pages/GluePage.ts`. Playwright's
 `mouse.move` never returns from a drag inside the web reader's frame, which may
 not run scripts: drag with `WebGluePage.dragAcross`.
 
