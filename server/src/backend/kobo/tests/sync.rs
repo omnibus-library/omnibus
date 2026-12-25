@@ -15,7 +15,7 @@ use crate::auth::test_support as auth_test_support;
 use super::{body_json, fixture, get, opt_in, pin_state_clocks, seed_book_with_kepub_cache};
 
 /// A follow-up `library/sync` request: it echoes the token the server issued, as a device does.
-fn resync(token: &str) -> Request<Body> {
+pub(super) fn resync(token: &str) -> Request<Body> {
     let mut req = get(format!("/kobo/{token}/v1/library/sync"));
     req.headers_mut()
         .insert("x-kobo-synctoken", HeaderValue::from_static("omnibus"));
@@ -455,7 +455,7 @@ async fn library_sync_stamps_the_reading_state_clocks_on_a_new_entitlement() {
 }
 
 /// Pull the first `ReadingState` object out of a `library/sync` body.
-fn first_reading_state(json: &Value) -> Option<Value> {
+pub(super) fn first_reading_state(json: &Value) -> Option<Value> {
     json.as_array()?.iter().find_map(|item| {
         item.get("NewEntitlement")
             .or_else(|| item.get("ChangedReadingState"))

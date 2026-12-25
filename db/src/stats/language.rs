@@ -134,13 +134,13 @@ const NAMES: &[(&str, &str)] = &[
 ];
 
 /// Label of the bucket a declared-but-meaningless code lands in.
-pub(super) const UNKNOWN_LABEL: &str = "Unknown";
+pub(crate) const UNKNOWN_LABEL: &str = "Unknown";
 
 /// The display label one `languages.code` belongs under. `und`, `mul`, `zxx` and an
 /// empty code are all [`UNKNOWN_LABEL`], a file declining to answer. A code with no
 /// name here keeps its own primary subtag, uppercased: better an honest `QU` than a
 /// wrong name or a silent fold into "Other".
-pub(super) fn language_label(code: &str) -> String {
+pub(crate) fn language_label(code: &str) -> String {
     let primary = primary_subtag(code);
     if matches!(primary.as_str(), "" | "und" | "mul" | "zxx" | "mis") {
         return UNKNOWN_LABEL.to_string();

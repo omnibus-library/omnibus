@@ -87,4 +87,6 @@ fi
 
 ensure_react_build
 echo "serve: starting cargo run -p omnibus on port $port (http://localhost:$port)" >&2
+# The aligner sits beside the server binary, where the worker looks for it.
+cargo build -p omnisync
 exec cargo run -p omnibus

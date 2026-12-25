@@ -58,6 +58,7 @@ async fn synced_shelf(pool: &SqlitePool, owner: i64, name: &str, uuids: &[String
     shelf.id
 }
 
+mod follow;
 mod migrations;
 mod state_watermark;
 

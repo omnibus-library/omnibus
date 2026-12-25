@@ -11,6 +11,8 @@ use sqlx::SqlitePool;
 
 use super::types::{Task, TaskId, TaskOutcome, TaskSuccessDetail, Worker};
 
+mod omnisync;
+
 /// Log `e`'s real text server-side and return a [`TaskOutcome::Err`] that
 /// names only `label` — never `e` itself. Used for every failure whose
 /// `Display` can carry a filesystem path, subprocess stderr, or a
@@ -245,6 +247,7 @@ impl Worker {
                 "cleanup detection",
                 run_cleanup_detection(&self.pool, kind).await,
             ),
+            Task::OmnisyncAlign { map_id } => self.handle_omnisync_align(map_id).await,
             Task::GenerateThumbs {
                 book_id,
                 last_modified_epoch,

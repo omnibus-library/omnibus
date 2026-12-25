@@ -8,6 +8,7 @@ mod analytics;
 mod auth;
 mod content;
 mod device;
+mod follow;
 mod metadata;
 mod origin;
 mod resources;

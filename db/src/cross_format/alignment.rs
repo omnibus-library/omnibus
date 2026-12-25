@@ -15,6 +15,7 @@ use crate::{progress, resolve_book_id_by_uuid, resolve_canonical_book_uuid};
 use super::anchors;
 use super::link::get_link;
 use super::mapping::{audio_files, audio_timeline, link_is_stale, AudioTimeline};
+use super::resume::reading_ebook_file;
 use super::{CrossFormatError, CrossFormatLink};
 
 /// Assemble everything the alignment modal renders in one read: link +
@@ -39,6 +40,10 @@ pub async fn alignment_view(
     let ebook = ebook_lane(pool, book_id).await?;
     let audio = audio_lane(pool, book_id).await?;
     let (reading, listening) = current_positions(pool, user_id, &book_uuid).await?;
+    let word_matched = match (&raw_link, stale) {
+        (Some(l), false) => word_matched(pool, user_id, book_id, &book_uuid, l).await?,
+        _ => None,
+    };
 
     Ok(AlignmentView {
         link,
@@ -49,7 +54,31 @@ pub async fn alignment_view(
         listening,
         anchor_pairs: preview.anchor_pairs,
         audio_chapter_marks: preview.audio_chapter_marks,
+        word_matched,
     })
+}
+
+/// `Some(true)` when the link's positions map through the book's word-level map.
+async fn word_matched(
+    pool: &SqlitePool,
+    user_id: i64,
+    book_id: i64,
+    book_uuid: &str,
+    link: &CrossFormatLink,
+) -> Result<Option<bool>, CrossFormatError> {
+    let Some(timeline) = audio_timeline(pool, book_id, link).await? else {
+        return Ok(None);
+    };
+    let reading = progress::get_progress(pool, user_id, book_uuid, ProgressFormat::Epub).await?;
+    let Some(ebook_file_id) = reading_ebook_file(pool, book_id, reading.as_ref()).await? else {
+        return Ok(None);
+    };
+    let applies = crate::omnisync::applicable_map(pool, book_id, ebook_file_id, &timeline)
+        .await
+        .ok()
+        .flatten()
+        .is_some();
+    Ok(applies.then_some(true))
 }
 
 /// The served link record plus the staleness check the modal keys its

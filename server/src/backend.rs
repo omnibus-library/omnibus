@@ -48,6 +48,7 @@ mod logs;
 mod merge;
 mod metadata;
 mod notifications;
+mod omnisync;
 mod opds;
 pub mod openapi;
 mod overrides;

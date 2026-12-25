@@ -1,6 +1,6 @@
 //! Contract tests for `GET`/`PUT /koreader/v1/books/{uuid}/state`: what a KOReader write
-//! leaves for the web and iOS readers, and who wins when two devices disagree. The six
-//! statuses' mapping to KOReader's tokens lives in `status`.
+//! leaves for the web and iOS readers, and who wins when two devices disagree. Follow mode
+//! has its own module, as does the six statuses' mapping to KOReader's tokens (`status`).
 
 use axum::{http::StatusCode, response::Response};
 use omnibus_db as db;
@@ -20,6 +20,7 @@ use super::super::test_support::{
     fixture, seeded_two_chapter_epub, SECOND_PARAGRAPH_CFI, SECOND_PARAGRAPH_XPOINTER,
 };
 
+mod follow;
 mod status;
 
 const MISSING: &str = "99999999-9999-9999-9999-999999999999";

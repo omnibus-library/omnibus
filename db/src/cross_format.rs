@@ -1,7 +1,7 @@
 //! Cross-format position mapping: the per-user link record that turns sync
 //! on for one dual-format book, the concatenated audio timeline, the linear
-//! percent ↔ seconds mapping, and the resume-candidate composition the REST
-//! endpoint serves. Follows `kobo_position`'s rule — every failure degrades
+//! percent ↔ seconds mapping, the resume-candidate composition the REST
+//! endpoint serves, and the follow decision the device syncs share. Follows `kobo_position`'s rule — every failure degrades
 //! to no answer, never a wrong one; unlinked books get no answer at all.
 //! Split across the sub-modules below, re-exported here as
 //! `omnibus_db::cross_format::*`.
@@ -11,10 +11,12 @@ use crate::progress;
 mod alignment;
 mod anchors;
 mod declare;
+mod follow;
 mod link;
 mod mapping;
 mod order;
 mod resume;
+mod word_tier;
 
 #[cfg(test)]
 mod tests;
@@ -24,13 +26,16 @@ pub use alignment::alignment_view;
 // whether a file's marks are real chapters or the indexer's per-part filler.
 pub(crate) use anchors::is_synthetic_title;
 pub use declare::declare_sync_point;
+pub use follow::{follow_position, FollowPosition};
 pub use link::{confirm_link, delete_link, get_link, set_follow, upsert_link, CrossFormatLink};
+pub(crate) use mapping::{audio_files, snapshot_json, AudioFile};
 pub use mapping::{
     audio_timeline, derive_candidate_cfi, link_is_stale, map_audio_to_percent,
     map_percent_to_audio, AudioTimeline, TimelineFile,
 };
 pub use order::set_audio_order;
 pub use resume::resume_candidate;
+pub use word_tier::derive_word_matched_cfi;
 
 /// Failures from the cross-format link, alignment and position-mapping calls.
 #[derive(Debug, thiserror::Error)]

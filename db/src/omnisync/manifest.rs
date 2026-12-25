@@ -51,10 +51,16 @@ const EXTRA_TYPES: &[&str] = &[
     "lot",
 ];
 
-/// Ids Project Gutenberg gives its licence header and footer, as manifest
-/// items and as the first element of their documents. Gutenberg marks them
-/// no other way, and no narrator reads them.
-const GUTENBERG_BOILERPLATE_IDS: &[&str] = &["pg-header", "pg-footer", "pg-machine-header"];
+/// Ids Project Gutenberg gives its licence header, footer and the
+/// separators inside them; elements classed `pg-boilerplate` count too.
+/// Gutenberg marks them no other way, and no narrator reads them.
+const GUTENBERG_BOILERPLATE_IDS: &[&str] = &[
+    "pg-header",
+    "pg-footer",
+    "pg-machine-header",
+    "pg-start-separator",
+    "pg-end-separator",
+];
 
 /// Build the manifest for `book_id`'s EPUB `ebook_file_id` against
 /// `audio_file_ids`, which play in the order given.
@@ -142,7 +148,7 @@ pub fn read_documents(path: &Path) -> anyhow::Result<Vec<ManifestDocument>> {
             .is_some_and(|r| landmarks.contains(&path_key(&r.path)));
         let extra = in_landmarks
             || types.iter().any(|t| EXTRA_TYPES.contains(&t.as_str()))
-            || is_gutenberg_boilerplate(&item.idref, &bytes);
+            || is_gutenberg_boilerplate(&bytes);
         let matter = if extra {
             DocumentMatter::Extra
         } else {
@@ -159,38 +165,68 @@ pub fn read_documents(path: &Path) -> anyhow::Result<Vec<ManifestDocument>> {
     Ok(out)
 }
 
-/// Whether a spine document is Gutenberg's licence header or footer: by its
-/// manifest id, or by the id of the first element in its body. Only a whole
-/// document counts, so an older one-file book carrying the header beside the
-/// text is left alone.
-fn is_gutenberg_boilerplate(idref: &str, xhtml: &[u8]) -> bool {
-    GUTENBERG_BOILERPLATE_IDS.contains(&idref)
-        || first_body_child_id(xhtml)
-            .is_some_and(|id| GUTENBERG_BOILERPLATE_IDS.contains(&id.as_str()))
+/// Whether a spine document is mostly Gutenberg's licence header or footer.
+/// Matter is per document, so one that is mostly book text stays body, its
+/// header with it, rather than the header taking the book out of coverage.
+fn is_gutenberg_boilerplate(xhtml: &[u8]) -> bool {
+    boilerplate_words(xhtml).is_some_and(|(inside, outside)| inside > outside)
 }
 
-/// The `id` of the first element inside `<body>`, if it has one.
-fn first_body_child_id(xhtml: &[u8]) -> Option<String> {
+/// Words of a document's body inside and outside Gutenberg's boilerplate
+/// elements, or `None` when it has none.
+fn boilerplate_words(xhtml: &[u8]) -> Option<(usize, usize)> {
     let mut reader = quick_xml::Reader::from_reader(xhtml);
     let mut buf = Vec::new();
-    let mut in_body = false;
+    let mut depth: Option<usize> = None;
+    let mut boilerplate_at: Option<usize> = None;
+    let (mut inside, mut outside, mut marked) = (0, 0, false);
     loop {
         match reader.read_event_into(&mut buf) {
-            Ok(Event::Start(e) | Event::Empty(e)) => {
-                if in_body {
-                    return e
-                        .attributes()
-                        .flatten()
-                        .find(|a| a.key.as_ref() == b"id")
-                        .map(|a| String::from_utf8_lossy(&a.value).into_owned());
+            Ok(Event::Start(e)) => match depth {
+                None => depth = (e.local_name().as_ref() == b"body").then_some(0),
+                Some(d) => {
+                    if boilerplate_at.is_none() && is_boilerplate_element(&e) {
+                        boilerplate_at = Some(d);
+                        marked = true;
+                    }
+                    depth = Some(d + 1);
                 }
-                in_body = e.local_name().as_ref() == b"body";
+            },
+            Ok(Event::Empty(e)) if depth.is_some() => marked |= is_boilerplate_element(&e),
+            Ok(Event::End(_)) => match depth {
+                Some(0) => break,
+                Some(d) => {
+                    depth = Some(d - 1);
+                    if boilerplate_at == Some(d - 1) {
+                        boilerplate_at = None;
+                    }
+                }
+                None => {}
+            },
+            Ok(Event::Text(t)) if depth.is_some() => {
+                let words = String::from_utf8_lossy(&t).split_whitespace().count();
+                match boilerplate_at {
+                    Some(_) => inside += words,
+                    None => outside += words,
+                }
             }
-            Ok(Event::Eof) | Err(_) => return None,
+            Ok(Event::Eof) | Err(_) => break,
             _ => {}
         }
         buf.clear();
     }
+    marked.then_some((inside, outside))
+}
+
+fn is_boilerplate_element(e: &quick_xml::events::BytesStart<'_>) -> bool {
+    e.attributes().flatten().any(|a| {
+        let value = String::from_utf8_lossy(&a.value);
+        match a.key.as_ref() {
+            b"id" => GUTENBERG_BOILERPLATE_IDS.contains(&value.as_ref()),
+            b"class" => value.split_whitespace().any(|c| c == "pg-boilerplate"),
+            _ => false,
+        }
+    })
 }
 
 fn path_key(p: &Path) -> String {

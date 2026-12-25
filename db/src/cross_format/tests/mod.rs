@@ -8,7 +8,9 @@ mod alignment;
 mod anchors;
 mod cfi;
 mod declare;
+mod follow;
 mod links;
+mod omnisync;
 mod resume;
 mod timeline;
 

@@ -3,8 +3,9 @@
 //! percent plus, for a reflowable book, the device's XPointer: stored verbatim, and
 //! converted to a CFI when the converter can prove it (else web and iOS open at the
 //! percent). The reverse conversion fills the XPointer for a position another surface
-//! wrote. Position and status arbitrate independently, each against their own stored
-//! clock. The wire speaks KOReader's status tokens and is not part of the REST contract.
+//! wrote, and places a newer listening position on a follow link. Position and status
+//! arbitrate independently, each against their own stored clock. The wire speaks
+//! KOReader's status tokens and is not part of the REST contract.
 
 use std::path::{Path as FsPath, PathBuf};
 
@@ -170,7 +171,39 @@ pub(in crate::backend) async fn position_xpointer(
     .await
 }
 
+/// The newer listening position a device should follow for `uuid` (canonical), the
+/// decision the Kobo lane shares. A failed lookup is logged and keeps the stored position.
+pub(in crate::backend) async fn follow_position(
+    pool: &SqlitePool,
+    user_id: i64,
+    uuid: &str,
+) -> Option<db::cross_format::FollowPosition> {
+    match db::cross_format::follow_position(pool, user_id, uuid).await {
+        Ok(follow) => follow,
+        Err(e) => {
+            tracing::warn!(%uuid, error = %e, "koreader follow position failed");
+            None
+        }
+    }
+}
+
+/// A followed position's XPointer in the source edition, through the CFI at its fraction;
+/// `None` when the fraction can't be placed or proven.
+pub(in crate::backend) async fn follow_xpointer(
+    pool: &SqlitePool,
+    uuid: &str,
+    fraction: f64,
+) -> Option<String> {
+    let cfi = db::cross_format::derive_candidate_cfi(pool, uuid, fraction).await?;
+    convert(pool, uuid, move |source| {
+        db::koreader_position::cfi_to_xpointer(source, &cfi)
+    })
+    .await
+}
+
 /// The state held for `uuid`, or `None` when no book has it (a merged-away uuid resolves).
+/// On a follow link a newer listening position stands in for the reading one, dated by its
+/// own event time so the device takes it; the stored row is left as it was.
 async fn stored_state(
     pool: &SqlitePool,
     user_id: i64,
@@ -182,6 +215,15 @@ async fn stored_state(
     let mut states =
         db::kobo::reading_state_for(pool, user_id, std::slice::from_ref(&canonical)).await?;
     let stored = states.remove(&canonical);
+    if let Some(follow) = follow_position(pool, user_id, &canonical).await {
+        let mut body = StateBody::new(stored, None);
+        body.position = Some(Position {
+            percent: follow.percent,
+            event_at: follow.event_at,
+            xpointer: follow_xpointer(pool, &canonical, follow.fraction).await,
+        });
+        return Ok(Some(body));
+    }
     let xpointer = match &stored {
         Some(s) if s.percent.is_some() => position_xpointer(pool, &canonical, s).await,
         _ => None,

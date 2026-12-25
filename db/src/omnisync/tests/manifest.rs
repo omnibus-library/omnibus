@@ -1,43 +1,12 @@
+//! The aligner manifest: text on the spine-stats ruler, note documents
+//! dropped, front and back matter marked, and the one-stream fallback.
+
 use omnibus_shared::omnisync::protocol::DocumentMatter;
 
-use sqlx::SqlitePool;
-
 use crate::init_db;
+use crate::omnisync::*;
 
-use super::*;
-
-/// Add one single-part M4B to the book at `ordinal`.
-async fn add_audio(
-    pool: &SqlitePool,
-    book_id: i64,
-    name: &str,
-    ordinal: i64,
-    duration: f64,
-) -> i64 {
-    let id: i64 = sqlx::query_scalar(
-        "INSERT INTO book_files (book_id, format, filename, size_bytes, mtime_epoch, scan_key, ordinal)
-         VALUES (?, 'M4B', ?, 100, 1000, ?, ?) RETURNING id",
-    )
-    .bind(book_id)
-    .bind(name)
-    .bind(format!("{name}.m4b"))
-    .bind(ordinal)
-    .fetch_one(pool)
-    .await
-    .unwrap();
-    sqlx::query(
-        "INSERT INTO book_file_parts
-            (book_file_id, ordinal, filename, size_bytes, mtime_epoch, duration_seconds)
-         VALUES (?, 0, ?, 100, 1000, ?)",
-    )
-    .bind(id)
-    .bind(name)
-    .bind(duration)
-    .execute(pool)
-    .await
-    .unwrap();
-    id
-}
+use super::add_audio;
 
 fn doc(body_attrs: &str, text: &str) -> String {
     format!(
@@ -196,6 +165,36 @@ fn read_documents_marks_gutenberg_licence_header_and_footer_as_extra() {
             DocumentMatter::Extra
         ]
     );
+}
+
+#[test]
+fn read_documents_keeps_chapter_text_that_shares_a_document_with_the_gutenberg_header() {
+    let dir = crate::test_support::make_test_dir("omnisync_manifest_gutenberg_mixed");
+    let path = dir.join("pg.epub");
+    let chapter = "Marley was dead: to begin with. There is no doubt whatever about that. \
+        The register of his burial was signed by the clergyman, the clerk, the undertaker, \
+        and the chief mourner. Scrooge signed it.";
+    let mixed = format!(
+        r#"<?xml version="1.0" encoding="utf-8"?>
+<html xmlns="http://www.w3.org/1999/xhtml"><head><title>t</title></head>
+<body><header class="pg-boilerplate pgheader" id="pg-header">
+<h2>The Project Gutenberg eBook of A Christmas Carol</h2>
+<div id="pg-start-separator"><span>*** START OF THE PROJECT GUTENBERG EBOOK ***</span></div>
+</header>
+<h2>STAVE I. MARLEY'S GHOST</h2>
+<p>{chapter}</p></body></html>"#
+    );
+    std::fs::write(
+        &path,
+        crate::test_support::build_test_epub(&[("46-h-0.xhtml", mixed.as_str())]),
+    )
+    .unwrap();
+
+    let docs = read_documents(&path).unwrap();
+
+    assert_eq!(docs.len(), 1);
+    assert_eq!(docs[0].matter, DocumentMatter::Body);
+    assert!(docs[0].text.contains("Marley was dead"), "{}", docs[0].text);
 }
 
 #[tokio::test]

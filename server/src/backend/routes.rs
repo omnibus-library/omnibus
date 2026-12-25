@@ -13,10 +13,10 @@ use crate::rate_limit::{rate_limit_by_ip, RateLimiter, RateLimits};
 use super::{
     account, account_kosync, admin_health, admin_sessions, audiobooks, author_photos, authors,
     bookmarks, cleanup, clubs, cover_palette, covers, cross_format, deletion, ebooks, genres,
-    highlights, journals, kindle, kobo_devices, logs, merge, metadata, notifications, overrides,
-    physical, profile, progress, ratings, read_status, requests, requests_admin, reviews, scan,
-    search, series, settings, share, shared_notes, shelves, stats, suggestions, summary, tags,
-    tasks, uploads, users, AppState,
+    highlights, journals, kindle, kobo_devices, logs, merge, metadata, notifications, omnisync,
+    overrides, physical, profile, progress, ratings, read_status, requests, requests_admin,
+    reviews, scan, search, series, settings, share, shared_notes, shelves, stats, suggestions,
+    summary, tags, tasks, uploads, users, AppState,
 };
 
 /// Health check, settings, ebooks, and audiobook playback routes.
@@ -150,6 +150,17 @@ fn progress_routes() -> OpenApiRouter<AppState> {
         ))
         .routes(routes!(cross_format::post_sync_point))
         .routes(routes!(cross_format::post_cross_format_follow))
+        .routes(routes!(
+            omnisync::get_omnisync,
+            omnisync::post_omnisync,
+            omnisync::delete_omnisync
+        ))
+        .routes(routes!(omnisync::get_omnisync_choices))
+        .routes(routes!(
+            omnisync::get_admin_omnisync,
+            omnisync::put_admin_omnisync
+        ))
+        .routes(routes!(omnisync::retry_omnisync_model))
 }
 
 /// Book merge/unmerge.

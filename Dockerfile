@@ -1,7 +1,8 @@
 # syntax=docker/dockerfile:1
 
 ###############################################################################
-# Builder — compiles the `omnibus` server binary (`server/`). A plain Rust
+# Builder — compiles the `omnibus` server binary (`server/`) and the
+# `omnisync` aligner the worker runs beside it (`omnisync/`). A plain Rust
 # toolchain rather than the Nix dev shell keeps the image conventional and light.
 ###############################################################################
 # Debian 13 (trixie): the runtime stage must share this glibc baseline, since
@@ -17,7 +18,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 WORKDIR /src
 COPY . .
 
-RUN cargo build --release --locked -p omnibus --bin omnibus
+RUN cargo build --release --locked -p omnibus --bin omnibus -p omnisync --bin omnisync
 
 ###############################################################################
 # React — the frontend-js client, the web UI the server serves at `/`. Each
@@ -51,7 +52,8 @@ RUN pnpm install --frozen-lockfile && pnpm run build \
 
 ###############################################################################
 # Runtime — slim image carrying just the bundle, ffmpeg (audiobook HLS
-# transcode), kepubify (EPUB→KEPUB for the "Send to Kobo" download), CA certs
+# transcode), kepubify (EPUB→KEPUB for the "Send to Kobo" download), ONNX
+# Runtime (the Omnisync aligner's inference library), CA certs
 # (remote cover/author-photo fetches), curl (health probe), and gosu
 # (privilege drop). Starts as root so the PUID/PGID entrypoint can remap the
 # app user, then drops to it before serving.
@@ -84,8 +86,30 @@ RUN set -eux; \
     chmod +x /usr/local/bin/kepubify; \
     kepubify --version
 
+# ONNX Runtime for the `omnisync` aligner, which opens it at runtime through
+# ORT_DYLIB_PATH (`ort`'s load-dynamic), so only this one library is needed.
+# The official release build, pinned by version and checksum per architecture.
+ARG ONNXRUNTIME_VERSION=1.32.0
+RUN set -eux; \
+    arch="$(dpkg --print-architecture)"; \
+    case "$arch" in \
+        amd64) ort=x64; sha=bb169b7e374731730d2ae406fb39de7be4b315f413a9132efe896261c31bb503 ;; \
+        arm64) ort=aarch64; sha=81a46251dd90da4122f4b9ceb4433f836fbc79ee1eddffca7c09033af81a1939 ;; \
+        *) echo "unsupported arch for onnxruntime: $arch" >&2; exit 1 ;; \
+    esac; \
+    curl -L --proto '=https' --tlsv1.2 -sSf \
+        "https://github.com/microsoft/onnxruntime/releases/download/v${ONNXRUNTIME_VERSION}/onnxruntime-linux-${ort}-${ONNXRUNTIME_VERSION}.tgz" \
+        -o /tmp/onnxruntime.tgz; \
+    echo "$sha  /tmp/onnxruntime.tgz" | sha256sum -c -; \
+    mkdir -p /opt/onnxruntime; \
+    tar -xzf /tmp/onnxruntime.tgz -C /opt/onnxruntime --strip-components=1 \
+        "onnxruntime-linux-${ort}-${ONNXRUNTIME_VERSION}/lib"; \
+    rm /tmp/onnxruntime.tgz
+
 WORKDIR /app
 COPY --from=builder /src/target/release/omnibus /app/server
+# The worker runs the aligner from beside the server binary.
+COPY --from=builder /src/target/release/omnisync /app/omnisync
 # docker/entrypoint.sh points OMNIBUS_REACT_DIR here.
 COPY --from=react /src/frontend-js/dist/ /app/react/
 COPY docker/entrypoint.sh /usr/local/bin/entrypoint.sh
@@ -108,6 +132,7 @@ ENV IP=0.0.0.0 \
     OMNIBUS_JOURNAL_IMAGES_DIR=/config/journal-images \
     OMNIBUS_THUMBS_DIR=/cache/thumbs \
     OMNIBUS_DATA_DIR=/cache/data \
+    ORT_DYLIB_PATH=/opt/onnxruntime/lib/libonnxruntime.so \
     OMNIBUS_VERSION=${OMNIBUS_VERSION}
 
 EXPOSE 3000

@@ -3,8 +3,9 @@
 //! stored as a whole percent (floored) plus the device's XPointer and exact fraction verbatim, the
 //! XPointer converted to a CFI when the converter can prove it; a pull answers the stored XPointer
 //! and fraction (stock KOReader reads an equal percentage as already in sync), else ones derived
-//! from the CFI or percent another surface wrote. The protocol carries no device clock, so a push is dated
-//! when it arrives, and no device name, so every position reads back as from device "Omnibus".
+//! from the CFI or percent another surface wrote — or, on a follow link, the spot a newer listening
+//! position maps to. The protocol carries no device clock, so a push is dated when it arrives,
+//! and no device name, so every position reads back as from device "Omnibus".
 
 use axum::{
     body::Bytes,
@@ -23,7 +24,9 @@ use sqlx::SqlitePool;
 
 use super::auth::KosyncUser;
 use super::error;
-use crate::backend::koreader::state::{convert, epub_source, position_xpointer};
+use crate::backend::koreader::state::{
+    convert, epub_source, follow_position, follow_xpointer, position_xpointer,
+};
 use crate::backend::AppState;
 use crate::http_errors::internal;
 
@@ -185,7 +188,32 @@ async fn xpointer_for(
     .await
 }
 
-/// The position held for the book a document names; `{}` when there is none to give.
+/// On a follow link, a newer listening position as the pull: the matched spot's XPointer and
+/// exact fraction, dated by the listening position so KOReader takes it over its own older
+/// page turn. `None` keeps the stored position, as does a fraction no XPointer can address.
+async fn follow_pull(
+    pool: &SqlitePool,
+    user_id: i64,
+    uuid: &str,
+    document: &str,
+) -> Option<Response> {
+    let follow = follow_position(pool, user_id, uuid).await?;
+    let progress = follow_xpointer(pool, uuid, follow.fraction).await?;
+    Some(
+        Json(Pull {
+            document,
+            percentage: follow.fraction,
+            progress,
+            device: DEVICE_NAME,
+            device_id: DEVICE_ID,
+            timestamp: follow.event_at,
+        })
+        .into_response(),
+    )
+}
+
+/// The position held for the book a document names; `{}` when there is none to give. A
+/// device holding the source edition follows a newer listening position ([`follow_pull`]).
 pub(super) async fn get_progress(
     user: KosyncUser,
     State(state): State<AppState>,
@@ -200,6 +228,12 @@ pub(super) async fn get_progress(
         Ok(None) => return nothing(),
         Err(e) => return internal("kosync resolve document", e),
     };
+    let source_held = holds_source(state.pool(), &uuid, held).await;
+    if source_held {
+        if let Some(pull) = follow_pull(state.pool(), user.0, &uuid, &document).await {
+            return pull;
+        }
+    }
     let mut states = match db::kobo::reading_state_for(
         state.pool(),
         user.0,
@@ -218,7 +252,7 @@ pub(super) async fn get_progress(
     };
     // Another edition gets nothing exact: its paths address different text. And a
     // percentage without a progress would send KOReader to a nil position.
-    let progress = if holds_source(state.pool(), &uuid, held).await {
+    let progress = if source_held {
         xpointer_for(state.pool(), &uuid, &stored, percent).await
     } else if held.is_some() && stored.book_file_id == held {
         stored.koreader_xpointer.clone()
