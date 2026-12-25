@@ -1,8 +1,10 @@
+import { OthersHighlightsPicker } from "../../components/OthersHighlights/OthersHighlightsPicker";
 import { ThemePicker } from "../../components/ThemePicker/ThemePicker";
 import {
   type UserSwitch,
   useCurrentUser,
   useHiddenFormats,
+  useOthersHighlights,
   useUserSwitch,
 } from "../../session";
 import { formatOptions, withFormat } from "./hiddenFormats";
@@ -89,7 +91,32 @@ function HiddenFormats() {
   );
 }
 
-/** Theme (this device), then the library, stats, book page and privacy preferences; each control saves the moment it changes. */
+function ReaderHighlights() {
+  const { othersHighlights } = useCurrentUser();
+  const save = useOthersHighlights();
+  const id = "others-highlights";
+  return (
+    <SettingRow
+      label="Others’ highlights"
+      description="Whose highlights are marked on the page as you read. Book and club pages list them all."
+      controlId={id}
+      testId={`user-setting-${id}`}
+    >
+      <div className="pref-control">
+        <SaveStatus testId={`${id}-status`} save={save} />
+        <OthersHighlightsPicker
+          id={id}
+          describedBy={`${id}-desc`}
+          value={othersHighlights}
+          disabled={save.isPending}
+          onChange={(whose) => save.mutate(whose)}
+        />
+      </div>
+    </SettingRow>
+  );
+}
+
+/** Theme (this device), then the library, stats, book page, reader and privacy preferences; each control saves the moment it changes. */
 export function PreferencesSection() {
   return (
     <>
@@ -125,6 +152,10 @@ export function PreferencesSection() {
           name="Scroll stops"
           description="Snap a book’s page through one panel at a time instead of scrolling it."
         />
+      </section>
+      <section className="card" data-testid="preferences-reader">
+        <h3>Reader</h3>
+        <ReaderHighlights />
       </section>
       <section className="card" data-testid="preferences-privacy">
         <h3>Privacy</h3>

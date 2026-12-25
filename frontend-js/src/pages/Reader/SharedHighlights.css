@@ -1,0 +1,234 @@
+.rd-shared {
+  position: absolute;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  width: min(340px, calc(100vw - 24px));
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg-1);
+  color: var(--ink-1);
+  font-family: var(--sans);
+  font-size: 13px;
+  line-height: 1.5;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+}
+.rd-shared:focus {
+  outline: none;
+}
+.rd-shared-scroll {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 11px;
+}
+.rd-shared-scroll:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  border-radius: 9px;
+}
+.rd-shared-passage + .rd-shared-passage,
+.rd-shared-note + .rd-shared-note,
+.rd-shared-passage + .rd-shared-others {
+  border-top: 1px solid var(--line-2);
+}
+.rd-shared-quote {
+  margin: 0;
+  padding-top: 11px;
+  overflow: hidden;
+  color: var(--ink-1);
+  font-family: var(--serif);
+  font-size: 16px;
+  font-style: italic;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rd-shared-quote + .rd-shared-note {
+  padding-top: 7px;
+}
+.rd-shared-note {
+  position: relative;
+  padding: 12px 0 12px 13px;
+}
+/* The author's own colour, which the page never shows. */
+.rd-shared-note::before {
+  content: "";
+  position: absolute;
+  top: 12px;
+  bottom: 12px;
+  left: 0;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--hl);
+}
+.rd-shared-quote + .rd-shared-note::before {
+  top: 7px;
+}
+.rd-shared-by {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+}
+.rd-shared-name {
+  overflow: hidden;
+  color: var(--ink-0);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rd-shared-via {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  padding: 1px 9px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--ink-2);
+  font-size: 12px;
+}
+.rd-shared-clubs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 5px 0 8px 30px;
+}
+.rd-shared-club {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  padding: 1px 9px;
+  border-radius: 999px;
+  background: var(--bg-3);
+  color: var(--ink-2);
+  font-size: 12px;
+}
+.rd-shared-face {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--bg-3);
+  color: var(--ink-2);
+  font-family: var(--mono);
+  font-size: 8.5px;
+}
+.rd-shared-photo {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.rd-shared-body {
+  color: var(--ink-1);
+  overflow-wrap: anywhere;
+}
+.rd-shared-body .bd-journal-entry-body {
+  font: inherit;
+  color: inherit;
+}
+.rd-shared-body .bd-journal-entry-body :is(h1, h2, h3, h4, h5, h6) {
+  font-size: 1em;
+}
+.rd-shared-body .bd-journal-entry-body pre {
+  white-space: pre-wrap;
+}
+.rd-shared-body .bd-journal-entry-body img {
+  max-width: 100%;
+  height: auto;
+}
+.rd-shared-others {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 0;
+}
+.rd-shared-faces {
+  display: flex;
+  flex: none;
+}
+.rd-shared-faces .rd-shared-face + .rd-shared-face {
+  margin-left: -4px;
+  box-shadow: 0 0 0 2px var(--bg-1);
+}
+.rd-shared-own {
+  flex: none;
+  padding: 11px;
+  padding-left: 24px;
+  border-top: 1px solid var(--line);
+}
+.rd-shared-own::before {
+  left: 11px;
+}
+.rd-shared-own .rd-shared-name {
+  display: block;
+}
+/* A long note of your own gives way to the others before it fills the window. */
+.rd-shared-own .rd-shared-body {
+  max-height: 30vh;
+  overflow-y: auto;
+}
+
+/* A line under each edge that still has more past it, where the browser can tie it to the scroll. */
+@property --rd-shared-above {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0;
+}
+@property --rd-shared-below {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0;
+}
+@keyframes rd-shared-edges {
+  0% {
+    --rd-shared-above: 0px;
+    --rd-shared-below: 24px;
+  }
+  10%,
+  90% {
+    --rd-shared-above: 24px;
+    --rd-shared-below: 24px;
+  }
+  100% {
+    --rd-shared-above: 24px;
+    --rd-shared-below: 0px;
+  }
+}
+@supports (animation-timeline: scroll()) {
+  .rd-shared-scroll {
+    mask-image: linear-gradient(
+      transparent,
+      #000 var(--rd-shared-above),
+      #000 calc(100% - var(--rd-shared-below)),
+      transparent
+    );
+    animation: rd-shared-edges linear both;
+    animation-timeline: scroll(self);
+  }
+}
+
+@media (max-width: 720px) {
+  .rd-shared {
+    top: auto !important;
+    bottom: calc(var(--rd-bottom-h, 54px) + 12px + env(safe-area-inset-bottom));
+    right: 8px;
+    left: 8px !important;
+    width: auto;
+    max-height: 50vh !important;
+    border-radius: 14px;
+  }
+}
+
+.rd-aa-failed {
+  margin: 6px 0 0;
+  color: var(--bad);
+  font-size: 12px;
+}

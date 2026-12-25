@@ -54,7 +54,7 @@ describe("bookSharedNotesQuery", () => {
 });
 
 describe("sharedNoteAsHighlight", () => {
-  it("places the note by its document and percent, with no range to open", () => {
+  it("opens at its passage and is placed by its document and percent", () => {
     const note = toSharedNote(
       aSharedNote({
         spine_index: 4,
@@ -66,7 +66,7 @@ describe("sharedNoteAsHighlight", () => {
 
     expect(sharedNoteAsHighlight(note)).toMatchObject({
       id: 501,
-      anchor: null,
+      anchor: "epubcfi(/6/10!/4/8,/1:0,/1:7)",
       sortAnchor: "epubcfi(/6/10!/4/8,/1:0,/1:7)",
       spineIndex: 4,
       chapterTitle: "Ch 3",

@@ -63,7 +63,7 @@ export function toSharedNote(wire: SharedNoteWire) {
     text: wire.text ?? null,
     note: wire.note ?? null,
     noteHtml: wire.note_html ?? null,
-    /** Where the passage sits in the text, for book order only: another reader's note never opens there. */
+    /** Where the passage sits in the text, in the file its author read. */
     range: wire.epub_cfi_range ?? null,
     spineIndex: wire.spine_index ?? null,
     chapterTitle: wire.chapter_title ?? null,
@@ -75,9 +75,8 @@ export function toSharedNote(wire: SharedNoteWire) {
 export type SharedNote = ReturnType<typeof toSharedNote>;
 
 /**
- * Another reader's note in a highlight's shape, for the lists and the book map: no range to open, its range
- * kept for book order, and its own place in the book as `percentThroughBook`, finer than a highlight's,
- * which is its document's start.
+ * Another reader's highlight in the shape of yours, for the lists and the book map: its passage opens in the
+ * book, and its own place there is `percentThroughBook`, finer than a highlight's, which is its document's start.
  */
 export const sharedNoteAsHighlight = (note: SharedNote): Highlight => ({
   id: note.id,
@@ -86,7 +85,7 @@ export const sharedNoteAsHighlight = (note: SharedNote): Highlight => ({
   text: note.text,
   note: note.note,
   noteHtml: note.noteHtml,
-  anchor: null,
+  anchor: note.range,
   sortAnchor: note.range,
   createdAt: note.createdAt,
   audience: { audience: note.audience, clubIds: note.clubs.map((c) => c.id) },
@@ -127,6 +126,24 @@ export const bookSharedNotesQuery = (uuid: BookUuid) =>
     queryFn: async () =>
       toSharedNotes(ok(await getBookSharedNotes(encodeURIComponent(uuid)))),
   });
+
+/**
+ * What the EPUB reader marks: others' highlights up to `through`, the end of the page on screen, whatever
+ * your saved place. `fileId` names the file when the reader opened one of several.
+ */
+export const fetchScreenHighlights = async (
+  uuid: BookUuid,
+  through: string,
+  fileId: number | null,
+): Promise<SharedNote[]> =>
+  toSharedNotes(
+    ok(
+      await getBookSharedNotes(encodeURIComponent(uuid), {
+        through,
+        ...(fileId === null ? {} : { file_id: fileId }),
+      }),
+    ),
+  ).notes;
 
 /** Gives one of your highlights an audience. A refusal is an `ApiError` whose message says why. */
 export const setHighlightAudience = (id: number, choice: AudienceChoice) =>

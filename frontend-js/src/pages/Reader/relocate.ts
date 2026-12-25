@@ -59,6 +59,7 @@ export function resolveChapterPosition(
 /** The location before the glue's first relocate. */
 export const NO_LOCATION: Relocate = {
   cfi: null,
+  endCfi: null,
   page: 0,
   totalPages: 0,
   pct: 0,

@@ -63,6 +63,7 @@ type EpubInit = Parameters<EpubGlue["init"]>[2];
 export function epubRelocate(overrides: Record<string, unknown> = {}) {
   return JSON.stringify({
     cfi: "epubcfi(/6/2!/4/2/1:0)",
+    endCfi: "epubcfi(/6/2!/4/8/1:40)",
     page: 1,
     totalPages: 20,
     pct: 5,
@@ -105,6 +106,7 @@ export function fakeEpubGlue({
     window.__omnibusOnRelocate?.(
       epubRelocate({
         cfi: `epubcfi(/6/${page * 2}!/4/2/1:0)`,
+        endCfi: `epubcfi(/6/${page * 2}!/4/8/1:40)`,
         page,
         pct: page * 5,
       }),
@@ -144,6 +146,9 @@ export function fakeEpubGlue({
     setSpread: record("setSpread"),
     addAnnotation: record("addAnnotation"),
     removeAnnotation: record("removeAnnotation"),
+    setSharedHighlights: record("setSharedHighlights"),
+    clearSharedHighlights: record("clearSharedHighlights"),
+    openSharedHighlight: record("openSharedHighlight"),
     display: record("display"),
     displayCfi: record("displayCfi"),
     displayPercentage: record("displayPercentage"),

@@ -73,10 +73,10 @@
  * Others' highlights (drawn and hit-tested by `shared-highlights.js`):
  *   - `__omnibusOnSharedHighlightTap(json)` — invoked when the user taps or
  *     clicks a dotted line, with { line: { ids, passages: [{ text, ids }], rects,
- *     own } }: every highlight on it, its notes grouped by passage, its rows on
- *     the page in viewport coordinates, and the CFI range of the user's own
- *     highlight at that point or null. `line` is null when they tapped elsewhere
- *     with a list open.
+ *     at, own } }: every highlight on it, its notes grouped by passage, its rows on
+ *     the page and the point tapped in viewport coordinates, and the CFI range of
+ *     the user's own highlight at that point or null. `line` is null when they
+ *     tapped elsewhere with a list open.
  * Table-of-contents callback:
  *   - `__omnibusOnToc(json)` — invoked once the book is ready (and on
  *     requestToc()), with a flat [{ label, href, level }] array.
@@ -2071,7 +2071,10 @@
     var onLink = target && target.closest && target.closest("a[href]");
     var hit = onLink ? null : shared.at(at.x, at.y);
     if (!hit && !shared.isOpen()) return false;
-    if (hit) hit.own = shared.under(ownHighlightCfis(), at.x, at.y);
+    if (hit) {
+      hit.at = at;
+      hit.own = shared.under(ownHighlightCfis(), at.x, at.y);
+    }
     window.__omnibusOnSharedHighlightTap(JSON.stringify({ line: hit }));
     return true;
   }
@@ -2283,7 +2286,8 @@
   }
 
   // Marks others' highlights on the page: `[{ id, cfi, createdAt, text, hasNote }]`,
-  // replacing the last list. Kept across sections and until `destroy`.
+  // replacing the last list. Kept across sections, and across a retried open, until
+  // `clearSharedHighlights`.
   function setSharedHighlights(highlights) {
     shared.set(highlights);
   }
@@ -2299,7 +2303,6 @@
   }
 
   function destroy() {
-    clearSharedHighlights();
     if (!rendition) return;
     pendingJumpPct = null;
     pendingJumpCfi = null;

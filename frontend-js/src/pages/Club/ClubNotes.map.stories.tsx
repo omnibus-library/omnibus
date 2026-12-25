@@ -435,7 +435,25 @@ export const AnEmptyColumnKeepsTheSort: Story = {
   },
 };
 
-export const AClubmatesNoteHasOnlyQuoteAndCopy: Story = {
+export const AClubmatesPassageOpensInTheBook: Story = {
+  beforeEach: () => {
+    seedNotes([
+      aSharedNote({ epub_cfi_range: "epubcfi(/6/2!/4/2,/1:0,/1:9)" }),
+    ]);
+  },
+  play: async ({ canvas, userEvent }) => {
+    const panel = await openNotes(canvas, userEvent);
+    const card = within(await panel.findByTestId("highlight-card"));
+    await expect(
+      card.getByRole("link", { name: "Open in book" }),
+    ).toHaveAttribute("href", expect.stringMatching(/^\/read\/.+\?cfi=/));
+    await expect(
+      card.queryByRole("button", { name: "Highlight actions" }),
+    ).toBeNull();
+  },
+};
+
+export const AClubmatesNoteWithNoPlaceHasOnlyQuoteAndCopy: Story = {
   beforeEach: withNotes,
   play: async ({ canvas, userEvent }) => {
     const panel = await openNotes(canvas, userEvent);

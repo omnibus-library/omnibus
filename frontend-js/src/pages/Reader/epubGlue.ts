@@ -14,8 +14,7 @@ export function loadEpubRuntime(): Promise<void> {
   loading ??= (async () => {
     if (!window.JSZip) await loadScript(jszipUrl);
     if (!window.ePub) await loadScript(epubUrl);
-    if (!window.OmnibusSharedHighlights)
-      await loadScript(sharedHighlightsUrl);
+    if (!window.OmnibusSharedHighlights) await loadScript(sharedHighlightsUrl);
     await loadScript(glueUrl);
   })();
   // A failed load stays retryable, and only what failed loads again.
@@ -107,7 +106,9 @@ const SharedLineSchema = z.object({
       height: z.number(),
     }),
   ),
-  // The reader's own highlight at the point tapped.
+  // The point tapped.
+  at: z.object({ x: z.number(), y: z.number() }),
+  // The reader's own highlight there.
   own: z.string().nullable().default(null),
 });
 

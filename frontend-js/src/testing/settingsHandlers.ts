@@ -13,6 +13,7 @@ import {
   type SessionView,
   SetHiddenFormats,
   SetKindleEmail,
+  SetOthersHighlights,
   SetProfile,
   SetStackSeries,
   type UserSummary,
@@ -123,6 +124,10 @@ export function settingsHandlers(server: SettingsServer) {
         return empty();
       }),
     ),
+    http.post("/api/account/others-highlights", async ({ request }) => {
+      patch(SetOthersHighlights.parse(await request.json()));
+      return empty();
+    }),
     http.post("/api/account/stats-exclusions", async ({ request }) => {
       patch({ stats_exclusions: ViewFilters.parse(await request.json()) });
       return empty();
