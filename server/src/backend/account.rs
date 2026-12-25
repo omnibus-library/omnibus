@@ -10,7 +10,8 @@ use axum::{
 };
 use omnibus_db::{self as db};
 use omnibus_shared::{
-    SetBookDetailScrollStops, SetHiddenFormats, SetShareStats, SetStackSeries, ViewFilters,
+    SetBookDetailScrollStops, SetHiddenFormats, SetOthersHighlights, SetShareStats, SetStackSeries,
+    ViewFilters,
 };
 
 use super::{internal, AppState};
@@ -108,6 +109,34 @@ pub(super) async fn post_share_stats(
     match db::auth::set_share_stats(&state.pool, user.id, body.enabled).await {
         Ok(()) => StatusCode::OK.into_response(),
         Err(e) => internal("set share stats", e),
+    }
+}
+
+/// Set whose highlights your reader marks
+///
+/// Chooses whose shared highlights the EPUB reader marks on the page, on every device you
+/// sign in on: `none`, `clubs` for those shared with a book club you're in, or `everyone`
+/// for those and ones shared with every reader. Read back as `others_highlights` on
+/// `GET /api/auth/me`. The reader applies it: `GET /api/books/{uuid}/shared-notes` returns
+/// the same notes whatever it is, for the book page to list.
+#[utoipa::path(
+    post,
+    path = "/api/account/others-highlights",
+    tag = "Account",
+    request_body = SetOthersHighlights,
+    responses(
+        (status = 200, description = "The preference is saved."),
+        (status = 422, description = "`others_highlights` is missing or isn't one of the three values."),
+    ),
+)]
+pub(super) async fn post_others_highlights(
+    user: AuthUser,
+    State(state): State<AppState>,
+    Json(body): Json<SetOthersHighlights>,
+) -> Response {
+    match db::auth::set_others_highlights(&state.pool, user.id, body.others_highlights).await {
+        Ok(()) => StatusCode::OK.into_response(),
+        Err(e) => internal("set others' highlights", e),
     }
 }
 

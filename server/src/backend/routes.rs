@@ -397,6 +397,7 @@ fn kindle_routes() -> OpenApiRouter<AppState> {
         .routes(routes!(account::post_book_detail_scroll_stops))
         .routes(routes!(account::post_stack_series))
         .routes(routes!(account::post_share_stats))
+        .routes(routes!(account::post_others_highlights))
         .routes(routes!(profile::post_profile))
         // The avatar POST is in `upload_router`, under the upload rate limit.
         .routes(routes!(profile::delete_avatar))

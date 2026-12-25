@@ -398,6 +398,34 @@
         }
       }
     },
+    "/api/account/others-highlights": {
+      "post": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "Set whose highlights your reader marks",
+        "description": "Chooses whose shared highlights the EPUB reader marks on the page, on every device you\nsign in on: `none`, `clubs` for those shared with a book club you're in, or `everyone`\nfor those and ones shared with every reader. Read back as `others_highlights` on\n`GET /api/auth/me`. The reader applies it: `GET /api/books/{uuid}/shared-notes` returns\nthe same notes whatever it is, for the book page to list.",
+        "operationId": "post_others_highlights",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetOthersHighlights"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The preference is saved."
+          },
+          "422": {
+            "description": "`others_highlights` is missing or isn't one of the three values."
+          }
+        }
+      }
+    },
     "/api/account/profile": {
       "post": {
         "tags": [
@@ -3840,7 +3868,7 @@
           "Annotations"
         ],
         "summary": "List the notes others shared on a book",
-        "description": "Other readers' highlights on the book shared with every reader, or with any club you're\nin, that you have read past, in book order, and a count of those still ahead of you.\nA club note's `clubs` lists only the clubs you're in.\nA note unlocks once your furthest place in the book, across formats and rounded\ndown, reaches it, or once you mark the book read. With no place known, every note\ncounts as ahead. Your own highlights aren't listed.",
+        "description": "Other readers' highlights on the book shared with every reader, or with any club you're\nin, that you have read past, in book order, and a count of those still ahead of you.\nA club note's `clubs` lists only the clubs you're in.\nA note unlocks once your furthest place in the book, across formats and rounded\ndown, reaches it, or once you mark the book read. With no place known, every note\ncounts as ahead. Your own highlights aren't listed.\n\nAn EPUB reader passes `through`, the end of the page it is showing, to get the notes\nup to there as well, whatever the saved place. That holds for this answer only: it\nsaves no position and unlocks nothing anywhere else. A `through` the server can't\nplace in the file its notes are measured in changes nothing.",
         "operationId": "get_book_shared_notes",
         "parameters": [
           {
@@ -3850,6 +3878,25 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "through",
+            "in": "query",
+            "description": "Where the page an EPUB reader is showing ends, as a CFI. Notes up to it are\nreturned too, whatever your saved place.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "file_id",
+            "in": "query",
+            "description": "The EPUB `through` is in, by its `id` in the book's `book_files`. Leave it out for\nthe one `GET /api/ebooks/{uuid}/file` serves by default. Notes are measured in that\ndefault file, so `through` is ignored for any other.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
             }
           }
         ],
@@ -17557,6 +17604,15 @@
           }
         }
       },
+      "OthersHighlights": {
+        "type": "string",
+        "description": "Whose shared highlights the EPUB reader marks on the page. It never changes what\nthe book page or a club's page lists.",
+        "enum": [
+          "none",
+          "clubs",
+          "everyone"
+        ]
+      },
       "PagesReadDetail": {
         "type": "object",
         "description": "What `pages_read` could and couldn't measure in the period. It tells three empty\nstates apart: no activity, listening only, where zero pages is correct, and reading in\nbooks of unknown length.",
@@ -20503,6 +20559,18 @@
           }
         }
       },
+      "SetOthersHighlights": {
+        "type": "object",
+        "description": "Whose shared highlights the EPUB reader marks on the page.",
+        "required": [
+          "others_highlights"
+        ],
+        "properties": {
+          "others_highlights": {
+            "$ref": "#/components/schemas/OthersHighlights"
+          }
+        }
+      },
       "SetPasswordRequest": {
         "type": "object",
         "description": "The new password `POST /api/admin/users/{id}/password` sets.",
@@ -20690,7 +20758,7 @@
               "string",
               "null"
             ],
-            "description": "The passage's stored EPUB CFI, usually a range, for listing it among your own\nhighlights; use it for ordering only. Null when none was recorded."
+            "description": "The passage's stored EPUB CFI, usually a range, in the file its author read. It\nplaces the highlight in an EPUB reader; check that the text there matches `text`\nfirst, since another file of the book can hold other words. Null when none was\nrecorded."
           },
           "id": {
             "type": "integer",
@@ -20739,14 +20807,14 @@
           "locked_count": {
             "type": "integer",
             "format": "int64",
-            "description": "Notes shared with you that lie past your furthest place in the book. Nothing\nelse about them is given. Your place unknown counts every note as ahead."
+            "description": "Notes shared with you that lie past both. Nothing else about them is given. Your place unknown counts every note as ahead."
           },
           "notes": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/SharedNote"
             },
-            "description": "Notes you have read past, in book order."
+            "description": "Notes you have read past, or that `through` reaches, in book order."
           }
         }
       },
@@ -22248,6 +22316,10 @@
               "null"
             ],
             "description": "The address Send to Kindle emails books to. Null when the user hasn't set one."
+          },
+          "others_highlights": {
+            "$ref": "#/components/schemas/OthersHighlights",
+            "description": "Whose shared highlights the EPUB reader marks on the page: `none`, `clubs` or\n`everyone`, the default. The reader applies it; no route filters by it."
           },
           "share_stats": {
             "type": "boolean",

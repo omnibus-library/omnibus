@@ -53,6 +53,26 @@ fn passage_end(
     Some((spine_index, anchor.norm_offset + 1))
 }
 
+/// A point CFI's spine index plus how many visible characters of that file lie
+/// before it: where a screen that ends there ends. The reading-direction
+/// counterpart of `cfi_spine_offset`, which lands on the character *after* the
+/// point and so counts one past the screen. A point with nothing measurable
+/// before it counts none; `None` when the CFI doesn't parse or its file can't be read.
+pub fn screen_end_offset(source_epub: &Path, cfi: &str) -> anyhow::Result<Option<(usize, u64)>> {
+    let Some(point) = parse_cfi(cfi) else {
+        return Ok(None);
+    };
+    let mut doc = book::open_doc(source_epub)?;
+    let mut cache = std::collections::HashMap::new();
+    let Some(index) = cached_index(&mut doc, &mut cache, point.spine_index) else {
+        return Ok(None);
+    };
+    let through = index
+        .offset_end_at(&point.tail)
+        .map_or(0, |last| last.norm_offset + 1);
+    Ok(Some((point.spine_index, through)))
+}
+
 /// The spine index a point or range CFI names, without opening the book.
 pub fn cfi_spine_index(cfi: &str) -> Option<usize> {
     parse_range_cfi(cfi)

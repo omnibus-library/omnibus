@@ -19,8 +19,8 @@ mod quoted;
 mod tests;
 
 pub use audience::{apply_create_audience, set_audience, set_audience_bulk};
-pub use gating::{book_shared_notes, club_shared_notes};
-pub use position::{note_position_bp, note_positions_bp, NoteAnchor, BOOK_END_BP};
+pub use gating::{book_shared_notes, book_shared_notes_on_screen, club_shared_notes};
+pub use position::{note_position_bp, note_positions_bp, NoteAnchor, Screen, BOOK_END_BP};
 pub use quoted::write_quoted_note;
 
 /// Errors from the shared-notes data layer.

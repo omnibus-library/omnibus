@@ -1,5 +1,5 @@
 //! Unit tests for shared notes, split by topic: placement, audience writes,
-//! the gate, the quote-anchored note and device isolation. The fixture book
+//! the gate, the reader's screen, the quote-anchored note and device isolation. The fixture book
 //! lives here: a real EPUB of four 1,000-character chapters with its spine
 //! stats, so every expected place is plain arithmetic.
 
@@ -9,6 +9,7 @@ mod devices;
 mod gating;
 mod position;
 mod quoted;
+mod screen;
 
 use std::path::PathBuf;
 

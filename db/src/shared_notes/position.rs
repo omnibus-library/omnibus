@@ -5,7 +5,12 @@
 //! end, else its spine document's end, else the book's end. A book whose
 //! structure isn't extracted yet places nothing (`None`); the gate places
 //! such notes once it is, rather than parking them at the end for good.
+//!
+//! The end of a reader's screen is measured here too, to the character: a basis
+//! point is a line or two of text, which would leave a note at the foot of the
+//! screen locked until the reader turned the page.
 
+use std::collections::HashSet;
 use std::path::PathBuf;
 
 use sqlx::SqlitePool;
@@ -13,6 +18,7 @@ use sqlx::SqlitePool;
 use crate::epub_structure::{get_spine_stats, SpineStatRow};
 use crate::kobo_position::{
     annotation_cfis, cfi_spine_index, parse_annotation_location, passage_end_offsets,
+    screen_end_offset,
 };
 
 use super::SharedNoteError;
@@ -85,6 +91,102 @@ pub async fn note_positions_bp(
         .collect())
 }
 
+/// Where a reader's EPUB screen ends: a point CFI, and the file it is in (`None` for
+/// the one the server opens by default).
+#[derive(Debug, Clone)]
+pub struct Screen {
+    pub through: String,
+    pub file_id: Option<i64>,
+}
+
+/// A [`Screen`]'s end on the book's own ruler.
+pub(super) struct ScreenEnd {
+    path: PathBuf,
+    stats: Vec<SpineStatRow>,
+    total: i64,
+    /// Visible characters of the book up to the screen's end.
+    through: i64,
+}
+
+/// A stored note that a screen may have passed: its id, stored place and CFI.
+pub(super) struct Candidate {
+    pub id: i64,
+    pub bp: i64,
+    pub cfi: Option<String>,
+}
+
+impl ScreenEnd {
+    /// `None` when the screen can't be placed: another file than the one notes are
+    /// measured in, a book with no spine stats, or a CFI that names nothing in it.
+    pub(super) async fn measure(
+        pool: &SqlitePool,
+        book_id: i64,
+        screen: Screen,
+    ) -> Result<Option<Self>, SharedNoteError> {
+        let Some(source) = crate::book_text_source(pool, book_id).await? else {
+            return Ok(None);
+        };
+        if source.format != "EPUB" || screen.file_id.is_some_and(|id| id != source.file_id) {
+            return Ok(None);
+        }
+        let stats = get_spine_stats(pool, source.file_id)
+            .await
+            .map_err(|e| SharedNoteError::Sqlx(sqlx::Error::Decode(e.to_string().into())))?;
+        let total: i64 = stats.iter().map(|s| s.visible_chars.max(0)).sum();
+        if total == 0 {
+            return Ok(None);
+        }
+        let path = source.path.clone();
+        let walked =
+            tokio::task::spawn_blocking(move || screen_end_offset(&path, &screen.through)).await;
+        let Some((spine_index, offset)) = walked.ok().and_then(Result::ok).flatten() else {
+            return Ok(None);
+        };
+        let Some(through) = characters_through(&stats, spine_index, offset) else {
+            return Ok(None);
+        };
+        Ok(Some(Self {
+            path: source.path,
+            stats,
+            total,
+            through,
+        }))
+    }
+
+    /// The ids among `notes` whose passage ends at or before the screen's end. Stored
+    /// places settle all but the ones within a basis point of it, which are walked.
+    pub(super) async fn passed(&self, notes: Vec<Candidate>) -> HashSet<i64> {
+        let floor = self.through * BOOK_END_BP / self.total;
+        let ceil = ceil_bp(self.through, self.total);
+        let (mut passed, mut near) = (HashSet::new(), Vec::new());
+        for note in notes {
+            if note.bp <= floor {
+                passed.insert(note.id);
+            } else if note.bp <= ceil {
+                near.push(note);
+            }
+        }
+        if near.is_empty() {
+            return passed;
+        }
+        let cfis: Vec<Option<String>> = near.iter().map(|n| n.cfi.clone()).collect();
+        let ends = walk_ends(self.path.clone(), &cfis).await;
+        passed.extend(near.iter().zip(ends).filter_map(|(note, end)| {
+            let (spine_index, offset) = end?;
+            let end = characters_through(&self.stats, spine_index, offset)?;
+            (end <= self.through).then_some(note.id)
+        }));
+        passed
+    }
+}
+
+/// Visible characters of the whole book up to `offset` in one spine document.
+fn characters_through(stats: &[SpineStatRow], spine_index: usize, offset: u64) -> Option<i64> {
+    let row = row_at(stats, spine_index as i64)?;
+    let offset = i64::try_from(offset).unwrap_or(i64::MAX);
+    Some(row.chars_before + offset.min(row.visible_chars))
+}
+
 /// The best place one anchor supports, falling back toward the book's end.
 fn place(
     stats: &[SpineStatRow],
@@ -94,8 +196,7 @@ fn place(
     walked: Option<(usize, u64)>,
 ) -> i64 {
     if let Some((spine_index, offset)) = walked {
-        if let Some(row) = row_at(stats, spine_index as i64) {
-            let through = row.chars_before + (offset as i64).min(row.visible_chars);
+        if let Some(through) = characters_through(stats, spine_index, offset) {
             return ceil_bp(through, total);
         }
     }

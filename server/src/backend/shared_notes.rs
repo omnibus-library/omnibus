@@ -4,14 +4,19 @@
 //! who sees which note, lives in `db::shared_notes`; these map its errors.
 
 use axum::{
-    extract::{Path, State},
+    extract::{Path, Query, State},
     http::StatusCode,
     response::{IntoResponse, Response},
     Json,
 };
-use omnibus_db::{self as db, shared_notes::SharedNoteError, Viewer};
+use omnibus_db::{
+    self as db,
+    shared_notes::{Screen, SharedNoteError},
+    Viewer,
+};
 use omnibus_shared::{
-    BulkSetAudience, Highlight, QuotedNoteRequest, SetAudience, SharedNotes, CLUBS_DISABLED,
+    BulkSetAudience, Highlight, QuotedNoteRequest, SetAudience, SharedNotes, SharedNotesQuery,
+    CLUBS_DISABLED,
 };
 
 use super::{internal, AppState};
@@ -104,11 +109,16 @@ pub(super) async fn put_highlights_audience(
 /// A note unlocks once your furthest place in the book, across formats and rounded
 /// down, reaches it, or once you mark the book read. With no place known, every note
 /// counts as ahead. Your own highlights aren't listed.
+///
+/// An EPUB reader passes `through`, the end of the page it is showing, to get the notes
+/// up to there as well, whatever the saved place. That holds for this answer only: it
+/// saves no position and unlocks nothing anywhere else. A `through` the server can't
+/// place in the file its notes are measured in changes nothing.
 #[utoipa::path(
     get,
     path = "/api/books/{uuid}/shared-notes",
     tag = "Annotations",
-    params(("uuid" = String, Path, description = "The book's uuid.")),
+    params(("uuid" = String, Path, description = "The book's uuid."), SharedNotesQuery),
     responses(
         (status = 200, description = "The notes you can read and how many are ahead.", body = SharedNotes),
         (status = 404, description = "No book has that uuid."),
@@ -118,8 +128,13 @@ pub(super) async fn get_book_shared_notes(
     user: AuthUser,
     State(state): State<AppState>,
     Path(uuid): Path<String>,
+    Query(query): Query<SharedNotesQuery>,
 ) -> Response {
-    match db::shared_notes::book_shared_notes(&state.pool, user.id, &uuid).await {
+    let screen = query.through.map(|through| Screen {
+        through,
+        file_id: query.file_id,
+    });
+    match db::shared_notes::book_shared_notes_on_screen(&state.pool, user.id, &uuid, screen).await {
         Ok(notes) => Json(notes).into_response(),
         Err(e) => map_err(e),
     }

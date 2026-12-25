@@ -2,11 +2,12 @@
 //! in any of its clubs, and names only the clubs the viewer is in. A note
 //! unlocks for a viewer whose furthest place in the book, rounded down to a
 //! basis point (a whole percent where that is all a device reports), reaches
-//! the note's stored place (rounded up), or who marked the book read. An
-//! unknown place unlocks nothing, and a locked note is only counted, never
-//! described.
+//! the note's stored place (rounded up), or who marked the book read. The EPUB
+//! reader may also name where its screen ends, which unlocks up to there in that
+//! one answer and is stored nowhere. An unknown place unlocks nothing, and a
+//! locked note is only counted, never described.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use omnibus_shared::{ClubPerson, HighlightColor, NoteAudience, NoteClub, SharedNote, SharedNotes};
 use sqlx::{Row, SqlitePool};
@@ -19,7 +20,7 @@ use crate::journals::markdown;
 use crate::settings::clubs_enabled;
 use crate::Viewer;
 
-use super::position::{note_positions_bp, NoteAnchor, BOOK_END_BP};
+use super::position::{note_positions_bp, Candidate, NoteAnchor, Screen, ScreenEnd, BOOK_END_BP};
 use super::SharedNoteError;
 
 /// Cap on the notes one read considers, so a pathological book can't produce an
@@ -42,10 +43,21 @@ pub async fn book_shared_notes(
     viewer_id: i64,
     book_uuid: &str,
 ) -> Result<SharedNotes, SharedNoteError> {
+    book_shared_notes_on_screen(pool, viewer_id, book_uuid, None).await
+}
+
+/// [`book_shared_notes`] for an EPUB reader showing `screen`: notes up to its end are
+/// unlocked too, in this answer only. A screen that can't be placed unlocks nothing more.
+pub async fn book_shared_notes_on_screen(
+    pool: &SqlitePool,
+    viewer_id: i64,
+    book_uuid: &str,
+    screen: Option<Screen>,
+) -> Result<SharedNotes, SharedNoteError> {
     let Some(canonical) = crate::resolve_canonical_book_uuid(pool, book_uuid).await? else {
         return Err(SharedNoteError::NotFound("book"));
     };
-    gate(pool, viewer_id, &canonical, Scope::Book).await
+    gate(pool, viewer_id, &canonical, Scope::Book, screen).await
 }
 
 /// Other members' notes shared with a club, on its current book. Members only.
@@ -60,7 +72,7 @@ pub async fn club_shared_notes(
     let Some(book_uuid) = current_book_uuid(pool, club_id).await? else {
         return Ok(SharedNotes::default());
     };
-    gate(pool, viewer.user_id, &book_uuid, Scope::Club(club_id)).await
+    gate(pool, viewer.user_id, &book_uuid, Scope::Club(club_id), None).await
 }
 
 async fn gate(
@@ -68,6 +80,7 @@ async fn gate(
     viewer_id: i64,
     canonical: &str,
     scope: Scope,
+    screen: Option<Screen>,
 ) -> Result<SharedNotes, SharedNoteError> {
     let clubs_on = clubs_enabled(pool)
         .await
@@ -107,6 +120,10 @@ async fn gate(
 
     let mut clubs = viewer_clubs_by_note(pool, viewer_id, canonical).await?;
     let reached = viewer_reach_bp(pool, viewer_id, canonical).await?;
+    let on_screen = match screen {
+        Some(screen) => passed_on_screen(pool, canonical, screen, &rows).await?,
+        None => HashSet::new(),
+    };
     let index = AnchorIndex::load_canonical(pool, canonical)
         .await
         .map_err(|crate::anchor::AnchorError::Sqlx(e)| SharedNoteError::Sqlx(e))?;
@@ -120,7 +137,7 @@ async fn gate(
             (Some(reach), Some(bp)) => reach >= bp,
             _ => false,
         };
-        if !unlocked {
+        if !unlocked && !on_screen.contains(&r.try_get("id")?) {
             out.locked_count += 1;
             continue;
         }
@@ -131,6 +148,35 @@ async fn gate(
         out.notes.push(note);
     }
     Ok(out)
+}
+
+/// The ids of the notes in `rows` that end at or before the end of `screen`.
+async fn passed_on_screen(
+    pool: &SqlitePool,
+    canonical: &str,
+    screen: Screen,
+    rows: &[sqlx::sqlite::SqliteRow],
+) -> Result<HashSet<i64>, SharedNoteError> {
+    let Some(book_id) = crate::resolve_book_id_by_uuid(pool, canonical).await? else {
+        return Ok(HashSet::new());
+    };
+    let mut candidates = Vec::with_capacity(rows.len());
+    for r in rows {
+        if let Some(bp) = r.try_get("book_position_bp")? {
+            candidates.push(Candidate {
+                id: r.try_get("id")?,
+                bp,
+                cfi: r.try_get("epub_cfi_range")?,
+            });
+        }
+    }
+    if candidates.is_empty() {
+        return Ok(HashSet::new());
+    }
+    Ok(match ScreenEnd::measure(pool, book_id, screen).await? {
+        Some(end) => end.passed(candidates).await,
+        None => HashSet::new(),
+    })
 }
 
 /// Place the shared notes on this book that were shared before its structure

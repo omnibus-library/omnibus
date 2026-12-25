@@ -19,7 +19,9 @@ pub use location::{
     annotation_location_json, location_json, parse_annotation_location, parse_location,
     parse_span_id, span_id, KoboLoc, KoboSpanRange, SpanPoint,
 };
-pub use note::{cfi_spine_index, passage_end_offsets, quote_range_cfi, QuoteMatch};
+pub use note::{
+    cfi_spine_index, passage_end_offsets, quote_range_cfi, screen_end_offset, QuoteMatch,
+};
 
 /// Web→Kobo derivation result. The span needs the kepub cache; the percent
 /// needs only the source EPUB, so a cache miss degrades to a truthful

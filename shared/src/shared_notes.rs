@@ -49,6 +49,41 @@ impl NoteAudience {
     }
 }
 
+/// Whose shared highlights the EPUB reader marks on the page. It never changes what
+/// the book page or a club's page lists.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+#[serde(rename_all = "snake_case")]
+pub enum OthersHighlights {
+    /// None are marked.
+    None,
+    /// Those shared with a book club you're in.
+    Clubs,
+    /// Those shared with a book club you're in, or with every reader.
+    #[default]
+    Everyone,
+}
+
+impl OthersHighlights {
+    /// Stable DB/wire token.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::None => "none",
+            Self::Clubs => "clubs",
+            Self::Everyone => "everyone",
+        }
+    }
+
+    /// Parse a DB token; anything unknown reads as the default.
+    pub fn from_db(s: &str) -> Self {
+        match s {
+            "none" => Self::None,
+            "clubs" => Self::Clubs,
+            _ => Self::Everyone,
+        }
+    }
+}
+
 /// An audience to give a highlight.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
@@ -159,8 +194,10 @@ pub struct SharedNote {
     pub note: Option<String>,
     /// `note` rendered to HTML, with unsafe markup removed.
     pub note_html: Option<String>,
-    /// The passage's stored EPUB CFI, usually a range, for listing it among your own
-    /// highlights; use it for ordering only. Null when none was recorded.
+    /// The passage's stored EPUB CFI, usually a range, in the file its author read. It
+    /// places the highlight in an EPUB reader; check that the text there matches `text`
+    /// first, since another file of the book can hold other words. Null when none was
+    /// recorded.
     #[serde(default)]
     pub epub_cfi_range: Option<String>,
     /// The spine document it is in, as `GET /api/ebooks/{uuid}/chapters` numbers them.
@@ -174,15 +211,28 @@ pub struct SharedNote {
     pub created_at: i64,
 }
 
+/// Query parameters of `GET /api/books/{uuid}/shared-notes`.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::IntoParams))]
+#[cfg_attr(feature = "openapi", into_params(parameter_in = Query))]
+pub struct SharedNotesQuery {
+    /// Where the page an EPUB reader is showing ends, as a CFI. Notes up to it are
+    /// returned too, whatever your saved place.
+    pub through: Option<String>,
+    /// The EPUB `through` is in, by its `id` in the book's `book_files`. Leave it out for
+    /// the one `GET /api/ebooks/{uuid}/file` serves by default. Notes are measured in that
+    /// default file, so `through` is ignored for any other.
+    pub file_id: Option<i64>,
+}
+
 /// The shared notes you can read, and how many more are ahead of you.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 pub struct SharedNotes {
-    /// Notes you have read past, in book order.
+    /// Notes you have read past, or that `through` reaches, in book order.
     pub notes: Vec<SharedNote>,
-    /// Notes shared with you that lie past your furthest place in the book. Nothing
-    /// else about them is given. Your place unknown counts every note as ahead.
+    /// Notes shared with you that lie past both. Nothing else about them is given. Your place unknown counts every note as ahead.
     pub locked_count: i64,
 }
 
