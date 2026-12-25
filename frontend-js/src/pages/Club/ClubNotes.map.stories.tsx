@@ -50,7 +50,7 @@ const column = (panel: Canvas, name: string | RegExp) =>
 const columns = (map: HTMLElement) => within(map).getAllByTestId("map-column");
 
 const searchFor = async (panel: Canvas, query: string) =>
-  user.type(panel.getByRole("searchbox", { name: "Search notes" }), query);
+  user.type(panel.getByRole("searchbox", { name: "Search highlights" }), query);
 
 /** A busy book, as a member opens it: no play, for looking at. */
 export const ABusyBook: Story = {
@@ -70,7 +70,7 @@ export const FewNotesDrawDotsAndOpenEveryChapter: Story = {
     await expect(map).toHaveAttribute("data-marks", "dots");
     await expect(columns(map)).toHaveLength(5);
     await expect(within(map).getAllByTestId("map-dot")).toHaveLength(3);
-    await expect(column(panel, "Chapter 1, 2 notes")).toBeVisible();
+    await expect(column(panel, "Chapter 1, 2 highlights")).toBeVisible();
     // Ada is at 62%, in Chapter 3.
     const marker = within(map).getByTestId("map-marker");
     await expect(marker).toHaveTextContent("You · 62%");
@@ -81,11 +81,11 @@ export const FewNotesDrawDotsAndOpenEveryChapter: Story = {
     await expect(rowOpen(panel, "Chapter 2")).toBe("true");
     await expect(
       panel.getByTestId("chapters-without-highlights"),
-    ).toHaveTextContent("3 more chapters, no notes yet");
+    ).toHaveTextContent("3 more chapters, no highlights yet");
     // Each row counts its clubmates' notes as the club's.
     await expect(
       row(panel, "Chapter 1")?.querySelector(".cr-club-count"),
-    ).toHaveTextContent("2 club notes");
+    ).toHaveTextContent("2 club highlights");
   },
 };
 
@@ -96,7 +96,10 @@ export const ANewChapterOfNotesComesInOpen: Story = {
     await mapOf(panel);
     await waitFor(() => expect(authors(panel)).toHaveLength(3));
     await userEvent.click(
-      panel.getByRole("button", { name: "Chapter 1, 2 notes", expanded: true }),
+      panel.getByRole("button", {
+        name: "Chapter 1, 2 highlights",
+        expanded: true,
+      }),
     );
     // A clubmate's note unlocks in Chapter 4, which had none.
     const { notes, locked } = THREE_NOTES();
@@ -133,7 +136,7 @@ export const ANewChapterOpensWhenItTipsPastThirty: Story = {
       queryKey: ["clubs", "club", 1, "notes"],
     });
     await waitFor(() =>
-      expect(column(panel, "Chapter 5, 1 note")).toBeVisible(),
+      expect(column(panel, "Chapter 5, 1 highlight")).toBeVisible(),
     );
     await expect(fold(panel)).toBeNull();
     await expect(authors(panel)).toHaveLength(30);
@@ -153,7 +156,7 @@ export const ManyNotesDrawBarsAndLeadWithYourChapter: Story = {
     await expect(row(panel, "Chapter 3")).toHaveTextContent("Reading now");
     const folded = fold(panel);
     if (!folded) throw new Error("no fold");
-    await expect(folded).toHaveTextContent("2 other chapters · 18 notes");
+    await expect(folded).toHaveTextContent("2 other chapters · 18 highlights");
     await userEvent.click(folded);
     await expect(rowTitles(panel)).toEqual([
       "Chapter 3",
@@ -196,7 +199,7 @@ export const AColumnOpensItsChapter: Story = {
     const panel = await openNotes(canvas, userEvent);
     await mapOf(panel);
     await expect(row(panel, "Chapter 1")).toBeUndefined();
-    await userEvent.click(column(panel, "Chapter 1, 10 notes"));
+    await userEvent.click(column(panel, "Chapter 1, 10 highlights"));
     await waitFor(() => expect(rowOpen(panel, "Chapter 1")).toBe("true"));
     await expect(
       row(panel, "Chapter 1")?.querySelectorAll("[data-testid=highlight-card]"),
@@ -218,6 +221,29 @@ export const JumpToChapterOnAPhone: Story = {
   },
 };
 
+/** A busy club's heading in a window `width` pixels wide: the word, its count and both buttons side by side. */
+const headingFits = (width: number): Story => ({
+  ...windowOf(width),
+  beforeEach: FORTY,
+  play: async ({ canvas, userEvent }) => {
+    const panel = await openNotes(canvas, userEvent);
+    await mapOf(panel);
+    const share = panel.getByRole("link", { name: "Share highlights" });
+    const count = panel.getByTestId("club-notes-count").getBoundingClientRect();
+    const word = document.createRange();
+    word.selectNodeContents(
+      panel.getByRole("heading", { name: /^Highlights/ }).childNodes[0] as Node,
+    );
+    const title = word.getBoundingClientRect();
+    await expect(count.left).toBeGreaterThanOrEqual(title.right);
+    await expect(count.bottom).toBeLessThanOrEqual(title.bottom);
+    await expect(count.right).toBeLessThan(share.getBoundingClientRect().left);
+  },
+});
+
+export const TheHeadingKeepsItsCountOnAPhone: Story = headingFits(390);
+export const TheHeadingKeepsItsCountOnANarrowPhone: Story = headingFits(344);
+
 export const ClubmatesStackOnTheirColumn: Story = {
   beforeEach: () =>
     seedNotes(
@@ -237,7 +263,7 @@ export const ClubmatesStackOnTheirColumn: Story = {
     const panel = await openNotes(canvas, userEvent);
     const map = await mapOf(panel);
     const faces = within(map).getByRole("img", {
-      name: "Notes from 5 club members",
+      name: "Highlights from 5 club members",
     });
     await expect(faces).toHaveTextContent("+2");
     await expect(faces.querySelectorAll(".bm-av")).toHaveLength(3);
@@ -256,7 +282,7 @@ export const SearchingCountsMarksAndDims: Story = {
     await expect(panel.getByTestId("club-notes-count")).toHaveTextContent(
       "2 matches for “house” in 3",
     );
-    await expect(column(panel, "Chapter 1, 1 note")).toBeEnabled();
+    await expect(column(panel, "Chapter 1, 1 highlight")).toBeEnabled();
     // The row is named for the matches it shows.
     await expect(
       panel.getByRole("button", { name: "Chapter 1, 1 match", expanded: true }),
@@ -280,7 +306,7 @@ export const SearchingCountsMarksAndDims: Story = {
       ),
     );
     const none = await panel.findByTestId("highlights-no-match");
-    await expect(none).toHaveTextContent("No notes match");
+    await expect(none).toHaveTextContent("No highlights match");
     // The button says what it clears: only a search is on.
     await userEvent.click(
       within(none).getByRole("button", { name: "Clear search" }),
@@ -307,7 +333,7 @@ export const HiddenTextNeverMatches: Story = {
     await searchFor(panel, "fire");
     await expect(
       await panel.findByTestId("highlights-no-match"),
-    ).toHaveTextContent("No notes match");
+    ).toHaveTextContent("No highlights match");
   },
 };
 
@@ -318,11 +344,13 @@ export const SearchingOnAPhone: Story = {
     const panel = await openNotes(canvas, userEvent);
     await mapOf(panel);
     await expect(
-      panel.queryByRole("searchbox", { name: "Search notes" }),
+      panel.queryByRole("searchbox", { name: "Search highlights" }),
     ).toBeNull();
-    await userEvent.click(panel.getByRole("button", { name: "Search notes" }));
+    await userEvent.click(
+      panel.getByRole("button", { name: "Search highlights" }),
+    );
     await userEvent.type(
-      await panel.findByRole("searchbox", { name: "Search notes" }),
+      await panel.findByRole("searchbox", { name: "Search highlights" }),
       "albatross",
     );
     await expect(panel.getByTestId("highlights-summary")).toHaveTextContent(
@@ -338,7 +366,7 @@ export const AColourNarrowsTheMap: Story = {
     const panel = await openNotes(canvas, userEvent);
     const map = await mapOf(panel);
     await userEvent.click(panel.getByRole("button", { name: "Filter blue" }));
-    await expect(column(panel, "Chapter 1, 1 note")).toBeVisible();
+    await expect(column(panel, "Chapter 1, 1 highlight")).toBeVisible();
     await expect(within(map).getAllByTestId("map-dot")).toHaveLength(1);
     await expect(authors(panel)).toEqual(["Ines"]);
     await userEvent.click(
@@ -346,17 +374,17 @@ export const AColourNarrowsTheMap: Story = {
         name: "All",
       }),
     );
-    await expect(column(panel, "Chapter 2, 1 note")).toBeVisible();
+    await expect(column(panel, "Chapter 2, 1 highlight")).toBeVisible();
   },
 };
 
 /** Switches to All and sorts it newest first. */
 async function allNewestFirst(canvas: Canvas, panel: Canvas) {
-  const view = within(panel.getByRole("group", { name: "Notes view" }));
+  const view = within(panel.getByRole("group", { name: "Highlights view" }));
   await user.click(view.getByRole("button", { name: "All" }));
   await user.click(panel.getByRole("button", { name: "Book order" }));
   await user.click(
-    within(canvas.getByRole("menu", { name: "Sort notes" })).getByRole(
+    within(canvas.getByRole("menu", { name: "Sort highlights" })).getByRole(
       "menuitemradio",
       { name: "Newest first" },
     ),
@@ -380,7 +408,7 @@ export const AllSortedByNewestThenAColumnReturnsToBookOrder: Story = {
         panel.getAllByTestId("highlight-card")[1] as HTMLElement,
       ).getByTestId("highlight-meta"),
     ).toHaveTextContent(/^Chapter 2 · /);
-    await userEvent.click(column(panel, "Chapter 1, 2 notes"));
+    await userEvent.click(column(panel, "Chapter 1, 2 highlights"));
     await expect(
       panel.getByRole("button", { name: "Book order" }),
     ).toBeVisible();
@@ -658,7 +686,7 @@ export const TheSheetClosesWhenYourNoteLeavesTheClub: Story = {
 const lockedOnce = async (panel: Canvas) => {
   const map = await mapOf(panel);
   await expect(panel.getAllByText(/ahead of you/)).toHaveLength(1);
-  await expect(map).not.toHaveTextContent(/ahead|notes/);
+  await expect(map).not.toHaveTextContent(/ahead|highlights/);
   await expect(within(map).queryByTestId("club-notes-ahead")).toBeNull();
 };
 
@@ -668,7 +696,7 @@ export const NotesAheadShowOnceAndNeverOnTheMap: Story = {
     const panel = await openNotes(canvas, userEvent);
     await lockedOnce(panel);
     await expect(panel.getByTestId("club-notes-ahead")).toHaveTextContent(
-      `${THREE_NOTES().locked} notes ahead of you`,
+      `${THREE_NOTES().locked} highlights ahead of you`,
     );
   },
 };
@@ -693,7 +721,7 @@ export const WaitsForTheChapters: Story = {
   play: async ({ canvas, userEvent }) => {
     const panel = await openNotes(canvas, userEvent);
     await expect(
-      await panel.findByText("Placing the notes"),
+      await panel.findByText("Placing the highlights"),
     ).toBeInTheDocument();
     await expect(panel.queryByTestId("book-map")).toBeNull();
     await expect(panel.queryByTestId("highlight-card")).toBeNull();
@@ -711,7 +739,9 @@ export const ChaptersThatFailListInBookOrder: Story = {
       await panel.findByTestId("highlights-structure-error"),
     ).toHaveTextContent("The chapters couldn’t load.");
     await expect(panel.queryByTestId("book-map")).toBeNull();
-    await expect(panel.queryByRole("group", { name: "Notes view" })).toBeNull();
+    await expect(
+      panel.queryByRole("group", { name: "Highlights view" }),
+    ).toBeNull();
     await expect(authors(panel)).toEqual(["Maya", "Ines", "Theo"]);
   },
 };
@@ -726,8 +756,8 @@ export const NoTableOfContentsDrawsSections: Story = {
     const panel = await openNotes(canvas, userEvent);
     const map = await mapOf(panel);
     await expect(columns(map)).toHaveLength(4);
-    await expect(column(panel, "Section 1, 2 notes")).toBeVisible();
-    await expect(column(panel, "Section 3, 1 note")).toBeVisible();
+    await expect(column(panel, "Section 1, 2 highlights")).toBeVisible();
+    await expect(column(panel, "Section 3, 1 highlight")).toBeVisible();
   },
 };
 
@@ -741,7 +771,9 @@ export const OneDocumentHasNoMap: Story = {
     const panel = await openNotes(canvas, userEvent);
     await waitFor(() => expect(authors(panel)).toHaveLength(3));
     await expect(panel.queryByTestId("book-map")).toBeNull();
-    await expect(panel.queryByRole("group", { name: "Notes view" })).toBeNull();
+    await expect(
+      panel.queryByRole("group", { name: "Highlights view" }),
+    ).toBeNull();
   },
 };
 
@@ -752,7 +784,7 @@ export const OneDocumentOffersEveryColourBack: Story = {
     await waitFor(() => expect(authors(panel)).toHaveLength(3));
     await userEvent.click(panel.getByRole("button", { name: "Filter violet" }));
     await expect(panel.getByTestId("highlights-no-match")).toHaveTextContent(
-      "No notes match",
+      "No highlights match",
     );
     // Only a colour is on, so the button says it brings every colour back.
     await userEvent.click(

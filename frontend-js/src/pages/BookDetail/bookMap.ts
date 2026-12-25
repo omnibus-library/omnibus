@@ -1,7 +1,7 @@
 /**
- * The book map, on a book's Highlights tab and a club's Notes tab: the chapter columns, the column each
- * highlight sits in, whether they draw as dots or bars, and which chapters start open. Other readers' notes
- * ride beside the counted highlights in `notes`, outside every count. A shared spine document's span splits
+ * The book map, on a book's Highlights tab and a club's: the chapter columns, the column each highlight sits
+ * in, whether they draw as dots or bars, and which chapters start open. Other readers' highlights ride
+ * beside the counted ones in `notes`, outside every count. A shared spine document's span splits
  * evenly; the minimum visible column width is CSS, since a percentage floor can't promise a pixel at 390px.
  */
 import type {
@@ -117,9 +117,9 @@ export type MapColumn = {
   title: string;
   /** This column's share of the map; every column's weight sums to 100. */
   weight: number;
-  /** The ones every count reads: the reader's own highlights, or every note on a club's tab. In book order. */
+  /** The ones every count reads: the reader's own highlights, or every one on a club's tab. In book order. */
   highlights: Highlight[];
-  /** Other readers' notes shown beside them, which no count or open rule reads. In book order. */
+  /** Other readers' highlights shown beside them, which no count or open rule reads. In book order. */
   notes: Highlight[];
 };
 
@@ -148,7 +148,7 @@ function columnWeights(chapters: readonly Chapter[]): number[] {
   });
 }
 
-/** The column a note with no range sits in: the entry its chapter title names among those opening in its document, else by its percent. */
+/** The column a highlight with no range sits in: the entry its chapter title names among those opening in its document, else by its percent. */
 function placeByChapter(
   { spineIndex, chapterTitle, percentThroughBook }: Highlight,
   { format, chapters }: BookStructure,
@@ -196,7 +196,7 @@ function placeIn(
   return chapterIndexForCfi(chapters, anchor) ?? 0;
 }
 
-/** Puts each highlight in its column, or in unplaced or PDF pages, and picks the marks; `notes` join their columns uncounted. */
+/** Puts each highlight in its column, or in unplaced or PDF pages, and picks the marks; other readers' `notes` join their columns uncounted. */
 export function buildBookMap(
   highlights: readonly Highlight[],
   structure: BookStructure,
@@ -223,7 +223,7 @@ export function buildBookMap(
   for (const h of sortHighlights(highlights, "book")) {
     bucket(placeIn(h, structure)).push(h);
   }
-  // Every shared note carries its place in the book, so each finds a column.
+  // Every shared highlight carries its place in the book, so each finds a column.
   for (const n of sortHighlights(notes, "book")) {
     const place = placeIn(n, structure);
     if (typeof place === "number") columns[place]?.notes.push(n);
@@ -232,7 +232,7 @@ export function buildBookMap(
   return { columns, marks: crowded ? "bars" : "dots", unplaced, pdfPages };
 }
 
-/** The columns with anything to list: a highlight, or another reader's note. */
+/** The columns with anything to list: the reader's highlights, or another reader's. */
 const withHighlights = (map: BookMap) =>
   map.columns.filter((c) => c.highlights.length + c.notes.length > 0);
 
@@ -332,17 +332,11 @@ export function numberedColumns(weights: readonly number[]): Set<number> {
   );
 }
 
-/** What the lists hold, which every count names: highlights on a book's page, notes on a club's tab. */
-export type Noun = "highlight" | "note";
+/** What a column or a row is called to a screen reader: its title and how many highlights it holds. */
+export const chapterLabel = (title: string, highlights: number) =>
+  `${title}, ${count(highlights, "highlight")}`;
 
-/** What a column or a row is called to a screen reader: its title and how many highlights (or notes) it holds. */
-export const chapterLabel = (
-  title: string,
-  highlights: number,
-  noun: Noun = "highlight",
-) => `${title}, ${count(highlights, noun)}`;
-
-/** The distinct authors of a column's highlights and notes that `authors` names, in the order they come. */
+/** The distinct authors of a column's highlights that `authors` names, in the order they come. */
 export function columnAuthors<P extends { id: number }>(
   column: MapColumn,
   authors: ReadonlyMap<number, P>,

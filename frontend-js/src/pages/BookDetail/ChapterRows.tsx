@@ -8,12 +8,11 @@ import {
   chapterLabel,
   columnAuthors,
   type MapColumn,
-  type Noun,
 } from "./bookMap";
 import { matchSummary, sortHighlights } from "./highlightList";
 
-/** What a row calls the other readers' notes in it: a club's on its Notes tab, any shared with you on a book's. */
-export type TheirNoun = "club note" | "shared note";
+/** What a row calls the other readers' highlights in it: a club's on its page, any shared with you on a book's. */
+export type TheirNoun = "club highlight" | "shared highlight";
 
 /** What a row opens by: a chapter's 0-based column, or one of the groups after the chapters. */
 export type RowKey = number | "pdfPages" | "unplaced";
@@ -44,7 +43,6 @@ export function ChapterRows({
   card,
   authors,
   theirNoun,
-  noun,
   ticks,
 }: {
   map: BookMap;
@@ -64,7 +62,6 @@ export function ChapterRows({
   /** Other readers' notes' authors, by highlight id. */
   authors: ReadonlyMap<number, ClubPerson>;
   theirNoun: TheirNoun;
-  noun: Noun;
   /** Set in select mode. */
   ticks?: RowTicks;
 }) {
@@ -97,7 +94,6 @@ export function ChapterRows({
       searching={searching}
       card={card}
       theirNoun={theirNoun}
-      noun={noun}
       ticks={ticks}
     />
   );
@@ -121,7 +117,7 @@ export function ChapterRows({
         >
           <span>
             {count(rows.folded.length, "other chapter")} ·{" "}
-            {count(foldedHighlights, noun)}
+            {count(foldedHighlights, "highlight")}
           </span>
           <span className="cr-fold-action">{foldOpen ? "Hide" : "Show"}</span>
         </button>
@@ -129,7 +125,7 @@ export function ChapterRows({
       {foldOpen && rows.folded.map(column)}
       {empty > 0 && !filtered && (
         <p className="cr-more" data-testid="chapters-without-highlights">
-          {empty} more chapter{plural(empty)}, no {noun}s yet
+          {empty} more chapter{plural(empty)}, no highlights yet
         </p>
       )}
       {map.pdfPages.length > 0 && row("pdfPages", "PDF pages", map.pdfPages)}
@@ -153,7 +149,6 @@ function Row({
   searching,
   card,
   theirNoun,
-  noun,
   ticks,
 }: {
   id: string;
@@ -173,7 +168,6 @@ function Row({
   searching: boolean;
   card: (h: Highlight) => ReactNode;
   theirNoun: TheirNoun;
-  noun: Noun;
   ticks: RowTicks | undefined;
 }) {
   const cards = `${id}-cards`;
@@ -198,7 +192,7 @@ function Row({
           aria-label={
             shown
               ? `${title}, ${shown}`
-              : chapterLabel(title, highlights.length, noun)
+              : chapterLabel(title, highlights.length)
           }
           aria-describedby={reading ? `${id}-now` : undefined}
           aria-expanded={open}

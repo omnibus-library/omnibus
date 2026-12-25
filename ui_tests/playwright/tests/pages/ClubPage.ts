@@ -29,7 +29,7 @@ export class ClubPage extends BasePage {
     this.title = page.getByRole("heading", { level: 1 });
     this.byline = this.root.getByText(/^(Reading|No book yet|Between books)/);
     this.tabs = page.getByRole("tablist", { name: "Club sections" });
-    this.notesTab = page.getByRole("tab", { name: "Notes" });
+    this.notesTab = page.getByRole("tab", { name: "Highlights" });
     this.membersHeading = page.getByRole("heading", { name: /^Members/ });
     // Overview's own button; the ⋯ menu carries the same action.
     this.inviteButton = page
@@ -40,7 +40,7 @@ export class ClubPage extends BasePage {
     this.pickBookButton = page.getByRole("button", { name: "Pick a book" });
     this.pickDialog = page.getByTestId("pick-book");
     this.librarySearch = this.pickDialog.getByLabel("Search the library");
-    this.notesPanel = page.getByRole("tabpanel", { name: "Notes" });
+    this.notesPanel = page.getByRole("tabpanel", { name: "Highlights" });
     // The tab lists the club's notes on the book page's highlight cards.
     this.notes = this.notesPanel.getByTestId("highlight-card");
     this.notesAhead = this.notesPanel.getByTestId("club-notes-ahead");

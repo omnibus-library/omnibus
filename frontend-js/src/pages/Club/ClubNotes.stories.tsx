@@ -46,12 +46,15 @@ export const NotesSitUnderTheirChapterInBookOrder: Story = {
       expect(rowTitles(panel)).toEqual(["Chapter 1", "Chapter 2"]),
     );
     await expect(
-      panel.getByRole("button", { name: "Chapter 1, 2 notes", expanded: true }),
+      panel.getByRole("button", {
+        name: "Chapter 1, 2 highlights",
+        expanded: true,
+      }),
     ).toBeVisible();
     await expect(authors(panel)).toEqual(["Maya", "Ines", "Theo"]);
     await expect(
-      panel.getByRole("heading", { name: /Notes/ }),
-    ).toHaveTextContent("Notes 3");
+      panel.getByRole("heading", { name: /Highlights/ }),
+    ).toHaveTextContent("Highlights 3");
 
     const [maya, ines] = panel.getAllByTestId("highlight-card");
     if (!maya || !ines) throw new Error("no cards");
@@ -69,7 +72,7 @@ export const NotesSitUnderTheirChapterInBookOrder: Story = {
 
     // Locked notes are only counted: none of their text reaches the page.
     await expect(panel.getByTestId("club-notes-ahead")).toHaveTextContent(
-      "4 notes ahead of you",
+      "4 highlights ahead of you",
     );
     // Others' notes have no menu, and the club's tab has no select mode: Share highlights shares.
     await expect(
@@ -84,14 +87,14 @@ export const SearchNarrowsTheNotes: Story = {
   play: async ({ canvas, userEvent }) => {
     const panel = await openNotes(canvas, userEvent);
     const search = await panel.findByRole("searchbox", {
-      name: "Search notes",
+      name: "Search highlights",
     });
     await userEvent.type(search, "albatross");
     await expect(authors(panel)).toEqual(["Ines"]);
     await userEvent.clear(search);
-    await userEvent.type(search, "nowhere in any note");
+    await userEvent.type(search, "nowhere in any highlight");
     await expect(panel.getByTestId("highlights-no-match")).toHaveTextContent(
-      "No notes match",
+      "No highlights match",
     );
     // The count ahead stays: it isn't about what matches.
     await expect(panel.getByTestId("club-notes-ahead")).toBeVisible();
@@ -103,7 +106,7 @@ export const AChapterFoldsAway: Story = {
   play: async ({ canvas, userEvent }) => {
     const panel = await openNotes(canvas, userEvent);
     const head = await panel.findByRole("button", {
-      name: "Chapter 1, 2 notes",
+      name: "Chapter 1, 2 highlights",
       expanded: true,
     });
     await expect(head).toHaveAttribute("aria-expanded", "true");
@@ -213,7 +216,7 @@ export const NoNotesYet: Story = {
     await expect(await panel.findByText(NO_NOTES)).toBeVisible();
     await expect(panel.queryByTestId("club-notes-ahead")).toBeNull();
     await expect(
-      panel.queryByRole("searchbox", { name: "Search notes" }),
+      panel.queryByRole("searchbox", { name: "Search highlights" }),
     ).toBeNull();
     // Share highlights opens the book page, which shows its Highlights tab.
     await expect(
@@ -249,7 +252,7 @@ export const WaitsWhileTheNotesLoad: Story = {
   play: async ({ canvas, userEvent }) => {
     const panel = await openNotes(canvas, userEvent);
     await expect(
-      await panel.findByText("Gathering the notes"),
+      await panel.findByText("Gathering the highlights"),
     ).toBeInTheDocument();
     // Unknown is never shown as empty.
     await expect(panel.queryByText(NO_NOTES)).toBeNull();
@@ -263,7 +266,7 @@ export const AFailedReadOffersARetry: Story = {
   play: async ({ canvas, userEvent }) => {
     const panel = await openNotes(canvas, userEvent);
     await expect(await panel.findByRole("alert")).toHaveTextContent(
-      "The notes couldn’t be loaded.",
+      "The highlights couldn’t be loaded.",
     );
     await expect(panel.queryByText(NO_NOTES)).toBeNull();
     await expect(
@@ -277,7 +280,7 @@ export const OverviewShowsTheLatestNote: Story = {
   play: async ({ canvas, userEvent }) => {
     await opened(canvas);
     const card = within(
-      await canvas.findByRole("region", { name: "Latest note" }),
+      await canvas.findByRole("region", { name: "Latest highlight" }),
     );
     // Theo's, made last, on the same card as the Notes tab's.
     await expect(await card.findByTestId("highlight-card")).toHaveTextContent(
@@ -288,7 +291,7 @@ export const OverviewShowsTheLatestNote: Story = {
     );
     await userEvent.click(card.getByRole("button", { name: /All 3/ }));
     await expect(
-      await canvas.findByRole("tab", { name: "Notes", selected: true }),
+      await canvas.findByRole("tab", { name: "Highlights", selected: true }),
     ).toBeVisible();
   },
 };
@@ -301,7 +304,7 @@ export const OverviewHasNoLatestNoteWithoutNotes: Story = {
     await userEvent.click(canvas.getByRole("tab", { name: "Overview" }));
     await canvas.findByRole("region", { name: "Up next" });
     await expect(
-      canvas.queryByRole("region", { name: "Latest note" }),
+      canvas.queryByRole("region", { name: "Latest highlight" }),
     ).toBeNull();
   },
 };
@@ -423,10 +426,10 @@ export const AnAdminWhoIsNotAMemberIsToldNotesAreForMembers: Story = {
   },
   play: async ({ canvas, userEvent }) => {
     await opened(canvas, "Hard Science");
-    await userEvent.click(canvas.getByRole("tab", { name: "Notes" }));
+    await userEvent.click(canvas.getByRole("tab", { name: "Highlights" }));
     await panelSlidIn();
     const panel = within(
-      await canvas.findByRole("tabpanel", { name: "Notes" }),
+      await canvas.findByRole("tabpanel", { name: "Highlights" }),
     );
     await expect(await panel.findByText(MEMBERS_ONLY)).toBeVisible();
     await expect(panel.queryByRole("alert")).toBeNull();
@@ -435,7 +438,7 @@ export const AnAdminWhoIsNotAMemberIsToldNotesAreForMembers: Story = {
     ).toBeNull();
     await userEvent.click(canvas.getByRole("tab", { name: "Overview" }));
     await expect(
-      canvas.queryByRole("region", { name: "Latest note" }),
+      canvas.queryByRole("region", { name: "Latest highlight" }),
     ).toBeNull();
   },
 };

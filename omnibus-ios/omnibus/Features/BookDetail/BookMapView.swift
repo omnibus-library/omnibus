@@ -23,8 +23,6 @@ struct BookMapView: View {
     var jumps = true
     /// Who wrote the notes that are not the reader's own, for the faces over their columns.
     var authors: SharedNoteIndex = .none
-    /// What the tab lists, singular, for each column's name.
-    var noun = "highlight"
     /// Leads the jump menu's accessibility identifier.
     var idPrefix = "highlights"
     var onJump: (Int) -> Void
@@ -157,9 +155,9 @@ struct BookMapView: View {
         }
     }
 
-    /// "Chapter 4, 3 highlights, Notes from 5 club members".
+    /// "Chapter 4, 3 highlights, Highlights from 5 club members".
     private func columnLabel(_ column: MapColumn) -> String {
-        let label = BookMapRules.chapterLabel(column.title, highlights: column.highlights.count, noun: noun)
+        let label = BookMapRules.chapterLabel(column.title, highlights: column.highlights.count)
         let people = authors.people(in: column.highlights + column.others).count
         return people == 0 ? label : "\(label), \(BookMapRules.avatarsLabel(people))"
     }

@@ -153,7 +153,7 @@ function LatestNote({
     >
       <div className="club-card-head">
         <h2 id="club-latest-note" className="club-card-title">
-          Latest note
+          Latest highlight
         </h2>
         <button type="button" className="club-all" onClick={onShowNotes}>
           All {total}

@@ -58,7 +58,7 @@ struct ClubNotesTab: View {
             LoadingView().frame(maxWidth: .infinity, minHeight: 200)
         case .offline:
             heading
-            message("You\u{2019}re offline. Notes need a connection.")
+            message("You\u{2019}re offline. Club highlights need a connection.")
         case let .failed(text):
             heading
             message(text)
@@ -117,7 +117,7 @@ struct ClubNotesTab: View {
     private var notice: String? {
         switch state {
         case .empty: "Highlights shared with the club show here."
-        case .notTracked: "Your place in this book isn\u{2019}t tracked, so shared notes stay closed."
+        case .notTracked: "Your place in this book isn\u{2019}t tracked, so shared highlights stay closed."
         default: nil
         }
     }

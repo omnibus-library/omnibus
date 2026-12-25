@@ -27,8 +27,6 @@ struct BookMapItems {
 /// The words a tab says about what it lists.
 struct BookMapWords {
     var title: String
-    /// What the tab lists, singular.
-    var noun: String
     /// While the map waits for the book's structure.
     var placing: String
     var search: String
@@ -36,11 +34,11 @@ struct BookMapWords {
     var idPrefix: String
 
     static let highlights = BookMapWords(
-        title: "Highlights", noun: "highlight", placing: "Placing your highlights",
-        search: "Search highlights", idPrefix: "highlights"
+        title: "Highlights", placing: "Placing your highlights", search: "Search highlights",
+        idPrefix: "highlights"
     )
     static let clubNotes = BookMapWords(
-        title: "Notes", noun: "note", placing: "Placing the notes", search: "Search notes",
+        title: "Highlights", placing: "Placing the highlights", search: "Search highlights",
         idPrefix: "club-notes"
     )
 }
@@ -81,7 +79,7 @@ struct HighlightsBrowser<Actions: View, SelectHeader: View, Card: View>: View {
     let items: BookMapItems
     /// A line under the heading, such as the empty tab's.
     var notice: String?
-    /// "13 club notes ahead": once, after the last chapter or at the foot of the list.
+    /// "13 club highlights ahead": once, after the last chapter or at the foot of the list.
     var lockedLine: String?
     /// How far above a row a jump has to aim, for the row to land below the pinned tabs rather than under them.
     var jumpClearance: CGFloat = 0
@@ -316,7 +314,7 @@ struct HighlightsBrowser<Actions: View, SelectHeader: View, Card: View>: View {
                 searching: current.isSearching,
                 ghost: current.filter.narrows ? fullMap(built) : nil,
                 jumps: !searchOpen, authors: items.shared,
-                noun: words.noun, idPrefix: words.idPrefix
+                idPrefix: words.idPrefix
             ) { column in
                 if selecting {
                     selection?.toggle(chapter: map.columns[column].highlights)
@@ -368,7 +366,7 @@ struct HighlightsBrowser<Actions: View, SelectHeader: View, Card: View>: View {
             } else if asRows {
                 ChapterRowsView(
                     map: map, readingColumn: mark?.column, browse: current, index: index,
-                    authors: items.shared, noun: words.noun, idPrefix: words.idPrefix,
+                    authors: items.shared, idPrefix: words.idPrefix,
                     jumpClearance: jumpClearance,
                     tick: selection.map { ticks in { ticks.state(of: $0) } },
                     onTick: { selection?.toggle(chapter: $0) },
@@ -675,7 +673,7 @@ struct HighlightsBrowser<Actions: View, SelectHeader: View, Card: View>: View {
     /// A colour with nothing in it, in either view, and the way back to every colour.
     private func noneOfColor(_ color: HighlightColor, showAll: @escaping () -> Void) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("No \(color.label.lowercased()) \(words.noun)s.")
+            Text("No \(color.label.lowercased()) highlights.")
                 .font(.ui(16))
                 .foregroundStyle(palette.ink1Color)
                 .fixedSize(horizontal: false, vertical: true)
@@ -689,7 +687,7 @@ struct HighlightsBrowser<Actions: View, SelectHeader: View, Card: View>: View {
 
     private func noMatches(_ filter: HighlightFilter, clear: @escaping () -> Void) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("No \(words.noun)s match \u{201C}\(filter.query.nilIfBlank ?? "")\u{201D}.")
+            Text("No highlights match \u{201C}\(filter.query.nilIfBlank ?? "")\u{201D}.")
                 .font(.ui(16))
                 .foregroundStyle(palette.ink1Color)
                 .fixedSize(horizontal: false, vertical: true)
@@ -720,7 +718,7 @@ extension HighlightsBrowser where SelectHeader == EmptyView {
     }
 }
 
-/// `🔒 13 club notes ahead`: the notes still ahead, only ever counted.
+/// `🔒 13 club highlights ahead`: the ones still ahead, only ever counted.
 struct LockedNotesLine: View {
     let text: String
 

@@ -42,6 +42,7 @@ struct DebugScreenLinkTests {
             route("omnibus://debug/screen/you/clubs/club/3/notes")
                 == ScreenRoute(tab: .you, path: [.clubs, .club(id: 3)], clubTab: .notes)
         )
+        #expect(ClubTab.notes.label == "Highlights")
         #expect(
             route("omnibus://debug/screen/you/clubs/club/3/books/book/u-1")
                 == ScreenRoute(tab: .you, path: [.clubs, .club(id: 3), .book(uuid: "u-1")], clubTab: .books)

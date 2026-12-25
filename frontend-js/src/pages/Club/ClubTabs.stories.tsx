@@ -88,7 +88,7 @@ export const SwitchingTabsLeavesNothingForBackToStepThrough: Story = {
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole("link", { name: "Open the club" }));
     await opened(canvas);
-    await userEvent.click(canvas.getByRole("tab", { name: "Notes" }));
+    await userEvent.click(canvas.getByRole("tab", { name: "Highlights" }));
     await expect(canvas.getByTestId("address")).toHaveTextContent(
       "/clubs/1?tab=notes",
     );
@@ -103,14 +103,15 @@ export const SwitchingTabsLeavesNothingForBackToStepThrough: Story = {
   },
 };
 
-export const AClubLinkOpensOnTheTabItNames: Story = {
+export const ALinkToTheOldNotesTabOpensHighlights: Story = {
   parameters: { path: "/clubs/1?tab=notes" },
   play: async ({ canvas }) => {
     await opened(canvas);
-    await expect(canvas.getByRole("tab", { name: "Notes" })).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
-    await expect(canvas.getByRole("tabpanel", { name: "Notes" })).toBeVisible();
+    await expect(
+      canvas.getByRole("tab", { name: "Highlights" }),
+    ).toHaveAttribute("aria-selected", "true");
+    await expect(
+      canvas.getByRole("tabpanel", { name: "Highlights" }),
+    ).toBeVisible();
   },
 };

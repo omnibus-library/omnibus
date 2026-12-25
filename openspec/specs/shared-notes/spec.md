@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Lets a reader share an EPUB highlight, with or without a comment, with a club or with everyone on the server — whether it was made in Omnibus or synced in from a device — while making sure no other reader sees it before they have read that far.
+Lets a reader share an EPUB highlight, with or without a note on it, with a club or with everyone on the server — whether it was made in Omnibus or synced in from a device — while making sure no other reader sees it before they have read that far.
 
 ## Requirements
 

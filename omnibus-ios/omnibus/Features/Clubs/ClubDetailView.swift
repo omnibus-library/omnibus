@@ -18,7 +18,7 @@ enum ClubTab: Int, StripTab {
     var label: String {
         switch self {
         case .overview: "Overview"
-        case .notes: "Notes"
+        case .notes: "Highlights"
         case .books: "Books"
         }
     }
@@ -486,9 +486,9 @@ struct ClubDetailView: View {
 
     private func confirmMessage(_ step: ClubConfirm) -> String {
         switch step {
-        case .leave: "Your notes stay with the club."
-        case .delete: "Shared notes become private again."
-        case let .remove(member): "Notes \(ClubsFlow.firstName(member.person.name)) shared stay with the club."
+        case .leave: "Your highlights stay with the club."
+        case .delete: "Shared highlights become private again."
+        case let .remove(member): "Highlights \(ClubsFlow.firstName(member.person.name)) shared stay with the club."
         case .start: "It becomes the club\u{2019}s book."
         }
     }

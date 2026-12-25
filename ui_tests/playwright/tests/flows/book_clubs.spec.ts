@@ -181,7 +181,7 @@ test.describe("book clubs", () => {
     });
   });
 
-  test("share a note from the reader and see it unlock for a clubmate", async ({
+  test("share a highlight from the reader and see it unlock for a clubmate", async ({
     request,
     clubReading,
     sweepReaderHighlights,
@@ -226,7 +226,7 @@ test.describe("book clubs", () => {
       await secondReaderClubPage.goto(club.id);
       await secondReaderClubPage.openNotes();
       await expect(secondReaderClubPage.notesAhead).toHaveText(
-        "1 note ahead of you",
+        "1 highlight ahead of you",
       );
       await expect(secondReaderClubPage.note(PASSAGE)).toHaveCount(0);
     });
@@ -239,7 +239,7 @@ test.describe("book clubs", () => {
       ).toBeOK();
     });
 
-    await test.step("check the note has unlocked for them", async () => {
+    await test.step("check the highlight has unlocked for them", async () => {
       await secondReaderClubPage.goto(club.id);
       await secondReaderClubPage.openNotes();
       await expect(secondReaderClubPage.note(PASSAGE)).toBeVisible();
