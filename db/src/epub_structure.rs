@@ -194,6 +194,18 @@ pub fn position_at_fraction(stats: &[SpineStatRow], frac: f64) -> Option<(i64, u
 /// when the stats don't cover `spine_index`; a book that measured empty
 /// reports 0.
 pub fn percent_at(stats: &[SpineStatRow], spine_index: i64, offset_in_file: u64) -> Option<i64> {
-    fraction_at(stats, spine_index, offset_in_file)
-        .map(|f| ((100.0 * f).floor() as i64).clamp(0, 100))
+    fraction_at(stats, spine_index, offset_in_file).map(floor_percent)
+}
+
+/// A whole-book fraction as a whole percent, rounded down.
+pub fn floor_percent(fraction: f64) -> i64 {
+    ((100.0 * fraction).floor() as i64).clamp(0, 100)
+}
+
+/// A whole-book fraction in basis points (0..=10000), rounded down so it never
+/// overstates how far a reader is.
+pub fn floor_bp(fraction: f64) -> i64 {
+    // Undoes binary rounding such as 0.57 * 10000 = 5699.999999999999, and is
+    // far smaller than one character of any book.
+    ((10_000.0 * fraction + 1e-6).floor() as i64).clamp(0, 10_000)
 }

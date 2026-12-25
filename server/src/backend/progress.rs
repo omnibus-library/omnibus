@@ -56,8 +56,8 @@ pub(super) async fn post_progress(
     if let Err(msg) = update.validate() {
         return (axum::http::StatusCode::BAD_REQUEST, msg).into_response();
     }
-    db::progress::scale_epub_percent(&state.pool, &mut update).await;
-    match db::progress::upsert_progress(&state.pool, user.id, &update).await {
+    let place_bp = db::progress::scale_epub_percent(&state.pool, &mut update).await;
+    match db::progress::upsert_progress_at(&state.pool, user.id, &update, place_bp).await {
         Ok(rec) => {
             // A book without spine stats keeps the client's percent, or gets
             // one derived off-path when it sent none; the response is as stored.

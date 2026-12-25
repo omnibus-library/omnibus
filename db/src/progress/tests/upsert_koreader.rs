@@ -8,7 +8,7 @@ use crate::init_db;
 use crate::kobo::reading_state_for;
 
 use super::super::*;
-use super::{seed, seed_user};
+use super::{cfi_update, seed, seed_user, stored_bp};
 
 const XPOINTER: &str = "/body/DocFragment[2]/body/p[2]/text().6";
 
@@ -128,4 +128,63 @@ async fn reading_state_for_returns_no_xpointer_for_a_web_only_row() {
 
     assert_eq!(states[&uuid].percent, Some(45));
     assert_eq!(states[&uuid].koreader_xpointer, None);
+}
+
+#[tokio::test]
+async fn upsert_koreader_progress_tx_stores_an_exact_fraction_in_basis_points() {
+    let pool = init_db("sqlite::memory:").await.unwrap();
+    let user = seed_user(&pool, "alice").await;
+    let (_, uuid) = seed(&pool, "/lib", "Book A").await;
+    let mut tx = pool.begin_with("BEGIN IMMEDIATE").await.unwrap();
+    upsert_koreader_progress_tx(
+        &mut tx,
+        user,
+        &percent_update(&uuid, 45, 1_000),
+        Some(XPOINTER),
+        Some(0.45319),
+        ReadOrigin::Kosync,
+    )
+    .await
+    .unwrap();
+    tx.commit().await.unwrap();
+    assert_eq!(stored_bp(&pool, user, &uuid).await, Some(4_531));
+
+    // The plugin reports a whole percent and no fraction.
+    put_koreader(&pool, user, &percent_update(&uuid, 46, 2_000), None).await;
+    assert_eq!(stored_bp(&pool, user, &uuid).await, None);
+}
+
+#[tokio::test]
+async fn upsert_clears_progress_bp_when_a_newer_write_carries_none() {
+    let pool = init_db("sqlite::memory:").await.unwrap();
+    let user = seed_user(&pool, "alice").await;
+    let (_, uuid) = seed(&pool, "/lib", "Book A").await;
+    let web = cfi_update(&uuid, "epubcfi(/6/4!/4/2/1:0)", 1_000);
+    upsert_progress_at(&pool, user, &web, Some(4_531))
+        .await
+        .unwrap();
+    assert_eq!(stored_bp(&pool, user, &uuid).await, Some(4_531));
+
+    // An older write loses whole, so it clears nothing.
+    upsert_progress(&pool, user, &percent_update(&uuid, 44, 900))
+        .await
+        .unwrap();
+    assert_eq!(stored_bp(&pool, user, &uuid).await, Some(4_531));
+
+    upsert_progress(&pool, user, &percent_update(&uuid, 45, 2_000))
+        .await
+        .unwrap();
+    assert_eq!(stored_bp(&pool, user, &uuid).await, None);
+}
+
+#[tokio::test]
+async fn upsert_refuses_a_progress_bp_past_the_books_end() {
+    let pool = init_db("sqlite::memory:").await.unwrap();
+    let user = seed_user(&pool, "alice").await;
+    let (_, uuid) = seed(&pool, "/lib", "Book A").await;
+    let update = cfi_update(&uuid, "epubcfi(/6/4!/4/2/1:0)", 1_000);
+    assert!(matches!(
+        upsert_progress_at(&pool, user, &update, Some(10_001)).await,
+        Err(ProgressError::Sqlx(_))
+    ));
 }

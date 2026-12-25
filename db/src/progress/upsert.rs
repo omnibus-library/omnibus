@@ -12,6 +12,7 @@
 use omnibus_shared::{ProgressFormat, ProgressRecord, ProgressUpdate, ReadOrigin};
 use sqlx::{Row, Sqlite, SqlitePool, Transaction};
 
+use crate::epub_structure::floor_bp;
 use crate::read_status::Activity;
 use crate::resolve_canonical_book_uuid_exec;
 
@@ -79,11 +80,36 @@ pub async fn upsert_progress(
     user_id: i64,
     update: &ProgressUpdate,
 ) -> Result<ProgressRecord, ProgressError> {
+    upsert_progress_at(pool, user_id, update, None).await
+}
+
+/// [`upsert_progress`] with the place in basis points that
+/// [`super::scale_epub_percent`] measured. A write with none clears the stored one,
+/// which may be further on than the place just written.
+pub async fn upsert_progress_at(
+    pool: &SqlitePool,
+    user_id: i64,
+    update: &ProgressUpdate,
+    progress_bp: Option<i64>,
+) -> Result<ProgressRecord, ProgressError> {
     // BEGIN IMMEDIATE avoids a stale-snapshot 517 on concurrent writes (#1862).
     let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
-    let record = upsert_progress_tx(&mut tx, user_id, update).await?;
+    let measured = Measured {
+        progress_bp,
+        ..Measured::default()
+    };
+    let record = upsert_measured_tx(&mut tx, user_id, update, measured, ReadOrigin::Web).await?;
     tx.commit().await?;
     Ok(record)
+}
+
+/// What a write knows about its place that [`ProgressUpdate`] doesn't carry. Each
+/// field replaces the stored one, `None` included, in the newest-wins statement.
+#[derive(Debug, Clone, Copy, Default)]
+struct Measured<'a> {
+    xpointer: Option<&'a str>,
+    percentage: Option<f64>,
+    progress_bp: Option<i64>,
 }
 
 /// Transaction-scoped [`upsert_progress`], for callers that batch it with
@@ -105,17 +131,32 @@ pub async fn upsert_progress_from_tx(
     update: &ProgressUpdate,
     origin: ReadOrigin,
 ) -> Result<ProgressRecord, ProgressError> {
-    upsert_koreader_progress_tx(tx, user_id, update, None, None, origin).await
+    upsert_measured_tx(tx, user_id, update, Measured::default(), origin).await
 }
 
 /// [`upsert_progress_tx`] for a KOReader write: also stores the device's XPointer
-/// verbatim and its exact fraction (each NULL when `None`) in the same newest-wins statement.
+/// verbatim and its exact fraction (each NULL when `None`), the fraction in basis points too.
 pub async fn upsert_koreader_progress_tx(
     tx: &mut Transaction<'_, Sqlite>,
     user_id: i64,
     update: &ProgressUpdate,
     xpointer: Option<&str>,
     percentage: Option<f64>,
+    origin: ReadOrigin,
+) -> Result<ProgressRecord, ProgressError> {
+    let measured = Measured {
+        xpointer,
+        percentage,
+        progress_bp: percentage.map(floor_bp),
+    };
+    upsert_measured_tx(tx, user_id, update, measured, origin).await
+}
+
+async fn upsert_measured_tx(
+    tx: &mut Transaction<'_, Sqlite>,
+    user_id: i64,
+    update: &ProgressUpdate,
+    measured: Measured<'_>,
     origin: ReadOrigin,
 ) -> Result<ProgressRecord, ProgressError> {
     let book_uuid = resolve_canonical_book_uuid_exec(&mut **tx, &update.book_uuid)
@@ -149,7 +190,7 @@ pub async fn upsert_koreader_progress_tx(
         return read_progress_row(tx, user_id, book_uuid, update.format, fmt).await;
     }
 
-    execute_upsert_query(tx, user_id, &book_uuid, fmt, update, xpointer, percentage).await?;
+    execute_upsert_query(tx, user_id, &book_uuid, fmt, update, measured).await?;
     let record = read_progress_row(tx, user_id, book_uuid, update.format, fmt).await?;
 
     // Ledger the *surviving* position, not the offered one: a write the
@@ -242,8 +283,7 @@ async fn execute_upsert_query(
     book_uuid: &str,
     fmt: &str,
     update: &ProgressUpdate,
-    xpointer: Option<&str>,
-    percentage: Option<f64>,
+    measured: Measured<'_>,
 ) -> Result<(), ProgressError> {
     // Guard: a fileless audio write over a file-naming row on a multi-file book is
     // rejected whole, since audio seconds only mean something within one file.
@@ -251,8 +291,8 @@ async fn execute_upsert_query(
         "INSERT INTO reading_progress
             (user_id, book_uuid, format, epub_cfi, audio_position_seconds,
              progress_percent, kobo_location, book_file_id, koreader_xpointer,
-             koreader_percentage, updated_at, client_updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, strftime('%s','now'),
+             koreader_percentage, progress_bp, updated_at, client_updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, strftime('%s','now'),
              MIN(
                  COALESCE(?, CAST(strftime('%s','now') AS INTEGER)),
                  CAST(strftime('%s','now') AS INTEGER)
@@ -265,6 +305,7 @@ async fn execute_upsert_query(
              book_file_id = excluded.book_file_id,
              koreader_xpointer = excluded.koreader_xpointer,
              koreader_percentage = excluded.koreader_percentage,
+             progress_bp = excluded.progress_bp,
              updated_at = strftime('%s','now'),
              client_updated_at = excluded.client_updated_at
          WHERE excluded.client_updated_at >=
@@ -295,8 +336,9 @@ async fn execute_upsert_query(
             .filter(|s| !s.trim().is_empty()),
     )
     .bind(update.book_file_id)
-    .bind(xpointer)
-    .bind(percentage)
+    .bind(measured.xpointer)
+    .bind(measured.percentage)
+    .bind(measured.progress_bp)
     .bind(update.client_updated_at)
     .execute(&mut **tx)
     .await?;

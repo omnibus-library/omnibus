@@ -48,7 +48,7 @@ The deferred derivation sets `progress_bp` in the same clock-neutral update as t
 
 ## Risks / Trade-offs
 
-- **[Risk]** A newer write can arrive between `scale_epub_percent` and the upsert. Both fields are in one `ProgressUpdate`, so the upsert's newest-wins rule keeps or drops them together.
+- **[Risk]** A newer write can arrive between `scale_epub_percent` and the upsert. Both are written by one statement, so its newest-wins rule keeps or drops them together. `ProgressUpdate` itself stays as it is, since it is a wire type and no client sends basis points.
 - **[Risk]** A reader's formats can differ in precision, for example a Kobo at 45 and web at 45.31. The larger wins, as it does today, and each format unlocks only as far as its device reports. The spec's Kobo scenario covers this.
 - **[Trade-off]** The book page now unlocks a note within a page of the reader passing it, while search still withholds hits by whole chapter. They answer different questions, and rule 11 will say why.
 - **[Risk]** Another open branch can take the same migration number. `just lint` checks numbers against `origin/main`, so renumber before merging if it fails (rule 06).

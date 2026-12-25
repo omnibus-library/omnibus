@@ -9,7 +9,7 @@ use sqlx::SqlitePool;
 use crate::init_db;
 
 use super::super::*;
-use super::{cfi_update, seed, seed_named_file, seed_user};
+use super::{cfi_update, seed, seed_named_file, seed_user, stored_bp};
 
 // ── derived-percent attachment (#1864) ──────────────────────────────
 
@@ -56,12 +56,12 @@ async fn attach_derived_percent_sets_percent_only_when_clock_matches() {
     assert_eq!(saved.client_updated_at, 1_000);
 
     // Stale expectation: the row's event time is 1_000, not 999.
-    let stale = attach_derived_percent(&pool, user, &uuid, 43, 999)
+    let stale = attach_derived_percent(&pool, user, &uuid, 43, Some(4_321), 999)
         .await
         .unwrap();
     assert!(!stale, "a mismatched clock must not attach");
 
-    let attached = attach_derived_percent(&pool, user, &uuid, 43, 1_000)
+    let attached = attach_derived_percent(&pool, user, &uuid, 43, Some(4_321), 1_000)
         .await
         .unwrap();
     assert!(attached);
@@ -75,7 +75,7 @@ async fn attach_derived_percent_sets_percent_only_when_clock_matches() {
     assert_eq!(row.updated_at, saved.updated_at);
 
     // A percent already present is never overwritten by a derivation.
-    let second = attach_derived_percent(&pool, user, &uuid, 77, 1_000)
+    let second = attach_derived_percent(&pool, user, &uuid, 77, Some(7_700), 1_000)
         .await
         .unwrap();
     assert!(!second);
@@ -84,6 +84,7 @@ async fn attach_derived_percent_sets_percent_only_when_clock_matches() {
         .unwrap()
         .unwrap();
     assert_eq!(row.progress_percent, Some(43));
+    assert_eq!(stored_bp(&pool, user, &uuid).await, Some(4_321));
 }
 
 #[tokio::test]
@@ -247,6 +248,85 @@ async fn scale_epub_percent_keeps_the_client_percent_for_a_book_without_spine_st
     scale_epub_percent(&pool, &mut update).await;
 
     assert_eq!(update.progress_percent, Some(38));
+}
+
+// ── the place in basis points, beside the percent ───────────────────
+
+/// 13 characters into chapter 2 of [`PERCENT_CHAPTER`] twice, whose 44 visible
+/// characters each make the place 57 / 88 of the book: 64.77%.
+const MID_CHAPTER_TWO: &str = "epubcfi(/6/4!/4/2/1:13)";
+
+#[tokio::test]
+async fn scale_epub_percent_stores_basis_points_beside_the_floored_percent() {
+    let (pool, user, uuid, epub) = seed_measured_epub("scale_bp").await;
+    let place = fraction_of(&pool, &epub, MID_CHAPTER_TWO).await;
+    let mut update = cfi_update(&uuid, MID_CHAPTER_TWO, 1_000);
+
+    let bp = scale_epub_percent(&pool, &mut update).await;
+    let saved = upsert_progress_at(&pool, user, &update, bp).await.unwrap();
+
+    assert_eq!(saved.progress_percent, Some((place * 100.0) as i64));
+    assert_eq!(
+        stored_bp(&pool, user, &uuid).await,
+        Some((place * 10_000.0) as i64)
+    );
+    assert_ne!(
+        (place * 10_000.0) as i64 % 100,
+        0,
+        "precondition: a place a whole percent can't hold"
+    );
+}
+
+#[tokio::test]
+async fn scale_epub_percent_gives_no_basis_points_for_what_it_cannot_place() {
+    let (measured, _, uuid, _) = seed_measured_epub("scale_bp_page").await;
+    let mut page = cfi_update(&uuid, "pdf-page:3", 1_000);
+    page.progress_percent = Some(38);
+    assert_eq!(scale_epub_percent(&measured, &mut page).await, None);
+
+    let (unmeasured, _, uuid) = seed_epub_on_disk("scale_bp_unmeasured").await;
+    let mut cfi = cfi_update(&uuid, MID_CHAPTER_TWO, 1_000);
+    assert_eq!(scale_epub_percent(&unmeasured, &mut cfi).await, None);
+}
+
+#[tokio::test]
+async fn derive_epub_percent_stores_basis_points_with_the_percent() {
+    let (pool, user, uuid, epub) = seed_measured_epub("derive_bp").await;
+    let place = fraction_of(&pool, &epub, MID_CHAPTER_TWO).await;
+    upsert_progress(&pool, user, &cfi_update(&uuid, MID_CHAPTER_TWO, 1_000))
+        .await
+        .unwrap();
+
+    assert!(
+        derive_epub_percent(&pool, user, &uuid, MID_CHAPTER_TWO, 1_000)
+            .await
+            .unwrap()
+    );
+
+    assert_eq!(
+        stored_bp(&pool, user, &uuid).await,
+        Some((place * 10_000.0) as i64)
+    );
+}
+
+#[tokio::test]
+async fn derive_epub_percent_leaves_the_basis_points_of_a_write_that_arrived_mid_walk() {
+    let (pool, user, uuid, _) = seed_measured_epub("derive_bp_race").await;
+    upsert_progress(&pool, user, &cfi_update(&uuid, MID_CHAPTER_TWO, 1_000))
+        .await
+        .unwrap();
+    let mut newer = cfi_update(&uuid, "epubcfi(/6/2!/4/2/1:9)", 2_000);
+    newer.progress_percent = Some(10);
+    upsert_progress_at(&pool, user, &newer, Some(1_022))
+        .await
+        .unwrap();
+
+    let derived = derive_epub_percent(&pool, user, &uuid, MID_CHAPTER_TWO, 1_000)
+        .await
+        .unwrap();
+
+    assert!(!derived);
+    assert_eq!(stored_bp(&pool, user, &uuid).await, Some(1_022));
 }
 
 // ── derived resume CFI for a percent-only row (#2446) ────────────────

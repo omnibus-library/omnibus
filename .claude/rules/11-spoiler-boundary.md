@@ -51,7 +51,11 @@ however small the rounding.
 
 A shared note (`db::shared_notes`) is the thing hidden, not the boundary, so
 its stored place `book_position_bp` rounds **up** and every fallback lands
-later (chapter end, then book end); the reader's side still floors. A note
+later (chapter end, then book end). The reader's side still floors, but to a
+basis point: `reading_progress.progress_bp` holds the saved place at the
+precision its device reported, and is NULL when that was a whole percent (Kobo,
+the KOReader plugin), which then counts as that percent and no further. A write
+with no basis points clears the stored ones, which could be further on. A note
 whose place can't be worked out yet stays unplaced and locked, never parked at
 a guess. `shared_notes::gating` is the only read of other readers' notes;
 a new surface calls it rather than filtering on its own.
@@ -63,7 +67,9 @@ a new surface calls it rather than filtering on its own.
 `progress::book_progress`, which opens the book and walks a spine document.
 The boundary runs once per distinct book in a hit list of up to 50, on the
 default search path. Sub-percent precision buys nothing against a hit placed
-at its chapter's start.
+at its chapter's start. Shared notes are placed at their own words, so
+`shared_notes::gating` reads `progress_bp` instead, a stored column like the
+rest.
 
 A reading row with no stored percent yields `None` rather than a guess, and
 `Exclude` withholds on it.

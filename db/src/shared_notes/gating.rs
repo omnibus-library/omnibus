@@ -1,9 +1,10 @@
 //! The one gate on other readers' shared notes. A club note reaches a viewer
 //! in any of its clubs, and names only the clubs the viewer is in. A note
-//! unlocks for a viewer whose furthest place in the book, floored to a whole
-//! percent, reaches the note's stored place (rounded up), or who marked the
-//! book read. An unknown place unlocks nothing, and a locked note is only
-//! counted, never described.
+//! unlocks for a viewer whose furthest place in the book, rounded down to a
+//! basis point (a whole percent where that is all a device reports), reaches
+//! the note's stored place (rounded up), or who marked the book read. An
+//! unknown place unlocks nothing, and a locked note is only counted, never
+//! described.
 
 use std::collections::HashMap;
 
@@ -12,7 +13,8 @@ use sqlx::{Row, SqlitePool};
 
 use crate::anchor::AnchorIndex;
 use crate::clubs::{current_book_uuid, resolve};
-use crate::content_fts::{reader_position_percent, ContentFtsError};
+use crate::epub_structure::floor_bp;
+use crate::hls::{book_runtime_seconds, HlsError};
 use crate::journals::markdown;
 use crate::settings::clubs_enabled;
 use crate::Viewer;
@@ -201,7 +203,7 @@ async fn viewer_clubs_by_note(
 }
 
 /// How far the viewer has reached, in basis points: 10000 once they marked the
-/// book read (a reread keeps it), else their furthest floored percent × 100;
+/// book read (a reread keeps it), else their furthest format's place;
 /// `None` when unknown.
 async fn viewer_reach_bp(
     pool: &SqlitePool,
@@ -220,11 +222,38 @@ async fn viewer_reach_bp(
     if finished {
         return Ok(Some(BOOK_END_BP));
     }
-    let percent = reader_position_percent(pool, viewer_id, canonical)
-        .await
-        .map_err(|ContentFtsError::Db(e)| SharedNoteError::Sqlx(e))?;
-    // Already floored at the source; the cast drops no fraction.
-    Ok(percent.map(|p| p as i64 * 100))
+    furthest_place_bp(pool, viewer_id, canonical).await
+}
+
+/// The viewer's furthest saved place across formats, in basis points, always
+/// rounded down: the stored basis points, else the whole percent, and a listening
+/// place as its share of the runtime. Stored columns only, no file opened (rule 11).
+async fn furthest_place_bp(
+    pool: &SqlitePool,
+    viewer_id: i64,
+    canonical: &str,
+) -> Result<Option<i64>, SharedNoteError> {
+    let rows: Vec<(Option<i64>, Option<i64>, Option<f64>)> = sqlx::query_as(
+        "SELECT progress_bp, progress_percent, audio_position_seconds
+         FROM reading_progress WHERE user_id = ? AND book_uuid = ?",
+    )
+    .bind(viewer_id)
+    .bind(canonical)
+    .fetch_all(pool)
+    .await?;
+    let mut furthest = None;
+    for (bp, percent, seconds) in rows {
+        let place = match seconds {
+            Some(seconds) => book_runtime_seconds(pool, canonical)
+                .await
+                .map_err(|HlsError::Db(e)| SharedNoteError::Sqlx(e))?
+                .filter(|total| *total > 0.0)
+                .map(|total| floor_bp(seconds / total)),
+            None => bp.or(percent.map(|p| p * 100)),
+        };
+        furthest = furthest.max(place);
+    }
+    Ok(furthest)
 }
 
 fn note_from_row(
