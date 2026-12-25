@@ -20,9 +20,9 @@
   // The line sits this far below the text's box, clear of the solid line the iOS reader
   // draws at the box's foot under a highlight with a note.
   var DOTS_BELOW = 2;
-  var DOT_SIZE = 1.6;
+  var DOT_SIZE = 2;
   var DOT_STEP = 5;
-  var DOTS_OPACITY = 0.78;
+  var DOTS_OPACITY = 0.72;
   var TINT_OPACITY = 0.2;
 
   // How far a tap may land from a marked word: a finger aims low.
