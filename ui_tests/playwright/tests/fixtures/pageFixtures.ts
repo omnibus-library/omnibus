@@ -29,6 +29,7 @@ import { SharedReviewPage } from "../pages/SharedReviewPage";
 import { ShelfPage } from "../pages/ShelfPage";
 import { ShelvesIndexPage } from "../pages/ShelvesIndexPage";
 import { StatsPage } from "../pages/StatsPage";
+import { WebGluePage } from "../pages/WebGluePage";
 import { WishlistsPage } from "../pages/WishlistsPage";
 import {
   type ExpectMutationOptions,
@@ -91,6 +92,7 @@ type PageFixtures = {
   secondReaderStatsPage: StatsPage;
   chartBuilderPage: ChartBuilderPage;
   iosGluePage: IosGluePage;
+  webGluePage: WebGluePage;
   clubsPage: ClubsPage;
   clubPage: ClubPage;
   secondReaderClubsPage: ClubsPage;
@@ -295,6 +297,10 @@ export const test = base.extend<PageFixtures>({
 
   iosGluePage: async ({ page }, use) => {
     await use(new IosGluePage(page));
+  },
+
+  webGluePage: async ({ page }, use) => {
+    await use(new WebGluePage(page));
   },
 });
 
