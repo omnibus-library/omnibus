@@ -98,6 +98,34 @@ async fn quoted_note_is_shared_and_unlocks_for_a_reader_who_finished() {
 }
 
 #[tokio::test]
+async fn a_position_save_just_past_a_shared_highlight_unlocks_it() {
+    let (app, _, pool) = fixture().await;
+    let (_, author) = reader(&pool, "author").await;
+    let (_, other) = reader(&pool, "other").await;
+    let (uuid, tmp) = seed_book(&pool).await;
+    // MARK1 ends 1,605 characters into 2,000: 80.25% of the book.
+    let uri = format!("/api/books/{uuid}/notes/quoted");
+    let body = Some(quoted("MARK1", "everyone"));
+    let res = send(&app, "POST", &uri, &author, body).await;
+    assert_eq!(res.status(), StatusCode::CREATED);
+
+    for (offset, unlocked) in [(604, 0), (605, 1)] {
+        let position = json!({
+            "book_uuid": uuid,
+            "format": "epub",
+            "epub_cfi": format!("epubcfi(/6/4!/4/2/1:{offset})"),
+            "progress_percent": 80,
+        });
+        let res = send(&app, "POST", "/api/progress", &other, Some(position)).await;
+        assert_eq!(res.status(), StatusCode::OK);
+        let uri = format!("/api/books/{uuid}/shared-notes");
+        let seen: SharedNotes = body_json(send(&app, "GET", &uri, &other, None).await).await;
+        assert_eq!(seen.notes.len(), unlocked, "saved at character {offset}");
+    }
+    let _ = std::fs::remove_dir_all(tmp);
+}
+
+#[tokio::test]
 async fn quoted_note_answers_400_for_a_quote_not_in_the_chapter() {
     let (app, _, pool) = fixture().await;
     let (_, author) = reader(&pool, "author").await;

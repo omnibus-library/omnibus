@@ -128,7 +128,7 @@ async fn attach_derived_percent_ledgers_the_gain_for_a_cfi_only_client() {
     upsert_progress(&pool, user, &epub_update(&uuid, "epubcfi(/6/2)", None, T0))
         .await
         .unwrap();
-    attach_derived_percent(&pool, user, &uuid, 20, T0)
+    attach_derived_percent(&pool, user, &uuid, 20, None, T0)
         .await
         .unwrap();
 
@@ -139,7 +139,7 @@ async fn attach_derived_percent_ledgers_the_gain_for_a_cfi_only_client() {
     )
     .await
     .unwrap();
-    attach_derived_percent(&pool, user, &uuid, 45, T0 + 60)
+    attach_derived_percent(&pool, user, &uuid, 45, None, T0 + 60)
         .await
         .unwrap();
 
@@ -161,7 +161,7 @@ async fn attach_derived_percent_ledgers_nothing_when_the_attach_is_a_no_op() {
     .unwrap();
     // The row already carries a percent, so the optimistic attach no-ops — and
     // a no-op attach describes no position, so it must not baseline or accrue.
-    let attached = attach_derived_percent(&pool, user, &uuid, 90, T0)
+    let attached = attach_derived_percent(&pool, user, &uuid, 90, None, T0)
         .await
         .unwrap();
 

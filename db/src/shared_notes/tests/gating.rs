@@ -1,7 +1,7 @@
 //! The gate: the exact boundary, an unknown place, a finished book, the
 //! author's own notes, membership, a departed author, and the switch.
 
-use omnibus_shared::ReadStatus;
+use omnibus_shared::{ProgressFormat, ProgressUpdate, ReadStatus};
 
 use super::*;
 use crate::test_support::{mark_status, place_position};
@@ -20,6 +20,110 @@ async fn book_shared_notes_unlocks_at_the_boundary_and_counts_the_rest() {
     assert_eq!(seen.notes.len(), 1);
     assert_eq!(seen.notes[0].book_position_bp, 4500);
     assert_eq!(seen.locked_count, 1);
+}
+
+/// Save `viewer`'s epub place at `bp`, the way a position the server measured is saved.
+async fn place_at_bp(f: &Fixture, viewer: Viewer, bp: i64, at: i64) {
+    let update = ProgressUpdate {
+        book_uuid: f.uuid.clone(),
+        format: ProgressFormat::Epub,
+        epub_cfi: Some("epubcfi(/6/4!/4/2/1:0)".into()),
+        audio_position_seconds: None,
+        progress_percent: Some(bp / 100),
+        kobo_location: None,
+        book_file_id: None,
+        client_updated_at: Some(at),
+        read_client_id: None,
+    };
+    crate::progress::upsert_progress_at(&f.pool, viewer.user_id, &update, Some(bp))
+        .await
+        .unwrap();
+}
+
+/// How many of the book's notes `viewer` sees, and how many stay locked.
+async fn seen_and_locked(f: &Fixture, viewer: Viewer) -> (usize, i64) {
+    let seen = book_shared_notes(&f.pool, viewer.user_id, &f.uuid)
+        .await
+        .unwrap();
+    (seen.notes.len(), seen.locked_count)
+}
+
+#[tokio::test]
+async fn book_shared_notes_unlocks_within_a_percent_and_locks_again_on_going_back() {
+    let f = fixture().await;
+    let author = reader(&f.pool, "author").await;
+    let viewer = reader(&f.pool, "viewer").await;
+    note_at(&f, author, "everyone", &[], 4531).await;
+
+    place_at_bp(&f, viewer, 4529, 100).await;
+    assert_eq!(seen_and_locked(&f, viewer).await, (0, 1));
+
+    place_at_bp(&f, viewer, 4534, 200).await;
+    assert_eq!(seen_and_locked(&f, viewer).await, (1, 0));
+
+    place_at_bp(&f, viewer, 3000, 300).await;
+    assert_eq!(seen_and_locked(&f, viewer).await, (0, 1));
+}
+
+#[tokio::test]
+async fn book_shared_notes_takes_a_whole_percent_place_no_further_than_it_says() {
+    let f = fixture().await;
+    let author = reader(&f.pool, "author").await;
+    let viewer = reader(&f.pool, "viewer").await;
+    note_at(&f, author, "everyone", &[], 4500).await;
+    note_at(&f, author, "everyone", &[], 4531).await;
+    // A Kobo at 45%: no finer place is stored.
+    place_position(&f.pool, viewer.user_id, &f.uuid, 45, 100).await;
+    assert_eq!(seen_and_locked(&f, viewer).await, (1, 1));
+}
+
+#[tokio::test]
+async fn book_shared_notes_measures_a_listening_place_within_a_percent() {
+    let f = fixture().await;
+    let author = reader(&f.pool, "author").await;
+    let viewer = reader(&f.pool, "viewer").await;
+    let file_id: i64 = sqlx::query_scalar(
+        "INSERT INTO book_files (book_id, format, filename, size_bytes, mtime_epoch)
+         VALUES (?, 'M4B', 'book', 1, 0) RETURNING id",
+    )
+    .bind(f.book_id)
+    .fetch_one(&f.pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO book_file_parts (book_file_id, ordinal, filename, size_bytes, mtime_epoch, duration_seconds)
+         VALUES (?, 0, 'b.m4b', 1, 1, 10000.0)",
+    )
+    .bind(file_id)
+    .execute(&f.pool)
+    .await
+    .unwrap();
+    note_at(&f, author, "everyone", &[], 4531).await;
+    let listen = |seconds: f64, at: i64| ProgressUpdate {
+        book_uuid: f.uuid.clone(),
+        format: ProgressFormat::Audio,
+        epub_cfi: None,
+        audio_position_seconds: Some(seconds),
+        progress_percent: None,
+        kobo_location: None,
+        book_file_id: Some(file_id),
+        client_updated_at: Some(at),
+        read_client_id: None,
+    };
+
+    crate::progress::upsert_progress(&f.pool, viewer.user_id, &listen(4_530.9, 100))
+        .await
+        .unwrap();
+    assert_eq!(seen_and_locked(&f, viewer).await, (0, 1));
+
+    crate::progress::upsert_progress(&f.pool, viewer.user_id, &listen(4_531.0, 200))
+        .await
+        .unwrap();
+    assert_eq!(seen_and_locked(&f, viewer).await, (1, 0));
+
+    // The furthest format wins, whichever it is.
+    place_at_bp(&f, viewer, 100, 300).await;
+    assert_eq!(seen_and_locked(&f, viewer).await, (1, 0));
 }
 
 #[tokio::test]

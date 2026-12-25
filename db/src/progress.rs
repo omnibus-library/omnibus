@@ -29,7 +29,8 @@ pub use state::{
     spawn_epub_percent_derivation, KoboStatistics,
 };
 pub use upsert::{
-    upsert_koreader_progress_tx, upsert_progress, upsert_progress_from_tx, upsert_progress_tx,
+    upsert_koreader_progress_tx, upsert_progress, upsert_progress_at, upsert_progress_from_tx,
+    upsert_progress_tx,
 };
 
 /// Failure space for the position and session-report writes.

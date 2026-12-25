@@ -12,6 +12,7 @@ use omnibus_shared::{
 };
 use sqlx::{Row, Sqlite, SqlitePool, Transaction};
 
+use crate::epub_structure::{floor_bp, floor_percent};
 use crate::read_status::Activity;
 use crate::{resolve_canonical_book_uuid, resolve_canonical_book_uuid_exec};
 
@@ -72,8 +73,8 @@ pub async fn attach_derived_kobo_location(
     Ok(attached.is_some())
 }
 
-/// Attach a server-derived whole-book percent to an existing epub row WITHOUT
-/// advancing any freshness clock, the same contract as
+/// Attach a server-derived whole-book percent, with its basis points when known, to
+/// an existing epub row WITHOUT advancing any freshness clock, the same contract as
 /// [`attach_derived_kobo_location`]. No-ops unless the row still has no percent
 /// and its event time is unchanged since the caller read it. Returns whether a
 /// row was updated.
@@ -82,6 +83,7 @@ pub async fn attach_derived_percent(
     user_id: i64,
     book_uuid: &str,
     percent: i64,
+    progress_bp: Option<i64>,
     expected_client_updated_at: i64,
 ) -> Result<bool, ProgressError> {
     let book_uuid = resolve_canonical_book_uuid(pool, book_uuid)
@@ -90,12 +92,13 @@ pub async fn attach_derived_percent(
     let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
     let result = sqlx::query(
         "UPDATE reading_progress
-            SET progress_percent = ?
+            SET progress_percent = ?, progress_bp = ?
           WHERE user_id = ? AND book_uuid = ? AND format = 'epub'
             AND progress_percent IS NULL
             AND COALESCE(client_updated_at, updated_at) = ?",
     )
     .bind(percent)
+    .bind(progress_bp)
     .bind(user_id)
     .bind(&book_uuid)
     .bind(expected_client_updated_at)
@@ -185,14 +188,17 @@ pub async fn derive_epub_percent(
     let stats = crate::epub_structure::get_spine_stats(pool, file_id)
         .await
         .map_err(|e| anyhow::anyhow!("read spine stats for file {file_id}: {e}"))?;
-    let percent = if stats.is_empty() {
+    let (percent, progress_bp) = if stats.is_empty() {
         let cfi = cfi.to_owned();
-        tokio::task::spawn_blocking(move || crate::kobo_position::cfi_to_span(None, &source, &cfi))
-            .await
-            .context("percent derivation task panicked")??
-            .percent
+        let span = tokio::task::spawn_blocking(move || {
+            crate::kobo_position::cfi_to_span(None, &source, &cfi)
+        })
+        .await
+        .context("percent derivation task panicked")??;
+        (span.percent, None)
     } else {
-        percent_from_stats(stats, source, cfi.to_owned()).await?
+        let fraction = fraction_from_stats(stats, source, cfi.to_owned()).await?;
+        (fraction.map(floor_percent), fraction.map(floor_bp))
     };
     let Some(percent) = percent else {
         return Ok(false);
@@ -202,6 +208,7 @@ pub async fn derive_epub_percent(
         user_id,
         book_uuid,
         percent,
+        progress_bp,
         expected_client_updated_at,
     )
     .await
@@ -214,21 +221,21 @@ pub async fn derive_epub_percent(
     }
 }
 
-/// `cfi`'s whole-book percent on the stored spine-stats ruler: one walk of the
+/// `cfi`'s whole-book fraction on the stored spine-stats ruler: one walk of the
 /// spine document the CFI names, then arithmetic. `None` when the CFI can't be
 /// anchored in the book.
-async fn percent_from_stats(
+async fn fraction_from_stats(
     stats: Vec<crate::epub_structure::SpineStatRow>,
     source: std::path::PathBuf,
     cfi: String,
-) -> anyhow::Result<Option<i64>> {
+) -> anyhow::Result<Option<f64>> {
     use anyhow::Context;
 
     tokio::task::spawn_blocking(move || {
         Ok(
             crate::kobo_position::cfi_spine_offset(&source, &cfi)?.and_then(
                 |(spine_index, offset)| {
-                    crate::epub_structure::percent_at(&stats, spine_index as i64, offset)
+                    crate::epub_structure::fraction_at(&stats, spine_index as i64, offset)
                 },
             ),
         )
@@ -239,38 +246,42 @@ async fn percent_from_stats(
 
 /// Replace an epub CFI write's client percent with the CFI's own percent on the
 /// stored spine-stats ruler, so the percent stored beside a position and the
-/// figure the server derives for it are one scale. Anything it can't place
+/// figure the server derives for it are one scale. Returns the same place in
+/// basis points, for [`super::upsert_progress_at`]. Anything it can't place
 /// (a page anchor, a book without stats, a failed walk) keeps the client's
 /// figure; a failure only logs, since the write itself must still land.
-pub async fn scale_epub_percent(pool: &SqlitePool, update: &mut ProgressUpdate) {
+pub async fn scale_epub_percent(pool: &SqlitePool, update: &mut ProgressUpdate) -> Option<i64> {
     if update.format != ProgressFormat::Epub {
-        return;
+        return None;
     }
-    let Some(cfi) = update
+    let cfi = update
         .epub_cfi
         .as_deref()
-        .filter(|cfi| omnibus_shared::is_epub_cfi(cfi))
-    else {
-        return;
-    };
-    match stored_stats_percent(pool, &update.book_uuid, cfi).await {
-        Ok(Some(percent)) => update.progress_percent = Some(percent),
-        Ok(None) => {}
-        Err(e) => tracing::warn!(
-            book_uuid = %update.book_uuid,
-            error = %e,
-            "epub percent scaling failed; keeping the client percent"
-        ),
+        .filter(|cfi| omnibus_shared::is_epub_cfi(cfi))?;
+    match stored_stats_fraction(pool, &update.book_uuid, cfi).await {
+        Ok(Some(fraction)) => {
+            update.progress_percent = Some(floor_percent(fraction));
+            Some(floor_bp(fraction))
+        }
+        Ok(None) => None,
+        Err(e) => {
+            tracing::warn!(
+                book_uuid = %update.book_uuid,
+                error = %e,
+                "epub percent scaling failed; keeping the client percent"
+            );
+            None
+        }
     }
 }
 
-/// [`percent_from_stats`] for a book looked up by uuid; `None` when it has no
+/// [`fraction_from_stats`] for a book looked up by uuid; `None` when it has no
 /// EPUB file or no stored stats.
-async fn stored_stats_percent(
+async fn stored_stats_fraction(
     pool: &SqlitePool,
     book_uuid: &str,
     cfi: &str,
-) -> anyhow::Result<Option<i64>> {
+) -> anyhow::Result<Option<f64>> {
     let Some(book_id) = crate::resolve_book_id_by_uuid(pool, book_uuid).await? else {
         return Ok(None);
     };
@@ -283,7 +294,7 @@ async fn stored_stats_percent(
     if stats.is_empty() {
         return Ok(None);
     }
-    percent_from_stats(stats, source, cfi.to_owned()).await
+    fraction_from_stats(stats, source, cfi.to_owned()).await
 }
 
 /// In-flight guard for [`spawn_epub_percent_derivation`]: one spine walk per
