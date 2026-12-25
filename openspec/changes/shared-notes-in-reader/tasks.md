@@ -35,7 +35,7 @@
 - [x] 3.3 Make `AnnotationMenu.swift` list the line's notes by passage, then the line of names, in a scroll view. Keep the reader's own note, colours and actions below it, always in view. Verify with an `omnibusTests` model test and an `ios-validate` tour of the tap states from the comps, Eight Readers and Selecting Over A Mark included.
 - [x] 3.4 Add the "Others' highlights" choice of None, Book clubs and Everyone in `ReaderSettingsSheet.swift` and in `UserSettingsSection.swift`. Changing it offline fails with the usual message. Verify with `omnibusTests` tests of the setting round-trip.
 - [x] 3.5 Add Open in book on other readers' highlights by dropping the own-highlights-only condition in `DetailRead.opensInBook` for EPUB CFIs, on the book page and the club page. Verify with `BookMapSharedNotesTests.swift` and `ClubNotesModelTests.swift` cases, and one asserting that opening at a passage saves no position until a page turns.
-- [ ] 3.6 Run `just ios-test` and an `ios-validate` tour of the Direction A frames, both green.
+- [x] 3.6 Run `just ios-test` and an `ios-validate` tour of the Direction A frames, both green.
 
 ## 4. Docs (#3375)
 
