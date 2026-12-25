@@ -154,6 +154,17 @@ When the tapped word is in the reader's own highlight, the list SHALL end with t
 - **WHEN** a web reader clicks a dotted line over their own highlight that has a note
 - **THEN** their note is listed after the other readers' notes, with no colours or actions
 
+### Requirement: The menu leaves the tapped highlight readable
+On iOS, the menu SHALL open above or below the tapped highlight without covering it. When neither has room and the reader shows two pages, the menu SHALL open on the page across from the highlight. It MAY cover part of the highlight only when none of these has room for it. Binds: iOS.
+
+#### Scenario: A highlight halfway down an open iPhone Duo
+- **WHEN** eight readers highlighted a passage halfway down the left page, and the reader taps it
+- **THEN** the menu opens over the right page, and the whole passage stays in view
+
+#### Scenario: Room beside the highlight
+- **WHEN** the reader taps a highlight near the top of a page and the menu fits below it
+- **THEN** the menu opens below it, pointing at it, whether one page shows or two
+
 ### Requirement: A highlight is marked only where its passage matches
 A shared highlight SHALL be marked only when the text at its place in the open book matches its passage. One that does not match SHALL NOT be marked, and the book page and the club page SHALL still list it. Binds: web, iOS.
 

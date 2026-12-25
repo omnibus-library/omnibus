@@ -73,7 +73,7 @@ The script's hit test, `at(x, y)`, returns null off a line. On a line it returns
 
 The glue does the grouping because it holds the page's text. A passage starts with the oldest ungrouped highlight that has a note. A later one joins the oldest passage whose first highlight starts within three words of its own, ends within three words of its own, and shares at least half the words of the longer of the two. `Intl.Segmenter` counts the words, so the rule also works for books in languages written without spaces. The three words and the half are named constants, since they are first guesses.
 
-- **iOS:** `annotationAtHostPoint` returns this result along with the reader's own highlight. `AnnotationMenu` lists the others' notes in a scroll view above the reader's own note, colours and actions, which stay outside it.
+- **iOS:** `annotationAtHostPoint` returns this result along with the reader's own highlight. `AnnotationMenu` lists the others' notes in a scroll view above the reader's own note, colours and actions, which stay outside it. The menu opens above or below the passage; when neither has room for a fair share of the list, it opens on the facing page of a spread, or shortens the list further on a single page.
 - **Web:** the glue reports a tap through a new `__omnibusOnSharedHighlightTap`, and a tap elsewhere while a list is open, and a new `SharedHighlightsPopover` lists the others' notes, then the reader's own. It sits beside `SelectionPopover.tsx`, uses its material, and docks at the foot below 720 px.
 - **Both:** while the list is open, the glue tints the whole line in the same neutral colour, in the marks' own layer, so closing the list never removes the reader's own highlight.
 

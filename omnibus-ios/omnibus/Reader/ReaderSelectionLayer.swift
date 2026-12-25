@@ -245,7 +245,8 @@ struct PanelTail: Equatable {
     /// The tail's centre, as a fraction across the panel's width.
     var offset: CGFloat
     /// False when there is no passage to point at — a panel that fell back to
-    /// the bottom bar. A tail aimed at nothing is worse than no tail.
+    /// the bottom bar, or opened on the facing page. A tail aimed at nothing is
+    /// worse than no tail.
     var isPresent = true
 
     static let none = PanelTail(pointsDown: true, offset: 0.5, isPresent: false)
@@ -253,9 +254,9 @@ struct PanelTail: Equatable {
     /// The tail's tip, as the unit point a menu should grow out of — so it
     /// appears to come from the passage it speaks for.
     ///
-    /// Centre when there is no tail: that panel fell back to the bottom bar
-    /// and points at nothing, so growing it from an edge it never drew is an
-    /// entrance from a place the reader can't see.
+    /// Centre when there is no tail: that panel points at nothing, so growing
+    /// it from an edge it never drew is an entrance from a place the reader
+    /// can't see.
     var anchorPoint: UnitPoint {
         isPresent ? UnitPoint(x: offset, y: pointsDown ? 1 : 0) : .center
     }
@@ -278,7 +279,8 @@ struct PanelPlacement: Equatable {
     /// chrome.
     static let chromeBand: CGFloat = 64
 
-    /// Above the passage when it fits, below it otherwise.
+    /// Above the passage when it fits, else below it, else on the facing page of a spread. With
+    /// none of those it covers part of the passage.
     static func resolve(
         rects: [PageRect], panel: CGSize, in bounds: CGSize
     ) -> PanelPlacement {
@@ -294,13 +296,19 @@ struct PanelPlacement: Equatable {
         }
 
         let union = Self.union(first, rects)
+        let above = union.minY - gap - panel.height / 2
+        let fitsAbove = above >= minY
+        let below = union.maxY + gap + panel.height / 2
+        if !fitsAbove, below > maxY, let x = facingPage(from: union, panelWidth: panel.width, in: bounds) {
+            return PanelPlacement(
+                center: CGPoint(x: x, y: min(max(union.midY, minY), maxY)), tail: .none
+            )
+        }
+
         let x = min(
             max(union.midX, panel.width / 2 + screenEdge),
             max(panel.width / 2 + screenEdge, bounds.width - panel.width / 2 - screenEdge)
         )
-        let above = union.minY - gap - panel.height / 2
-        let fitsAbove = above >= minY
-        let below = union.maxY + gap + panel.height / 2
         let y = min(max(fitsAbove ? above : below, minY), maxY)
 
         // The tail points between the first and last line rather than at the
@@ -320,23 +328,44 @@ struct PanelPlacement: Equatable {
         rects.dropFirst().reduce(first.cgRect) { $0.union($1.cgRect) }
     }
 
-    /// The least a scrolling list is cut to: a note and the edge of the next.
+    /// The middle of the page across from a passage that keeps to one half of the window; nil when
+    /// it doesn't, or when half the window is too narrow for the panel.
+    private static func facingPage(
+        from passage: CGRect, panelWidth: CGFloat, in bounds: CGSize
+    ) -> CGFloat? {
+        let half = bounds.width / 2
+        guard half >= panelWidth + 2 * screenEdge else { return nil }
+        if passage.maxX <= half { return half * 1.5 }
+        if passage.minX >= half { return half / 2 }
+        return nil
+    }
+
+    /// The least a scrolling list is cut to by choice: a note and the edge of the next.
     static let minimumList: CGFloat = 132
+    /// The least it is squeezed to where that keeps the passage clear: a note's author and first line.
+    static let tightestList: CGFloat = 96
 
     /// How tall a panel's scrolling list stands beside its other parts, `rest`: all of `natural`
-    /// where that fits above or below the passage, else what the roomier side leaves. Beside a
-    /// passage that fills the page the panel covers it rather than squeezing the list out.
+    /// where that fits above or below the passage, else what the roomier side leaves. Short of
+    /// `minimumList` there, it takes the height of the facing page, where `resolve` puts it. A
+    /// passage that fills the page is covered rather than the list squeezed out.
     static func listHeight(
-        natural: CGFloat, rest: CGFloat, rects: [PageRect], in bounds: CGSize
+        natural: CGFloat, rest: CGFloat, width: CGFloat, rects: [PageRect], in bounds: CGSize
     ) -> CGFloat {
-        let page = bounds.height - 2 * chromeBand
+        let page = bounds.height - 2 * chromeBand - rest
         var room = page
         if let first = rects.first {
             let passage = union(first, rects)
-            room = max(passage.minY - gap - chromeBand, bounds.height - chromeBand - gap - passage.maxY)
+            room = max(passage.minY - gap - chromeBand, bounds.height - chromeBand - gap - passage.maxY) - rest
+            if room < min(natural, minimumList) {
+                if facingPage(from: passage, panelWidth: width, in: bounds) != nil {
+                    room = page
+                } else if room < tightestList {
+                    room = minimumList
+                }
+            }
         }
-        let cut = min(max(room - rest, minimumList), page - rest)
-        return min(natural, max(0, cut.rounded(.down)))
+        return min(natural, max(0, min(room, page).rounded(.down)))
     }
 }
 
@@ -361,7 +390,7 @@ struct PassageAnchor<Content: View>: View {
 
     var body: some View {
         GeometryReader { geometry in
-            let scrolled = natural.fitted(rest: height, beside: rects, in: geometry.size)
+            let scrolled = natural.fitted(rest: height, width: width, beside: rects, in: geometry.size)
             let place = PanelPlacement.resolve(
                 rects: rects,
                 panel: CGSize(width: width, height: height + scrolled.list + scrolled.note),

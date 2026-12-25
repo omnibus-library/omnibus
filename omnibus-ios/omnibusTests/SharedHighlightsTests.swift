@@ -300,40 +300,80 @@ struct SharedLineListTests {
 @Suite("Others' highlights: how tall the list stands")
 struct SharedListHeightTests {
     private let page = CGSize(width: 402, height: 874)
-    private func passage(_ top: Double, _ bottom: Double) -> [PageRect] {
-        [PageRect(x: 20, y: top, width: 300, height: bottom - top)]
+    /// An iPhone Duo opened flat, which shows two pages side by side.
+    private let duo = CGSize(width: 951, height: 669)
+    /// The menu's fixed parts and a one-line note of the reader's own.
+    private let rest: CGFloat = 220
+
+    private func passage(_ top: Double, _ bottom: Double, x: Double = 20, width: Double = 300) -> [PageRect] {
+        [PageRect(x: x, y: top, width: width, height: bottom - top)]
+    }
+
+    private func height(
+        _ natural: CGFloat, rest: CGFloat, beside rects: [PageRect], in bounds: CGSize
+    ) -> CGFloat {
+        PanelPlacement.listHeight(natural: natural, rest: rest, width: 300, rects: rects, in: bounds)
+    }
+
+    /// The box of a menu with a long list, placed as the anchor places it.
+    private func menu(beside rects: [PageRect], in bounds: CGSize) -> CGRect {
+        let size = CGSize(width: 300, height: rest + height(900, rest: rest, beside: rects, in: bounds))
+        let center = PanelPlacement.resolve(rects: rects, panel: size, in: bounds).center
+        return CGRect(
+            x: center.x - size.width / 2, y: center.y - size.height / 2, width: size.width, height: size.height
+        )
     }
 
     @Test("stands at its own height where it fits on one side")
     func standsWholeWhereItFits() {
-        let height = PanelPlacement.listHeight(natural: 200, rest: 8, rects: passage(300, 350), in: page)
-        #expect(height == 200)
+        #expect(height(200, rest: 8, beside: passage(300, 350), in: page) == 200)
     }
 
     @Test("cuts to the roomier side and clears the passage, with the rest of the menu whole")
     func cutsToTheRoomierSide() {
-        let rects = passage(170, 260)
-        let rest: CGFloat = 220
-        let height = PanelPlacement.listHeight(natural: 900, rest: rest, rects: rects, in: page)
-        let placement = PanelPlacement.resolve(
-            rects: rects, panel: CGSize(width: 300, height: rest + height), in: page
-        )
-        #expect(height > PanelPlacement.minimumList)
-        #expect(placement.center.y - (rest + height) / 2 >= 260 + PanelPlacement.gap)
-        #expect(placement.center.y + (rest + height) / 2 <= page.height - PanelPlacement.chromeBand)
+        let box = menu(beside: passage(170, 260), in: page)
+        #expect(box.height - rest > PanelPlacement.minimumList)
+        #expect(box.minY >= 260 + PanelPlacement.gap)
+        #expect(box.maxY <= page.height - PanelPlacement.chromeBand)
+    }
+
+    @Test("squeezes a little further on a page of its own rather than cover the passage")
+    func squeezesToClearThePassage() {
+        let box = menu(beside: passage(380, 482), in: page)
+        #expect(box.height - rest < PanelPlacement.minimumList)
+        #expect(box.height - rest >= PanelPlacement.tightestList)
+        #expect(box.minY >= 482 + PanelPlacement.gap || box.maxY <= 380 - PanelPlacement.gap)
+    }
+
+    @Test("opens on the facing page when a spread leaves no room above or below", arguments: [48.0, 514.0])
+    func opensOnTheFacingPage(x: Double) {
+        let rects = passage(152, 276, x: x, width: 389)
+        let box = menu(beside: rects, in: duo)
+        #expect(!box.intersects(rects[0].cgRect))
+        #expect((box.midX > duo.width / 2) == (x < duo.width / 2))
+        #expect(box.height == duo.height - 2 * PanelPlacement.chromeBand)
+        #expect(box.minX >= PanelPlacement.screenEdge && box.maxX <= duo.width - PanelPlacement.screenEdge)
+    }
+
+    @Test("stays beside the passage on a spread while a fair share of the list fits there")
+    func staysBesideThePassageOnASpread() {
+        let box = menu(beside: passage(80, 150, x: 48, width: 389), in: duo)
+        #expect(box.minY == 150 + PanelPlacement.gap)
+        #expect(box.midX < duo.width / 2)
     }
 
     @Test("covers a passage that fills the page rather than vanish")
     func coversAPassageThatFillsThePage() {
-        let height = PanelPlacement.listHeight(natural: 900, rest: 220, rects: passage(70, 800), in: page)
-        #expect(height == PanelPlacement.minimumList)
-        #expect(PanelPlacement.listHeight(natural: 60, rest: 220, rects: passage(70, 800), in: page) == 60)
+        #expect(height(900, rest: rest, beside: passage(70, 800), in: page) == PanelPlacement.minimumList)
+        #expect(height(60, rest: rest, beside: passage(70, 800), in: page) == 60)
+        let bothPages = passage(70, 600, x: 48, width: 855)
+        #expect(height(900, rest: rest, beside: bothPages, in: duo) == PanelPlacement.minimumList)
     }
 
     @Test("scrolls a long note of the reader's own, so the colours and actions stay in view")
     func capsTheReadersOwnNote() {
         let natural = ScrolledHeights(list: 900, note: 700)
-        let fitted = natural.fitted(rest: 154, beside: passage(170, 260), in: page)
+        let fitted = natural.fitted(rest: 154, width: 300, beside: passage(170, 260), in: page)
         #expect(fitted.note == ScrolledHeights.maxNote)
         #expect(154 + fitted.note + fitted.list <= page.height - 2 * PanelPlacement.chromeBand)
     }

@@ -640,8 +640,10 @@ Change both copies together. The glue says when to draw: after a section renders
 `repaintAnnotations` re-measures. A quick tap on a line reaches `ReaderController` as
 `AnnotationTapData.line`, beside the reader's own highlight at that point when there is one,
 and `AnnotationMenu` lists it (`SharedLineList`, `SharedHighlightsList`) above the reader's
-own note, colours and actions; only the list scrolls (`PanelPlacement.listHeight`). A hold
-never gets that far, so it selects text as it does anywhere.
+own note, colours and actions; only the list scrolls (`PanelPlacement.listHeight`). The menu
+stands above or below the passage, or over the facing page of a spread when neither has room,
+as on an open Duo; it covers part of a passage only when that fills its page or runs across both.
+A hold never gets that far, so it selects text as it does anywhere.
 
 **Read status is predicted, then corrected.** A status comes from the book's reads,
 which the server keeps, so a choice or a delete made here is run through `ReadRules`

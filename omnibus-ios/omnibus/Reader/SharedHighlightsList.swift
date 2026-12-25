@@ -16,10 +16,14 @@ struct ScrolledHeights: Equatable {
     static let maxNote: CGFloat = 120
 
     /// These, cut to what fits beside `rects` with the menu's fixed parts, `rest`.
-    func fitted(rest: CGFloat, beside rects: [PageRect], in bounds: CGSize) -> ScrolledHeights {
+    func fitted(
+        rest: CGFloat, width: CGFloat, beside rects: [PageRect], in bounds: CGSize
+    ) -> ScrolledHeights {
         let note = min(note, Self.maxNote)
         return ScrolledHeights(
-            list: PanelPlacement.listHeight(natural: list, rest: rest + note, rects: rects, in: bounds),
+            list: PanelPlacement.listHeight(
+                natural: list, rest: rest + note, width: width, rects: rects, in: bounds
+            ),
             note: note
         )
     }
