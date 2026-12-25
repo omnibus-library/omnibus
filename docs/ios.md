@@ -633,10 +633,10 @@ sheet and User settings share its menu and its save (`savesOthersHighlights`).
 The marks are drawn by `Reader/Web/shared-highlights.js`, the one script the web and iOS
 readers share: a byte-for-byte copy of `frontend-js/src/vendor/reader/`'s, which a test in
 `tests/ios_glue/` compares. It checks each highlight's words against the page's, joins those
-that overlap or touch into dotted lines, draws them in an SVG layer of their own over the
-section (never as epub.js annotations, which would replace the reader's own highlight on the
-same range), and answers a tap with the line's notes grouped by passage. Change both copies
-together. The glue says when to draw: after a section renders and wherever
+that overlap, or touch within a paragraph, into dotted lines, draws them in an SVG layer of
+their own over the section (never as epub.js annotations, which would replace the reader's own
+highlight on the same range), and answers a tap with the line's notes grouped by passage.
+Change both copies together. The glue says when to draw: after a section renders and wherever
 `repaintAnnotations` re-measures. A quick tap on a line reaches `ReaderController` as
 `AnnotationTapData.line`, beside the reader's own highlight at that point when there is one,
 and `AnnotationMenu` lists it (`SharedLineList`, `SharedHighlightsList`) above the reader's
