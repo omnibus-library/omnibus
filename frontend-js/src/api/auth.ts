@@ -49,6 +49,8 @@ export function toUser(user: UserSummary) {
     bookDetailScrollStops: user.book_detail_scroll_stops ?? false,
     // Matches the wire default: stats are shared until a reader opts out.
     shareStats: user.share_stats ?? true,
+    /** Whose shared highlights the EPUB reader marks on the page. */
+    othersHighlights: user.others_highlights ?? "everyone",
     // The server refuses a status clause in stats exclusions, so none comes back.
     statsExclusions: (user.stats_exclusions?.clauses ?? []).filter(
       (clause): clause is FilterClause => clause.field !== "status",

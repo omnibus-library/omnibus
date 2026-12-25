@@ -355,6 +355,7 @@ describe("toUser", () => {
       stackSeries: false,
       bookDetailScrollStops: false,
       shareStats: true,
+      othersHighlights: "everyone",
       statsExclusions: [],
       impersonation: null,
     });
@@ -401,6 +402,7 @@ describe("toUser", () => {
       stack_series: true,
       book_detail_scroll_stops: true,
       share_stats: false,
+      others_highlights: "clubs",
       stats_exclusions: {
         clauses: [{ field: "tag", mode: "include", values: ["Sports"] }],
       },
@@ -412,6 +414,7 @@ describe("toUser", () => {
       stackSeries: true,
       bookDetailScrollStops: true,
       shareStats: false,
+      othersHighlights: "clubs",
       statsExclusions: [{ field: "tag", mode: "include", values: ["Sports"] }],
       kindleEmail: "ada@kindle.com",
     });

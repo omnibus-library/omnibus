@@ -9,6 +9,16 @@ export type NewHighlight = {
   epub_cfi_range: string;
   color: HighlightColor;
   text: string;
+  /** Who can see it; only its author when left out. */
+  audience?: { audience: "private" | "club" | "everyone"; club_ids: number[] };
+};
+
+/** Words on the reader's page: their range, and the first and last of them. */
+export type PagePassage = {
+  cfi: string;
+  text: string;
+  from: { x: number; y: number };
+  to: { x: number; y: number };
 };
 
 /** A highlight the server stored, with the id it was given. */

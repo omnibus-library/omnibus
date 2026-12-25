@@ -102,10 +102,14 @@ audience. `highlight.audience` with the passage, before and after.
 
 ## Sharp edges
 
-- **Other readers' highlights are never drawn in the reader.** Only your own
-  are painted on the page, whoever else shared some on the book.
-- **A reader whose place isn't tracked sees no highlights but their own.** The
-  stage says "Your place isn't tracked" and Highlights says shared highlights
-  stay closed. Correct: the server can't tell how far they've read.
+- **Clubmates' highlights show in the EPUB reader as a dotted line** under the
+  words, on the page they are on and not before, even one the club page still
+  counts as ahead of you: the page you are on already shows its words. A click
+  or tap on the line lists who highlighted it. None show when **Others'
+  highlights**, in the reader's display settings, is None.
+- **A reader whose place isn't tracked sees no highlights but their own** on the
+  club and book pages. The stage says "Your place isn't tracked" and Highlights
+  says shared highlights stay closed. Correct: the server can't tell how far
+  they've read.
 - **Highlights have no replies.** There is no way to answer one; do not
   hunt for it.

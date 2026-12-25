@@ -23,8 +23,9 @@ must never affect what you see.
 4. Carry on reading for a page or two.
 5. Open the list of saved passages and confirm yours is there, with its colour
    and note intact. On the web that list is the reader's top-bar **Highlights
-   and notes** panel — clicking a highlighted passage in the text opens
-   nothing, and notes live in that panel alone. The detail page's Highlights
+   and notes** panel — clicking your own highlighted passage in the text opens
+   nothing unless a dotted line runs under it (see Sharp edges), and notes are
+   written in that panel alone. The detail page's Highlights
    tab shows each passage's colour, and its card's ⋯ menu (**Highlight
    actions**) recolours and deletes, so colour is checkable there too; search
    and the colour filter should list yours. If your account is in a club, the
@@ -89,8 +90,14 @@ highlights changed.
 - Selecting across a paragraph or page boundary is legitimately awkward. Try it
   deliberately once in a while, but journal it as `uncertain` rather than
   `fail` unless the result is plainly wrong.
-- Another agent's highlights on the same book are invisible to you by design.
-  Seeing none from anyone else is correct.
+- Another agent's private highlights on the same book are invisible to you by
+  design. One they shared with your club or with everyone shows in the EPUB
+  reader as a **dotted line** under its words, on the page it is on and not
+  before; clicking or tapping the line lists who highlighted it and their notes.
+  **Others' highlights** in the display settings hides them (None) or keeps only
+  your clubs'. None at all is correct when nobody has shared one there.
+- Selecting over a dotted line works as anywhere else: hold (iOS), or drag or
+  double-click (web). Only a quick tap or a single click opens the list.
 - A note is shown as rendered Markdown in the drawer and on the detail page, so
   typed `*`, `#` or `||` disappear and a spoiler is blurred; **Edit note** shows
   the raw text you typed. Check the typed text there, not in the rendered note.

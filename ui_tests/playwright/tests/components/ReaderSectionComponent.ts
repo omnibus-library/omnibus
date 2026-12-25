@@ -1,4 +1,5 @@
 import type { FrameLocator, Locator, Page } from "@playwright/test";
+import type { PagePassage } from "../data/highlights";
 import { EMBEDDED_FONT_FAMILY } from "../fixtures/epubs";
 import { BaseComponent } from "./BaseComponent";
 
@@ -40,6 +41,89 @@ export class ReaderSectionComponent extends BaseComponent {
   /** Selects the text of the element showing `content`, as a reader's drag would; the glue reports it once the selection settles. */
   async selectText(content: string): Promise<void> {
     await this.text(content).selectText();
+  }
+
+  /**
+   * The first 40 characters or so of a paragraph on the page, all on one row, in the
+   * spine document `position` (a saved CFI) is in; null on a page with none, such as a plate.
+   */
+  async passageOnPage(position: string): Promise<PagePassage | null> {
+    const base = /^epubcfi\((.+?)!/.exec(position)?.[1];
+    if (!base) throw new Error(`no spine document in ${position}`);
+    return this.page.evaluate((base) => {
+      const clip = document
+        .querySelector("#omnibus-viewer")
+        ?.getBoundingClientRect();
+      const frame = document.querySelector<HTMLIFrameElement>(
+        "#omnibus-viewer iframe",
+      );
+      const doc = frame?.contentDocument;
+      const { ePub } = window as unknown as {
+        ePub: { CFI: new (range: Range, base: string) => object };
+      };
+      if (!clip || !frame || !doc) throw new Error("no page on screen");
+      const off = frame.getBoundingClientRect();
+      const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT);
+      for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+        // A click on a link follows it, marked or not.
+        if (n.parentElement?.closest("a")) continue;
+        const data = (n as Text).data;
+        const start = data.search(/\S/);
+        const end = data.indexOf(" ", start + 40);
+        if (start < 0 || end < 0) continue;
+        const range = doc.createRange();
+        range.setStart(n, start);
+        range.setEnd(n, end);
+        const [row, more] = Array.from(range.getClientRects());
+        if (!row || more) continue;
+        const left = off.left + row.left;
+        const right = off.left + row.right;
+        const y = off.top + (row.top + row.bottom) / 2;
+        const shown =
+          left > clip.left &&
+          right < clip.right &&
+          y > clip.top + 20 &&
+          y < clip.bottom - 60;
+        if (!shown) continue;
+        return {
+          cfi: String(new ePub.CFI(range, base)),
+          text: range.toString(),
+          from: { x: left + 2, y },
+          to: { x: right - 2, y },
+        };
+      }
+      return null;
+    }, base);
+  }
+
+  /**
+   * Drags the mouse across a passage. Over CDP: Playwright's own `mouse.move` never
+   * returns from a drag inside a frame that may not run scripts.
+   */
+  async dragAcross(passage: PagePassage): Promise<void> {
+    const cdp = await this.page.context().newCDPSession(this.page);
+    const send = (
+      type: "mousePressed" | "mouseMoved" | "mouseReleased",
+      at: { x: number; y: number },
+    ) =>
+      cdp.send("Input.dispatchMouseEvent", {
+        type,
+        ...at,
+        button: "left",
+        buttons: type === "mouseReleased" ? 0 : 1,
+        clickCount: 1,
+      });
+    await send("mousePressed", passage.from);
+    const middle = (passage.from.x + passage.to.x) / 2;
+    await send("mouseMoved", { x: middle, y: passage.from.y });
+    await send("mouseMoved", passage.to);
+    await send("mouseReleased", passage.to);
+    await cdp.detach();
+  }
+
+  /** Clicks the middle of a passage. */
+  async clickPassage({ from, to }: PagePassage): Promise<void> {
+    await this.page.mouse.click((from.x + to.x) / 2, from.y);
   }
 
   /**

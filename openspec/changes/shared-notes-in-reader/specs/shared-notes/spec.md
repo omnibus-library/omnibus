@@ -47,7 +47,7 @@ Every mark SHALL be the same dotted line in one neutral colour that suits the re
 - **THEN** the sentence carries one dotted line, drawn as for a single highlight
 
 ### Requirement: Overlapping highlights draw as one line
-Where shared highlights overlap, or one starts at the word after another ends, the EPUB reader SHALL draw one unbroken dotted line under all their words. Dotted lines SHALL never stack. Binds: web, iOS.
+Where shared highlights overlap, or one starts at the word after another ends in the same paragraph, the EPUB reader SHALL draw one unbroken dotted line under all their words. Highlights that only meet at a paragraph break SHALL each carry their own line. Dotted lines SHALL never stack. Binds: web, iOS.
 
 #### Scenario: Two highlights that partly overlap
 - **WHEN** one highlight covers sentences 1 and 2, and another covers sentences 2 and 3
@@ -56,6 +56,10 @@ Where shared highlights overlap, or one starts at the word after another ends, t
 #### Scenario: Two highlights that touch
 - **WHEN** one highlight ends at the last word of sentence 1, and another starts at the first word of sentence 2
 - **THEN** one unbroken line runs under both sentences
+
+#### Scenario: Two highlights either side of a paragraph break
+- **WHEN** one highlight ends at the last word of a paragraph, another starts at the first word of the next, and none runs across the break
+- **THEN** each carries its own line, and a tap on one lists only that line's highlights
 
 #### Scenario: Two highlights apart
 - **WHEN** one highlight covers sentence 1, another covers sentence 3, and none covers sentence 2

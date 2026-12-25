@@ -112,8 +112,8 @@ const opening = (text: string | null) =>
  * A passage on a card that turns over to its shareable face, where "Save image…" opens the quote card editor.
  * With a fine pointer "Open in book" waits at the end of the meta line, and Quote card, Copy and a menu of
  * recolour, who can see it and delete come out beside it on hover or focus; a touch screen has one ⋯ there,
- * whose sheet leads with "Open in book". Another reader's note names them and has Quote card and Copy alone;
- * in select mode a tick stands in for every action.
+ * whose sheet leads with "Open in book". Another reader's card names them and has no menu, since the rest is theirs
+ * to change; in select mode a tick stands in for every action.
  */
 export function HighlightCard({
   book,
@@ -127,10 +127,9 @@ export function HighlightCard({
 }: CardProps) {
   const own = !byline || byline.you;
   const { anchor, color, note, noteHtml, text } = highlight;
-  // Another reader's note has no range, but names the chapter it is in.
-  const locator = anchor
-    ? highlightLocator(anchor, chapters)
-    : highlight.chapterTitle;
+  // The server names the chapter of another reader's highlight, which `chapters` may not place as finely.
+  const locator =
+    own && anchor ? highlightLocator(anchor, chapters) : highlight.chapterTitle;
   const date = formatShortDate(highlight.createdAt);
   const author = book.authors[0];
   const [flipped, setFlipped] = useState(false);

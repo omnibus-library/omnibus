@@ -12,8 +12,10 @@ import {
   fetchRegistrationOpen,
   impersonateUser,
   logout,
+  type OthersHighlights,
   setBookDetailScrollStops,
   setHiddenFormats,
+  setOthersHighlights,
   setShareStats,
   setStackSeries,
   setStatsExclusions,
@@ -203,6 +205,15 @@ export function useUserSwitch(setting: UserSwitch) {
       ...user,
       [setting]: enabled,
     }),
+  );
+}
+
+/** Saves whose highlights the reader marks; the page follows at once, and a refusal puts it back. */
+export function useOthersHighlights() {
+  return useSavedPreference<OthersHighlights>(
+    "othersHighlights",
+    setOthersHighlights,
+    (user, whose) => ({ ...user, othersHighlights: whose }),
   );
 }
 

@@ -54,6 +54,7 @@ const yours = (): Highlight[] =>
   );
 
 /** A clubmate's note in Piranesi's part three, unlocked. */
+const JORDANS = "epubcfi(/6/14!/4/8,/1:0,/1:54)";
 const theirs = (overrides: Partial<SharedNote> = {}): SharedNote =>
   aSharedNote({
     id: 700,
@@ -573,6 +574,27 @@ export const AClubmatesNoteSitsInItsChapter: Story = {
     await expect(
       jordan.queryByRole("link", { name: "Open in book" }),
     ).toBeNull();
+  },
+};
+
+export const AClubmatesPassageOpensInTheBook: Story = {
+  beforeEach: inAClub([theirs({ epub_cfi_range: JORDANS })]),
+  play: async ({ canvas }) => {
+    await waitFor(() => expect(cards(canvas)).toHaveLength(16));
+    const jordan = card(canvas, 700);
+    await expect(
+      jordan.getByRole("link", { name: "Open in book" }),
+    ).toHaveAttribute(
+      "href",
+      `/read/${UUID}?${new URLSearchParams({ cfi: JORDANS })}`,
+    );
+    // Still theirs to change, and still named by the chapter the server gives.
+    await expect(
+      jordan.queryByRole("button", { name: "Highlight actions" }),
+    ).toBeNull();
+    await expect(jordan.getByTestId("highlight-meta")).toHaveTextContent(
+      "Part Three",
+    );
   },
 };
 

@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
+import type { OthersHighlights } from "../../api";
 import { classes } from "../../classes";
+import { OTHERS_HIGHLIGHTS } from "../../components/OthersHighlights/OthersHighlightsPicker";
 import { type Theme, useTheme } from "../../components/Theme/AtriumRoot";
 import { Scrim } from "./DrawerShell";
 import {
@@ -100,11 +102,23 @@ function Segments<T extends string>({
 type AaPanelProps = {
   prefs: ReaderPrefs;
   onChange: <K extends PrefName>(name: K, value: ReaderPrefs[K]) => void;
+  /** Whose highlights the page marks: the account's, unlike the rest, which this device keeps. */
+  othersHighlights: OthersHighlights;
+  onOthersHighlights: (whose: OthersHighlights) => void;
+  /** The last choice of whose didn't save, and the old one is back. */
+  othersFailed: boolean;
   onClose: () => void;
 };
 
-/** The typography panel: theme, typeface, text size, line spacing, margins, page view and justify. */
-export function AaPanel({ prefs, onChange, onClose }: AaPanelProps) {
+/** The display panel: theme, typeface, text size, line spacing, margins, page view, justify and whose highlights are marked. */
+export function AaPanel({
+  prefs,
+  onChange,
+  othersHighlights,
+  onOthersHighlights,
+  othersFailed,
+  onClose,
+}: AaPanelProps) {
   const { theme, setTheme } = useTheme();
   const sizePct =
     ((prefs.fontSize - FONT_SIZE_MIN) / (FONT_SIZE_MAX - FONT_SIZE_MIN)) * 100;
@@ -240,6 +254,20 @@ export function AaPanel({ prefs, onChange, onClose }: AaPanelProps) {
             <span className="rd-toggle-knob" />
           </button>
         </div>
+        <Row label="Others’ highlights">
+          <Segments
+            label="Others’ highlights"
+            options={OTHERS_HIGHLIGHTS}
+            value={othersHighlights}
+            onSelect={onOthersHighlights}
+            testId={(token) => `reader-others-${token}`}
+          />
+          {othersFailed && (
+            <p className="rd-aa-failed" role="alert">
+              Couldn’t save that choice.
+            </p>
+          )}
+        </Row>
       </div>
     </>
   );

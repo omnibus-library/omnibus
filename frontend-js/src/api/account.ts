@@ -9,12 +9,17 @@ import {
   getPostBookDetailScrollStopsUrl,
   getPostHiddenFormatsUrl,
   getPostKindleEmailUrl,
+  getPostOthersHighlightsUrl,
   getPostProfileUrl,
   getPostShareStatsUrl,
   getPostStackSeriesUrl,
   getPostStatsExclusionsUrl,
 } from "./generated/omnibus";
+import type { OthersHighlights as OthersHighlightsWire } from "./generated/schemas";
 import type { FilterClause } from "./library";
+
+/** Whose shared highlights the EPUB reader marks: nobody's, your book clubs', or those and ones shared with everyone. */
+export type OthersHighlights = OthersHighlightsWire;
 
 /** Saves the name other readers see; `null` clears it, so the username shows. */
 export async function setDisplayName(name: string | null): Promise<void> {
@@ -49,6 +54,15 @@ export const setBookDetailScrollStops = saveSwitch(
 
 /** Saves whether other readers on this server may see the reader's stats. */
 export const setShareStats = saveSwitch(getPostShareStatsUrl());
+
+/** Saves whose shared highlights the EPUB reader marks. */
+export async function setOthersHighlights(
+  whose: OthersHighlights,
+): Promise<void> {
+  await send(getPostOthersHighlightsUrl(), "POST", {
+    others_highlights: whose,
+  });
+}
 
 /** Replaces the formats the reader's library view leaves out. */
 export async function setHiddenFormats(formats: string[]): Promise<void> {

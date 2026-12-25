@@ -148,6 +148,9 @@ type AccountFixtures = {
   secondReaderRequest: APIRequestContext;
   secondReaderClubsRequests: ClubsRequests;
   secondReaderProgressRequests: ProgressRequests;
+  secondReaderHighlightsRequests: HighlightsRequests;
+  /** The reader's choice of whose highlights are marked, back to everyone's after the test. */
+  keepOthersHighlights: undefined;
   adminSession: SignedInSession;
   presetGoals: (goals?: { books?: number; pages?: number }) => Promise<void>;
   presetShareStats: (enabled: boolean) => Promise<void>;
@@ -250,6 +253,18 @@ export const test = base.extend<AccountFixtures, AccountWorkerFixtures>({
 
   secondReaderProgressRequests: async ({ secondReaderRequest }, use) => {
     await use(new ProgressRequests(secondReaderRequest));
+  },
+
+  secondReaderHighlightsRequests: async ({ secondReaderRequest }, use) => {
+    await use(new HighlightsRequests(secondReaderRequest));
+  },
+
+  keepOthersHighlights: async ({ readerAccountRequests }, use) => {
+    await use(undefined);
+    await expect(
+      await readerAccountRequests.postOthersHighlights("everyone"),
+      "mark everyone's highlights again",
+    ).toBeOK();
   },
 
   readerAccountRequests: async ({ readerRequest }, use) => {

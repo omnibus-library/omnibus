@@ -129,6 +129,11 @@ const SETTINGS_INDEX: readonly SettingsEntry[] = [
     PREFERENCES,
   ),
   entry(
+    "Others’ highlights",
+    ["reader", "shared highlights", "book clubs", "dotted line"],
+    PREFERENCES,
+  ),
+  entry(
     "Share stats with household",
     ["privacy", "household", "sharing"],
     PREFERENCES,
