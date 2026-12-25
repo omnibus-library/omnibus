@@ -308,7 +308,7 @@ struct ClubDetailView: View {
         openDestination(.clubList(ClubListRoute(list: list, model: model)))
     }
 
-    /// Open the reader at one of your notes.
+    /// Open the reader at a highlight, yours or another member's.
     private func openInBook(_ highlight: Highlight) {
         guard let book = model.currentBook?.book, let cfi = highlight.epubCFIRange else { return }
         ReaderBridge.shared.pendingCFI = cfi

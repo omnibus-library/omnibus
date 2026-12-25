@@ -8,11 +8,13 @@ import Testing
 
 @testable import omnibus
 
-private func note(_ id: Int64, spine: Int64?, bp: Int64, author: Int64 = 2) -> SharedNote {
+private func note(
+    _ id: Int64, spine: Int64?, bp: Int64, author: Int64 = 2, range: String? = nil
+) -> SharedNote {
     SharedNote(
         id: id, bookUUID: "u-p", author: person(author, "Maya Lin"), byAssistant: false,
         audience: .club, clubs: [NoteClub(id: 1, name: "Sunday Readers")], color: .amber,
-        text: "passage \(id)", note: nil, noteHtml: nil, spineIndex: spine, chapterTitle: nil,
+        text: "passage \(id)", note: nil, noteHtml: nil, epubCFIRange: range, spineIndex: spine, chapterTitle: nil,
         bookPositionBp: bp, createdAt: 1
     )
 }
@@ -48,6 +50,20 @@ private actor Switch {
 
 @MainActor
 struct ClubNotesModelTests {
+    @Test func anotherMembersHighlightOpensInTheBookAtItsPassage() async {
+        let range = "epubcfi(/6/6!/4/2,/1:0,/1:5)"
+        let model = ClubNotesModel(
+            clubId: 1,
+            api: fakeClubsAPI(clubNotes: { _ in
+                SharedNotes(notes: [note(9, spine: 2, bp: 3000, range: range), note(10, spine: 2, bp: 3100)], lockedCount: 0)
+            })
+        )
+        await model.load(bookUUID: "u-p")
+        let opens = model.notes.map { DetailRead.opensInBook(hasEpub: true, anchor: $0.epubCFIRange) }
+        #expect(model.notes.map(\.epubCFIRange) == [range, nil])
+        #expect(opens == [true, false])
+    }
+
     @Test func loadReadsTheClubsNotesAndYourHighlightsInTheBook() async {
         let model = ClubNotesModel(
             clubId: 1,

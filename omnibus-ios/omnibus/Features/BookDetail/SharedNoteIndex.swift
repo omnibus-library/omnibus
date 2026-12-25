@@ -1,9 +1,8 @@
 //  SharedNoteIndex.swift
-//  Other readers' notes as the Book Map holds them. A shared note becomes a highlight-shaped item —
-//  no anchor to open, placed by the spine document and chapter title the server filed it under —
-//  so the map, the chapter rows, the search and the card take it as they take the reader's own.
-//  Who wrote it, and where in its document the passage sits (its range, else its book position),
-//  are looked up here by its id, so it sorts among the reader's own rather than after them.
+//  Other readers' highlights as the Book Map holds them. A shared one becomes a highlight-shaped item,
+//  placed by its range, else by the spine document and chapter title the server filed it under, so the
+//  map, the chapter rows, the search, the card and Open in book take it as they take the reader's own.
+//  Who wrote it, and where one with no range sits in the book, are looked up here by its id.
 
 import Foundation
 
@@ -11,7 +10,7 @@ extension SharedNote {
     /// The note as the Book Map lists it. Its id is its highlight's, so it never clashes with one of yours.
     var asHighlight: Highlight {
         Highlight(
-            id: id, bookUUID: bookUUID, epubCFIRange: nil, color: color, note: note, text: text,
+            id: id, bookUUID: bookUUID, epubCFIRange: epubCFIRange, color: color, note: note, text: text,
             clientID: nil, createdAt: createdAt, spineIndex: spineIndex, chapterTitle: chapterTitle,
             audience: audience, audienceClubs: clubs, byAssistant: byAssistant
         )
@@ -31,11 +30,7 @@ struct SharedNoteIndex {
         items = list.map(\.asHighlight)
         index = HighlightIndex(
             items,
-            positions: Dictionary(list.map { ($0.id, $0.bookPositionBp) }, uniquingKeysWith: { _, last in last }),
-            ranges: Dictionary(
-                list.compactMap { note in note.epubCFIRange.map { (note.id, $0) } },
-                uniquingKeysWith: { _, last in last }
-            )
+            positions: Dictionary(list.map { ($0.id, $0.bookPositionBp) }, uniquingKeysWith: { _, last in last })
         )
         notes = Dictionary(list.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
     }
