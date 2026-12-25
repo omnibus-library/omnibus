@@ -51,8 +51,8 @@ fn parse_mode(raw: &str) -> CrossFormatLinkMode {
 }
 
 /// Confirm (or re-confirm) a link. Snapshots the book's current audio file
-/// set so later file changes read as stale, and replaces any existing row
-/// wholesale — a re-confirmation is a fresh declaration, not a merge.
+/// set so later file changes read as stale. A re-confirmation replaces the
+/// declaration but keeps the follow setting.
 pub async fn upsert_link(
     pool: &SqlitePool,
     user_id: i64,
@@ -87,21 +87,18 @@ pub async fn confirm_link(
         apply_audio_order_tx(&mut tx, book_id, order).await?;
     }
     let snapshot = snapshot_json(&audio_files(&mut *tx, book_id).await?);
-    // Confirming the alignment IS turning sync on — the modal's confirm
-    // button says exactly that, and a linked book that still prompts on
-    // every surface switch reads as broken (live QA on #1944). The follow
-    // toggle can still switch it off afterward; user anchors survive only
-    // when the audio set (ordinal order included), mode, AND narrations
-    // primary are all unchanged — anchors store global seconds on one
-    // concrete timeline, and any of those three changing makes that
-    // timeline a different ruler the stored pairs no longer measure.
+    // A first link turns following on, or a linked book would still prompt on
+    // every switch. Confirming an existing link leaves the reader's setting.
+    // User anchors survive only when the audio set (ordinal order included),
+    // mode AND narrations primary are all unchanged: they store global
+    // seconds on one concrete timeline, and any of those three changing
+    // makes it a different ruler.
     sqlx::query(
         "INSERT INTO cross_format_links
             (user_id, book_uuid, mode, primary_book_file_id, audio_snapshot, confirmed_at, follow)
          VALUES (?, ?, ?, ?, ?, CAST(strftime('%s','now') AS INTEGER), 1)
          ON CONFLICT(user_id, book_uuid) DO UPDATE SET
             mode = excluded.mode,
-            follow = 1,
             primary_book_file_id = excluded.primary_book_file_id,
             user_anchors = CASE
                 WHEN cross_format_links.audio_snapshot = excluded.audio_snapshot
