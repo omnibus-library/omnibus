@@ -1,9 +1,11 @@
 /*
  * epub-reader-glue.js — Omnibus epub.js bridge.
  *
- * Depends on two globals that MUST be loaded as siblings BEFORE this file:
+ * Depends on three globals that MUST be loaded as siblings BEFORE this file:
  *   - `ePub`  (epubjs@0.3.93)  — vendored at ./epub.min.js
  *   - `JSZip` (jszip@3.10.1)   — vendored at ./jszip.min.js
+ *   - `OmnibusSharedHighlights` — ./shared-highlights.js, others' highlights:
+ *     drawn, grouped and hit-tested the same way in the web reader
  *
  * The host page (`reader.html`) sets two optional callbacks on `window`:
  *   - `__omnibusOnRelocate(json)` — invoked (debounced) on every epub.js
@@ -41,6 +43,12 @@
  *   addAnnotation(cfiRange, color)
  *   removeAnnotation(cfiRange)
  *   clearAnnotations()
+ *   setSharedHighlights([{ id, cfi, createdAt, text, hasNote }])
+ *                                   marks others' highlights, replacing the last
+ *                                   list; apart from the annotations above
+ *   clearSharedHighlights()
+ *   openSharedHighlight(id|null)    tints the line of the highlight with this id
+ *                                   while its list is open
  *   requestToc()                    re-emits __omnibusOnToc
  *   display(target)                 navigate to a TOC href or CFI (also the
  *                                   target of in-book content-link taps —
@@ -75,6 +83,13 @@
  *     end of the range is on another page.
  *   - `__omnibusOnSelectionCleared(_)` — the range collapsed (tap-away,
  *     the page turned away from it), so the host can drop its selection UI.
+ * Highlight callback:
+ *   - `__omnibusOnAnnotationTap(json)` — a tap on the reader's own highlight, a
+ *     dotted line under others', or both, as { cfiRange, rects, line }:
+ *     `cfiRange` and its rows are the reader's own there (null and none
+ *     without one); `line` is { ids, passages: [{ text, ids }], rects }, every
+ *     highlight on the line with its notes grouped by passage, or null off
+ *     every line. Rows are in host-window coordinates, on this page only.
  * Table-of-contents callback:
  *   - `__omnibusOnToc(json)` — invoked once the book is ready (and on
  *     requestToc()), with a flat [{ label, href, level }] array.
@@ -89,6 +104,9 @@
 
   var book = null;
   var rendition = null;
+  var shared = window.OmnibusSharedHighlights.create(function () {
+    return rendition;
+  });
   // Memoized once the package metadata is loaded; see `bookIsRTL`.
   var bookIsRTLMemo = null;
   var relocateTimer = null;
@@ -366,6 +384,8 @@
         : null;
     return {
       cfi: cfi,
+      // Where the page on screen ends: how far others' highlights are asked for.
+      endCfi: (location && location.end && location.end.cfi) || null,
       page: page + 1,
       totalPages: totalPages,
       pct: pct,
@@ -461,6 +481,7 @@
       rendition = book.renderTo(elementId, renderOpts);
 
       installGestureNav();
+      rendition.on("rendered", shared.render);
       installContentEnhancements();
       installContentLinkNav();
       installStageResizeWatch(elementId);
@@ -476,6 +497,7 @@
       // selection — Light ink on a black page.
       currentTheme = opts.theme || "dark";
       applyHostGround(currentTheme);
+      shared.setInk(foregroundColorForTheme(currentTheme));
       currentFontsHref = opts.fontsHref || null;
       // Nothing has rendered yet, so the content hook applies both on first paint.
       currentFontFamily = opts.fontFamily || null;
@@ -3040,12 +3062,12 @@
         return;
       }
 
-      // Otherwise a stationary tap. A highlight under it wins — the passage
-      // is the more specific target — then the outer 20% gutters turn the
-      // page, and anything else toggles the chrome.
+      // Otherwise a stationary tap. A highlight under it wins, the reader's own
+      // or others' — the passage is the more specific target — then the outer
+      // 20% gutters turn the page, and anything else toggles the chrome.
       if (Math.abs(dx) < 10 && Math.abs(dy) < 10 && dt < 500) {
         var tap = hostPoint(t);
-        var hit = peekTouch ? null : annotationAtHostPoint(tap.x, tap.y);
+        var hit = peekTouch ? null : annotationAtHostPoint(tap.x, tap.y, e.target);
         if (hit) {
           emitAnnotationTap(hit);
           return;
@@ -3097,6 +3119,7 @@
     currentTheme = name;
     applyHostGround(name);
     applyMarkStyles();
+    shared.setInk(foregroundColorForTheme(name));
     // Re-tint reader-owned colours in every rendered section for the new ground.
     try {
       rendition.getContents().forEach(function (c) {
@@ -3210,6 +3233,7 @@
         /* view mid-teardown */
       }
     }
+    shared.render();
   }
 
   // Repaint once the pending reflow has settled: after the next paint
@@ -3355,16 +3379,31 @@
     }
   }
 
-  // The highlight under a point, in host-window coordinates, with the same
-  // per-line geometry a selection reports so the host anchors one menu the
-  // same way for both.
+  // What a tap at a point opens, in host-window coordinates: the reader's own
+  // highlight there and the dotted line there, either of which may be missing,
+  // or null for neither.
   //
   // Hit-tested here rather than bound to the mark's own DOM listener: that
   // listener fires on `touchstart`, so a swipe that merely *began* on a
   // highlighted word opened a menu about it, and the tap also reached the
   // document as a page tap — two events for one touch, which the host could
   // only ever pair up by arrival time.
-  function annotationAtHostPoint(x, y) {
+  function annotationAtHostPoint(x, y, target) {
+    var own = ownHighlightAt(x, y);
+    // A link keeps its own tap.
+    var onLink = target && target.closest && target.closest("a[href]");
+    var line = onLink ? null : shared.at(x, y);
+    if (!own && !line) return null;
+    return {
+      cfiRange: own ? own.cfiRange : null,
+      rects: own ? own.rects : [],
+      line: line,
+    };
+  }
+
+  // The reader's own highlight under a point, with the same per-line geometry
+  // a selection reports so the host anchors one menu the same way for both.
+  function ownHighlightAt(x, y) {
     if (!rendition || !rendition.annotations) return null;
     var store = rendition.annotations._annotations;
     if (!store) return null;
@@ -3463,7 +3502,25 @@
     }
   }
 
+  // Marks others' highlights on the page: `[{ id, cfi, createdAt, text, hasNote }]`,
+  // replacing the last list. Drawn in a layer of their own, so nothing the
+  // reader does to a highlight of theirs touches one.
+  function setSharedHighlights(highlights) {
+    shared.set(highlights);
+  }
+
+  function clearSharedHighlights() {
+    shared.open(null);
+    shared.set([]);
+  }
+
+  // Tints the line of the highlight with this id while its list is open; null ends it.
+  function openSharedHighlight(id) {
+    shared.open(id);
+  }
+
   function destroy() {
+    clearSharedHighlights();
     if (!rendition) return;
     teardown();
   }
@@ -4135,6 +4192,9 @@
     addAnnotation: addAnnotation,
     removeAnnotation: removeAnnotation,
     clearAnnotations: clearAnnotations,
+    setSharedHighlights: setSharedHighlights,
+    clearSharedHighlights: clearSharedHighlights,
+    openSharedHighlight: openSharedHighlight,
     requestToc: requestToc,
     display: display,
     seek: seek,

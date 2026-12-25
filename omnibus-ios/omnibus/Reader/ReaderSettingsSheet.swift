@@ -1,5 +1,7 @@
 //  ReaderSettingsSheet.swift
-//  Reading typography: page theme, face, size, leading, margins.
+//  Reading typography: page theme, face, size, leading, margins, and whose
+//  highlights the page marks, which alone is the account's rather than this
+//  device's.
 //
 //  Was a stock `Form` of system segmented controls — grey chrome from a
 //  different app, on the one surface where the reader is most likely to be
@@ -14,6 +16,9 @@ struct ReaderSettingsSheet: View {
 
     @Environment(\.palette) private var palette
     @Environment(\.dismiss) private var dismiss
+    @Environment(AppState.self) private var app
+
+    @State private var othersHighlights = AccountSetting(value: OthersHighlights.everyone, saved: .everyone)
 
     /// What the resting detent is cut from: the navigation bar and the scroll
     /// content under it, as last laid out. Zero until the first layout reports.
@@ -72,13 +77,29 @@ struct ReaderSettingsSheet: View {
                             selection: $controller.settings.pageTurn
                         )
 
-                        Plate {
-                            PlateRow(label: "Justify text", isFirst: true) {
-                                Toggle("", isOn: $controller.settings.justify)
-                                    .labelsHidden()
-                                    .tint(palette.accentColor)
+                        VStack(alignment: .leading, spacing: 6) {
+                            Plate {
+                                PlateRow(label: "Justify text", isFirst: true) {
+                                    Toggle("", isOn: $controller.settings.justify)
+                                        .labelsHidden()
+                                        .tint(palette.accentColor)
+                                }
+                                // A server that never sent the setting can't save it either.
+                                if app.user?.othersHighlightsSetting != nil {
+                                    PlateRow(label: "Others\u{2019} highlights") {
+                                        OthersHighlightsMenu(setting: $othersHighlights)
+                                    }
+                                }
+                            }
+
+                            if let error = othersHighlights.error {
+                                Text(error)
+                                    .font(.ui(12))
+                                    .foregroundStyle(palette.badColor)
+                                    .padding(.horizontal, 4)
                             }
                         }
+                        .savesOthersHighlights($othersHighlights)
                     }
                 }
                 .screenPadding()

@@ -17,6 +17,7 @@ struct ReaderView: View {
 
     init(book: Book) {
         self.book = book
+        _shared = State(initialValue: SharedHighlightsModel(bookUUID: book.uuid))
     }
 
     @Environment(\.palette) private var palette
@@ -29,6 +30,8 @@ struct ReaderView: View {
     /// Opened at a place the book page asked for, which automatic resume must not move.
     @State private var openedAtAskedPlace = false
     @State private var controller = ReaderController()
+    /// Others' highlights in this book.
+    @State private var shared: SharedHighlightsModel
     /// The reading view opens bare, the way a book does — the buttons are one
     /// centre tap away, and opening onto them puts chrome over the first page
     /// of every book for someone who only wanted to read.
@@ -209,6 +212,11 @@ struct ReaderView: View {
         // reading theme — white-on-white otherwise. Sheets opt back out below.
         .preferredColorScheme(pageScheme)
         .task { await prepare() }
+        .modifier(SharedHighlightsSync(model: shared, controller: controller))
+        .onChange(of: tapOpensNothing) { _, nothing in
+            // A highlight gone from under its menu: end the tap, or the page keeps it open.
+            if nothing { controller.tappedAnnotation = nil }
+        }
         // For the passage menu's Seen by: which of your clubs are reading this book.
         .task { await myClubs.refresh() }
         .onChange(of: passage?.id) { _, _ in audiencePick = nil }
@@ -325,16 +333,27 @@ struct ReaderView: View {
     // MARK: - Passage menu
 
     /// A passage worth a menu: either a live selection, or a highlight already
-    /// on the page that was tapped. One menu serves both — the verbs are the
-    /// same, and only whether there is already a colour differs.
+    /// on the page that was tapped — the reader's own, others' on one dotted
+    /// line, or both. One menu serves them all — the verbs are the same, and
+    /// only whether there is already a colour differs.
     private enum Passage: Equatable {
         case selection(SelectionData)
-        case highlight(Highlight, [PageRect])
+        case highlight(Highlight, SharedLineList?, [PageRect])
+        case others(SharedLineList, line: Int64, [PageRect])
 
         var rects: [PageRect] {
             switch self {
             case .selection(let selection): selection.rects
-            case .highlight(_, let rects): rects
+            case .highlight(_, _, let rects), .others(_, _, let rects): rects
+            }
+        }
+
+        /// Others' highlights on the tapped line.
+        var list: SharedLineList? {
+            switch self {
+            case .selection: nil
+            case .highlight(_, let list, _): list
+            case .others(let list, _, _): list
             }
         }
 
@@ -347,15 +366,14 @@ struct ReaderView: View {
             // CFI, and two of them would otherwise share one identity. The
             // handle outlives the swap from a stand-in id to the server's, so
             // an open menu isn't torn down and brought back for it.
-            case .highlight(let highlight, _): "hl:\(highlight.pathID)"
+            case .highlight(let highlight, _, _): "hl:\(highlight.pathID)"
+            case .others(_, let line, _): "line:\(line)"
             }
         }
     }
 
     private var passage: Passage? {
-        if let tap = controller.tappedAnnotation, let highlight = tappedHighlight(tap) {
-            return .highlight(highlight, tap.rects)
-        }
+        if let tapped = controller.tappedAnnotation.flatMap(tappedPassage) { return tapped }
         guard let selection = controller.selection,
               !selection.dragging,
               !adjustingSelection,
@@ -364,10 +382,25 @@ struct ReaderView: View {
         return .selection(selection)
     }
 
+    private func tappedPassage(_ tap: AnnotationTapData) -> Passage? {
+        let list = tap.line.flatMap { SharedLineList($0, from: shared.shown) }
+        // Both, so the menu covers neither the tinted line nor the reader's own words.
+        let rects = (tap.rects + (tap.line?.rects ?? [])).sorted { $0.y < $1.y }
+        if let own = tappedHighlight(tap) { return .highlight(own, list, rects) }
+        guard let list, let line = tap.line?.ids.first else { return nil }
+        return .others(list, line: line, rects)
+    }
+
+    private var tapOpensNothing: Bool {
+        controller.tappedAnnotation.map { tappedPassage($0) == nil } ?? false
+    }
+
     /// The stored highlight a passage already carries, if any.
     private func storedHighlight(_ passage: Passage) -> Highlight? {
         switch passage {
-        case .highlight(let highlight, _):
+        case .others:
+            return nil
+        case .highlight(let highlight, _, _):
             return highlight
         case .selection(let selection):
             guard let existing = selection.existing else { return nil }
@@ -378,7 +411,8 @@ struct ReaderView: View {
     private func passageText(_ passage: Passage) -> String {
         switch passage {
         case .selection(let selection): selection.text
-        case .highlight(let highlight, _): highlight.text ?? ""
+        case .highlight(let highlight, _, _): highlight.text ?? ""
+        case .others: ""
         }
     }
 
@@ -413,12 +447,16 @@ struct ReaderView: View {
     @ViewBuilder
     private var passageMenu: some View {
         if let passage {
+            let stored = storedHighlight(passage)
+            let ownNote = passage.list == nil ? nil : stored?.note?.nilIfBlank
+            let offersActions = if case .others = passage { false } else { true }
+
             // A tapped highlight has no glue-side state to dismiss it, so the
             // scrim is what closes it — including over the gutters, which
             // would otherwise turn the page out from under a menu about a
             // passage on it. A live selection needs no scrim: the glue clears
             // it on the next tap, and a scrim would swallow handle drags.
-            if case .highlight = passage {
+            if controller.tappedAnnotation != nil {
                 Color.clear
                     .contentShape(Rectangle())
                     .ignoresSafeArea()
@@ -428,9 +466,10 @@ struct ReaderView: View {
             PassageAnchor(
                 rects: passage.rects,
                 width: AnnotationMenu.width,
-                height: AnnotationMenu.height(showingAudience: true)
-            ) { tail in
-                let stored = storedHighlight(passage)
+                height: passage.list == nil
+                    ? AnnotationMenu.height(showingAudience: true)
+                    : AnnotationMenu.listedHeight(ownNote: ownNote != nil, actions: offersActions)
+            ) { tail, scrolled, natural in
                 AnnotationMenu(
                     current: stored?.color,
                     hasNote: stored?.note?.nilIfBlank != nil,
@@ -439,7 +478,12 @@ struct ReaderView: View {
                     onAction: { action in Task { await run(action, on: passage) } },
                     canRemove: stored != nil,
                     tail: tail,
-                    audience: audienceRow(stored)
+                    audience: audienceRow(stored),
+                    others: passage.list,
+                    ownNote: ownNote,
+                    offersActions: offersActions,
+                    scrolled: scrolled,
+                    natural: natural
                 )
                 // Grows out of its own tail — the point on the passage it
                 // speaks for. On the anchor, which fills the screen, the same
@@ -518,7 +562,8 @@ struct ReaderView: View {
 
     /// The stored highlight a tapped mark belongs to.
     private func tappedHighlight(_ tap: AnnotationTapData) -> Highlight? {
-        highlights.first { $0.epubCFIRange == tap.cfiRange }
+        guard let cfiRange = tap.cfiRange else { return nil }
+        return highlights.first { $0.epubCFIRange == cfiRange }
     }
 
     /// Put the menu away, whichever kind of passage raised it.

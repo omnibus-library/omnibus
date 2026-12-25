@@ -419,7 +419,8 @@ already reserves its room, so a toggle never moves the page.
 
 > `Reader/Web/epub-reader-glue.js` has **diverged** from
 > `frontend-js/src/vendor/reader/` — it carries iOS-only additions the web build
-> doesn't have: annotation taps (`__omnibusOnAnnotationTap`), note underlines,
+> doesn't have: annotation taps (`__omnibusOnAnnotationTap`, which also carry the
+> dotted line tapped; the web glue reports those alone), note underlines,
 > `seek(fraction, id)` for the scrubber and follow jumps, `chapterPagesLeft` and
 > `settledSeek` on the relocate payload,
 > `applyHostGround` (paints the host document the page's ground, so the bands
@@ -428,7 +429,11 @@ already reserves its room, so a toggle never moves the page.
 > `getSelection` can't drop it). Merge changes from
 > the web copy rather than overwriting. The bridge depends on
 > `buildRelocateData`'s payload shape (`pct`, `chapter` as an index,
-> `chapterTitle`, `chapterPagesLeft`, `settledSeek`).
+> `chapterTitle`, `chapterPagesLeft`, `settledSeek`, `endCfi`).
+>
+> `Reader/Web/shared-highlights.js`, which draws others' highlights, has **not**
+> diverged: it is the web reader's file byte for byte, and a test fails when the
+> copies differ. Change both together.
 
 **One tap on a highlight arrives twice.** The mark's own listener reports an
 annotation tap, and the same touch bubbles to the document as a page tap — and

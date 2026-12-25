@@ -4,7 +4,7 @@
 //  Book Map, every note counted, with how many are still ahead of you at the
 //  foot and Share highlights in the heading. Cards carry no audience tag (every
 //  note here is the club's) and the tab has no select mode (Share highlights
-//  does the sharing); only your own notes open in the book or change.
+//  does the sharing); each opens in the book, and only your own change.
 
 import SwiftUI
 
@@ -157,7 +157,9 @@ struct ClubNotesTab: View {
     private func card(_ highlight: Highlight, _ context: CardContext, book: Book) -> some View {
         if let note = notes.sharedIndex.note(highlight) {
             KeptLineRow(
-                highlight: highlight, chapter: context.chapter, onQuote: { quote(highlight) },
+                highlight: highlight, chapter: context.chapter,
+                opensInBook: DetailRead.opensInBook(hasEpub: book.hasEpub, anchor: highlight.epubCFIRange),
+                onQuote: { quote(highlight) }, onOpenInBook: { onOpenInBook(highlight) },
                 marking: context.marking, byline: .of(note.author), isOwn: false
             )
         } else {

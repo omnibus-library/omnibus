@@ -3,7 +3,7 @@
 //  passage in the reading italic, its note under it, and a meta line naming the chapter and the day, who
 //  can see it, and the menu of what can be done with it. Above the passage, who wrote it when the tab
 //  lists more than the reader's own. The book page's Highlights and a club's Notes both draw their
-//  cards with it; another reader's note offers its passage only, never an edit.
+//  cards with it; another reader's highlight opens in the book but is never edited.
 
 import SwiftUI
 
@@ -38,8 +38,7 @@ struct KeptLineRow: View {
     var marking: String? = nil
     /// The writer the card names; `nil` names no one, as the reader's own highlights on their book page.
     var byline: NoteByline? = nil
-    /// Whether it is the reader's own to edit, recolour and delete. Another reader's note offers its
-    /// passage only.
+    /// Whether it is the reader's own to edit, recolour and delete.
     var isOwn = true
     /// Who can see it, at the end of the footer: `Only me`, its clubs' names, `Everyone`.
     var audienceTag: String? = nil
@@ -196,6 +195,13 @@ struct KeptLineRow: View {
                     Label("Copy", systemImage: "doc.on.doc")
                 }
             }
+            if opensInBook {
+                Button {
+                    onOpenInBook()
+                } label: {
+                    Label("Open in book", systemImage: "book")
+                }
+            }
             if isOwn { ownActions }
         } label: {
             Image(systemName: "ellipsis")
@@ -210,13 +216,6 @@ struct KeptLineRow: View {
 
     @ViewBuilder
     private var ownActions: some View {
-        if opensInBook {
-            Button {
-                onOpenInBook()
-            } label: {
-                Label("Open in book", systemImage: "book")
-            }
-        }
         Button {
             noteDraft = highlight.note ?? ""
             editingNote = true

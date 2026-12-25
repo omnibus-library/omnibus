@@ -91,6 +91,17 @@ struct PanelPlacementTests {
         #expect(abs((placement.center.x - panel.width / 2 + tailX) - expected) < 0.5)
     }
 
+    @Test("resolve opens on the facing page of a spread, with no tail, when neither side has room")
+    func resolveOpensOnTheFacingPage() {
+        let spread = CGSize(width: 951, height: 669)
+        let placement = PanelPlacement.resolve(
+            rects: [rect(x: 48, y: 180, w: 389, h: 330)], panel: panel, in: spread
+        )
+
+        #expect(placement.center == CGPoint(x: spread.width * 0.75, y: 345))
+        #expect(placement.tail == .none)
+    }
+
     @Test("resolve falls back to the bottom of the page when there is no geometry")
     func resolveFallsBackWithoutRects() {
         let placement = PanelPlacement.resolve(rects: [], panel: panel, in: page)

@@ -47,6 +47,7 @@
     </style>
     <script src="jszip.min.js"></script>
     <script src="epub.min.js"></script>
+    <script src="shared-highlights.js"></script>
     <script src="epub-reader-glue.js"></script>
   </head>
   <body>
@@ -81,8 +82,8 @@
       window.__omnibusOnSelectionCleared = function () {
         send("selectionCleared", null);
       };
-      // A tap on an existing highlight, so the host can offer recolour /
-      // note / remove rather than only ever creating new ones.
+      // A tap on an existing highlight or a dotted line under others', so the
+      // host can offer recolour / note / remove, and list who marked the words.
       window.__omnibusOnAnnotationTap = function (json) {
         send("annotationTap", json);
       };

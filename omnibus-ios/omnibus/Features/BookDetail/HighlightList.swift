@@ -54,8 +54,7 @@ struct HighlightIndex {
         /// The spine document: the server's, else the one the CFI names, so a row the server never
         /// placed (made offline, or stored before the field existed) still sorts where it sits.
         let spine: Int64?
-        /// Where the range starts inside that document: the highlight's own, else the range another
-        /// reader's note was placed by; `nil` for an anchor that is not a CFI.
+        /// Where the range starts inside that document; `nil` for an anchor that is not a CFI.
         let steps: [Int]?
         /// Where a passage with no CFI sits in the book, in hundredths of a percent, when the server
         /// said: another reader's shared note.
@@ -65,11 +64,10 @@ struct HighlightIndex {
 
     private let entries: [Int64: Entry]
 
-    /// `positions` places the passages that have no CFI, by id; `ranges` gives, by id, the range of a
-    /// passage that carries none to open, so it sorts among the reader's own in its document.
-    init(_ list: [Highlight], positions: [Int64: Int64] = [:], ranges: [Int64: String] = [:]) {
+    /// `positions` places the passages that have no CFI, by id.
+    init(_ list: [Highlight], positions: [Int64: Int64] = [:]) {
         entries = Dictionary(
-            list.map { ($0.id, Self.makeEntry($0, position: positions[$0.id], range: ranges[$0.id])) },
+            list.map { ($0.id, Self.makeEntry($0, position: positions[$0.id])) },
             uniquingKeysWith: { _, last in last }
         )
     }
@@ -85,11 +83,11 @@ struct HighlightIndex {
 
     /// The entry for `highlight`, worked out on the spot for one the index was not built for.
     func entry(for highlight: Highlight) -> Entry {
-        entries[highlight.id] ?? Self.makeEntry(highlight, position: nil, range: nil)
+        entries[highlight.id] ?? Self.makeEntry(highlight, position: nil)
     }
 
-    private static func makeEntry(_ highlight: Highlight, position: Int64?, range: String?) -> Entry {
-        let cfi = highlight.epubCFIRange ?? range
+    private static func makeEntry(_ highlight: Highlight, position: Int64?) -> Entry {
+        let cfi = highlight.epubCFIRange
         return Entry(
             spine: highlight.spineIndex ?? cfi.flatMap { ChapterLocator.spineIndex(cfi: $0) },
             steps: cfi.flatMap { ChapterLocator.documentSteps(cfi: $0) },

@@ -548,6 +548,8 @@ struct UserSummary: Codable, Hashable, Sendable {
     /// lenient `Bool`, which defaults a missing key to `false` — the
     /// household contract wants a missing key to mean *on*, the opposite.
     var shareStatsSetting: Bool?
+    /// Raw wire value; read `othersHighlights`. `nil` from a server that predates the setting.
+    var othersHighlightsSetting: OthersHighlights?
     /// The filter whose matching books the reader's stats leave out; `nil` from a server that predates it.
     var statsExclusionsSetting: StatsExclusions?
     /// Whether the server has book requests on; every reader may then see them.
@@ -564,6 +566,9 @@ struct UserSummary: Codable, Hashable, Sendable {
     /// Missing means on, per the household contract.
     var shareStats: Bool { shareStatsSetting ?? true }
 
+    /// Whose shared highlights the EPUB reader marks. Missing means everyone's.
+    var othersHighlights: OthersHighlights { othersHighlightsSetting ?? .everyone }
+
     enum CodingKeys: String, CodingKey {
         case id, username
         case isAdmin = "is_admin"
@@ -576,6 +581,7 @@ struct UserSummary: Codable, Hashable, Sendable {
         case hiddenFormats = "hidden_formats"
         case stackSeries = "stack_series"
         case shareStatsSetting = "share_stats"
+        case othersHighlightsSetting = "others_highlights"
         case statsExclusionsSetting = "stats_exclusions"
         case bookRequests = "book_requests"
         case canStartRequests = "can_start_requests"

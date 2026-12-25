@@ -151,16 +151,37 @@ struct SharedNoteIndexTests {
         #expect(notes.people(in: notes.items + [onSpine(9, 1)]).map(\.userId) == [7, 8])
     }
 
-    @Test("turns a shared note into a highlight with no anchor, keeping its place and audience")
-    func turnsASharedNoteIntoAnUnanchoredHighlight() {
-        let item = shared(4, spine: 3, title: "Three", color: .rose, range: "epubcfi(/6/8!/4/2,/1:0,/1:5)")
-            .asHighlight
+    @Test("turns a shared note into a highlight that keeps its range, place and audience")
+    func turnsASharedNoteIntoAHighlight() {
+        let range = "epubcfi(/6/8!/4/2,/1:0,/1:5)"
+        let item = shared(4, spine: 3, title: "Three", color: .rose, range: range).asHighlight
 
-        #expect(item.epubCFIRange == nil)
+        #expect(item.epubCFIRange == range)
         #expect(item.spineIndex == 3)
         #expect(item.chapterTitle == "Three")
         #expect(item.color == .rose)
         #expect(item.audienceTarget == .club(1))
+    }
+}
+
+@Suite("Open in book on others' highlights")
+struct SharedOpenInBookTests {
+    @Test("offers it for a passage in the EPUB, and never for one with no place there")
+    func offersOpenInBookForAPlacedPassage() {
+        let placed = shared(1, spine: 3, range: "epubcfi(/6/8!/4/2,/1:0,/1:5)").asHighlight
+        let unplaced = shared(2, spine: 3).asHighlight
+
+        #expect(DetailRead.opensInBook(hasEpub: true, anchor: placed.epubCFIRange))
+        #expect(!DetailRead.opensInBook(hasEpub: true, anchor: unplaced.epubCFIRange))
+        #expect(!DetailRead.opensInBook(hasEpub: false, anchor: placed.epubCFIRange))
+    }
+
+    @Test("places a passage by its range in the chapter it falls in")
+    func placesAPassageByItsRange() {
+        let structure = epubStructure(("I", 1, 0), ("III", 2, 30), ("V", 5, 70))
+        let item = shared(1, spine: 2, range: "epubcfi(/6/6!/4/2,/1:0,/1:5)").asHighlight
+
+        #expect(ids(BookMapRules.build([], others: [item], structure: structure).columns[1].others) == [1])
     }
 }
 

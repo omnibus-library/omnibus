@@ -217,7 +217,7 @@ enum BookMapRules {
     }
 
     /// Where a highlight sits: a column, the PDF pages group for a PDF anchor in an EPUB's map, or
-    /// nowhere. One with no anchor of its own — another reader's note — sits where the server filed it.
+    /// nowhere. One with no anchor sits where the server filed it.
     private static func place(_ highlight: Highlight, in structure: BookStructure) -> Place {
         guard let anchor = highlight.epubCFIRange else { return filed(highlight, in: structure) }
         let page = PDFAnchor.page(of: anchor)

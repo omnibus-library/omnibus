@@ -283,10 +283,11 @@ The same map lists other readers' highlights, and a club's Highlights tab is the
 body is `HighlightsBrowser`, fed a `BookMapItems`: what it counts (marks, row counts, the open rule,
 the All view) and what it lists beside them uncounted. The book page counts the reader's own
 highlights and lists clubmates' unlocked ones beside them; a club's tab counts every highlight on
-it. A `SharedNote` becomes a highlight-shaped item with no anchor (`SharedNote.asHighlight`), placed
-by the spine document and chapter title the server filed it under, its passage order kept by
-`HighlightIndex` positions; `SharedNoteIndex` looks up its writer by id for the card's byline and
-the faces over its column. The book page's select mode (`HighlightSelection`) ticks only what the
+it. A `SharedNote` becomes a highlight-shaped item (`SharedNote.asHighlight`), placed by its range,
+else by the spine document and chapter title the server filed it under with its passage order kept by
+`HighlightIndex` positions, and it opens in the book at that range; `SharedNoteIndex` looks up its
+writer by id for the card's byline and the faces over its column. The book page's select mode
+(`HighlightSelection`) ticks only what the
 filters show and drops what a filter hides; sharing goes through the bulk audience route in one
 request, recolour and delete through the outbox one highlight at a time. The book page stays quiet
 (`NoteAudienceChoice.isQuiet`) for a reader in no club, with nothing shared and no shared highlight
@@ -612,10 +613,37 @@ audience — "Who can see it" on the book page, the club's Highlights tab or the
 passage menu, and the book page's select-several — goes straight to
 `PUT /api/highlights/{id}/audience` or the bulk route and is off while offline.
 Other readers' highlights are read online-only (`ClubNotesModel` for the club,
-`BookDetailModel.sharedNotes` for the book) and are never drawn in the reader.
+`BookDetailModel.sharedNotes` for the book, and the EPUB reader below).
 Both tabs lay them out on the Book Map (see The book page above); the
 club's reads its columns from `ClubDetailModel`'s chapters and table of
 contents, and waits on them as the book page does.
+
+**The EPUB reader marks others' highlights.** `SharedHighlightsModel` asks
+`GET /api/books/{uuid}/shared-notes` for them with `through`, the CFI where the page on
+screen ends (`endCfi` on the relocate payload), when the book opens and again only once a page
+ends past the furthest one asked about, so nothing past the reader's screen or saved place
+reaches the phone. The server's answer always covers everything up to there and replaces the
+last. It is best effort like the club reads: straight through `APIClient`, one request at a
+time, kept in memory for the session, silent when it fails, and never asked for offline or
+when the account's "Others' highlights" setting is None. Book clubs filters by `audience` on
+the phone, so changing the setting asks nothing. The setting
+(`UserSummary.othersHighlights`) is the account's, not one of `ReaderSettings`; the reading
+sheet and User settings share its menu and its save (`savesOthersHighlights`).
+
+The marks are drawn by `Reader/Web/shared-highlights.js`, the one script the web and iOS
+readers share: a byte-for-byte copy of `frontend-js/src/vendor/reader/`'s, which a test in
+`tests/ios_glue/` compares. It checks each highlight's words against the page's, joins those
+that overlap, or touch within a paragraph, into dotted lines, draws them in an SVG layer of
+their own over the section (never as epub.js annotations, which would replace the reader's own
+highlight on the same range), and answers a tap with the line's notes grouped by passage.
+Change both copies together. The glue says when to draw: after a section renders and wherever
+`repaintAnnotations` re-measures. A quick tap on a line reaches `ReaderController` as
+`AnnotationTapData.line`, beside the reader's own highlight at that point when there is one,
+and `AnnotationMenu` lists it (`SharedLineList`, `SharedHighlightsList`) above the reader's
+own note, colours and actions; only the list scrolls (`PanelPlacement.listHeight`). The menu
+stands above or below the passage, or over the facing page of a spread when neither has room,
+as on an open Duo; it covers part of a passage only when that fills its page or runs across both.
+A hold never gets that far, so it selects text as it does anywhere.
 
 **Read status is predicted, then corrected.** A status comes from the book's reads,
 which the server keeps, so a choice or a delete made here is run through `ReadRules`

@@ -109,7 +109,9 @@ struct BookHighlightsTab: View {
     private func card(_ highlight: Highlight, _ context: CardContext) -> some View {
         if let note = shared.note(highlight) {
             KeptLineRow(
-                highlight: highlight, chapter: context.chapter, onQuote: { onQuote(highlight) },
+                highlight: highlight, chapter: context.chapter,
+                opensInBook: DetailRead.opensInBook(hasEpub: book.hasEpub, anchor: highlight.epubCFIRange),
+                onQuote: { onQuote(highlight) }, onOpenInBook: { onOpenInBook(highlight) },
                 marking: context.marking, byline: .of(note.author), isOwn: false,
                 audienceTag: NoteAudienceChoice.audienceWord(note)
             )

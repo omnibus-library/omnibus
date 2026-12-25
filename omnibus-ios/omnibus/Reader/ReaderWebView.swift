@@ -223,6 +223,8 @@ struct TocItem: Codable, Hashable, Identifiable {
 /// human-readable name is `chapterTitle`.
 struct RelocateData: Codable {
     var cfi: String?
+    /// Where the page on screen ends, which is how far others' highlights are asked for.
+    var endCfi: String?
     var page: Int = 0
     var totalPages: Int = 0
     var pct: Int = 0
@@ -322,10 +324,13 @@ struct SelectionData: Codable, Equatable {
     }
 }
 
-/// A tap on a highlight already on the page.
+/// A tap on a highlight already on the page: the reader's own, a dotted line under others', or both.
 struct AnnotationTapData: Codable, Equatable {
-    var cfiRange: String
+    /// The reader's own highlight there; `nil` where only others marked the words.
+    var cfiRange: String?
     var rects: [PageRect] = []
+    /// The dotted line there; `nil` off every one.
+    var line: SharedLine?
 }
 
 /// Which end of a selection a handle drag is moving.
@@ -384,8 +389,16 @@ final class ReaderController: NSObject {
     /// geometry the reader draws it from.
     private(set) var selection: SelectionData?
     /// Set when a highlight already on the page is tapped; cleared by the host
-    /// once it dismisses the menu.
-    var tappedAnnotation: AnnotationTapData?
+    /// once it dismisses the menu. The page tints the tapped line meanwhile.
+    var tappedAnnotation: AnnotationTapData? {
+        didSet {
+            let line = tappedAnnotation?.line?.ids.first
+            guard line != oldValue?.line?.ids.first else { return }
+            run("OmnibusReader.openSharedHighlight(\(line.map(String.init) ?? "null"))")
+            // A page snapshotted meanwhile holds the tint.
+            if line == nil { pageCurl?.pageChanged() }
+        }
+    }
 
     /// Incremented on every centre tap inside the page. The glue owns the tap
     /// zones and swipe-to-turn; a SwiftUI overlay on top of the web view would
@@ -615,7 +628,7 @@ final class ReaderController: NSObject {
 
     /// Whether a stored position is an EPUB CFI at all — the mirror of
     /// `omnibus_shared::is_epub_cfi`.
-    static func isEpubCFI(_ anchor: String) -> Bool {
+    nonisolated static func isEpubCFI(_ anchor: String) -> Bool {
         anchor.trimmingCharacters(in: .whitespaces).hasPrefix("epubcfi(")
     }
 
@@ -731,6 +744,22 @@ final class ReaderController: NSObject {
             addAnnotation(cfiRange: range, color: highlight.color, hasNote: hasNote)
         }
         drawnHighlights = anchored
+    }
+
+    /// Others' highlights the page is to mark, sent again to a page that replaces it.
+    private(set) var sharedMarks: [SharedMark] = []
+
+    /// Replace the marks under others' highlights. They never touch the reader's own above.
+    func setSharedHighlights(_ marks: [SharedMark]) {
+        guard marks != sharedMarks else { return }
+        sharedMarks = marks
+        if isReady { sendSharedMarks() }
+    }
+
+    private func sendSharedMarks() {
+        guard let data = try? JSONEncoder().encode(sharedMarks) else { return }
+        run("OmnibusReader.setSharedHighlights(\(String(decoding: data, as: UTF8.self)))")
+        pageCurl?.pageChanged()
     }
 
     // MARK: - Selection
@@ -969,6 +998,7 @@ final class ReaderController: NSObject {
                 }
                 drawnHighlights = pendingHighlights.filter { $0.epubCFIRange != nil }
                 pendingHighlights = []
+                if !sharedMarks.isEmpty { sendSharedMarks() }
                 // A setting changed between this page's boot snapshot and its
                 // first paint reaches it here, or not at all until the next
                 // reboot (#2191).

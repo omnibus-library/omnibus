@@ -575,6 +575,16 @@ enum ChapterLocator {
         return steps(parent + start)
     }
 
+    /// A point CFI as numbers that sort in book order: its spine document, its steps inside it,
+    /// then its character. `nil` for anything but a readable CFI.
+    static func place(cfi: String) -> [Int]? {
+        guard let spine = spineIndex(cfi: cfi), let steps = documentSteps(cfi: cfi), let inner = inner(cfi)
+        else { return nil }
+        let step = strippingAssertions(inner).split(separator: "/").last ?? ""
+        let character = step.split(separator: ":").dropFirst().first.flatMap { Int($0) } ?? 0
+        return [Int(spine)] + steps + [character]
+    }
+
     /// `/4/2:5` → `[4, 2]`: each step's leading number, its offset dropped.
     private static func steps(_ path: String) -> [Int]? {
         let numbers = path.split(separator: "/").map { step in

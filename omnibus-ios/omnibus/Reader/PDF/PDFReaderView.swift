@@ -484,7 +484,7 @@ struct PDFReaderView: View {
                 rects: passage.rects,
                 width: AnnotationMenu.width,
                 height: AnnotationMenu.height
-            ) { tail in
+            ) { tail, _, _ in
                 let stored = storedHighlight(passage)
                 AnnotationMenu(
                     current: stored?.color,
