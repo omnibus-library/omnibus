@@ -279,21 +279,21 @@ first draws, so opening a chapter never reorders the rows under the reader's han
 sort and search reads off a highlight (its document, its place in it, its note's text) is
 indexed once when the highlights arrive (`HighlightIndex`), not on every redraw.
 
-The same map lists other readers' notes, and a club's Notes tab is the same map. The tab's body is
-`HighlightsBrowser`, fed a `BookMapItems`: what it counts (marks, row counts, the open rule, the All
-view) and what it lists beside them uncounted. The book page counts the reader's own highlights
-and lists clubmates' unlocked notes beside them; a club's Notes counts every note on the tab. A
-shared note becomes a highlight-shaped item with no anchor (`SharedNote.asHighlight`), placed by
-the spine document and chapter title the server filed it under, its passage order kept by
+The same map lists other readers' highlights, and a club's Highlights tab is the same map. The tab's
+body is `HighlightsBrowser`, fed a `BookMapItems`: what it counts (marks, row counts, the open rule,
+the All view) and what it lists beside them uncounted. The book page counts the reader's own
+highlights and lists clubmates' unlocked ones beside them; a club's tab counts every highlight on
+it. A `SharedNote` becomes a highlight-shaped item with no anchor (`SharedNote.asHighlight`), placed
+by the spine document and chapter title the server filed it under, its passage order kept by
 `HighlightIndex` positions; `SharedNoteIndex` looks up its writer by id for the card's byline and
 the faces over its column. The book page's select mode (`HighlightSelection`) ticks only what the
 filters show and drops what a filter hides; sharing goes through the bulk audience route in one
 request, recolour and delete through the outbox one highlight at a time. The book page stays quiet
-(`NoteAudienceChoice.isQuiet`) for a reader in no club, with nothing shared and no note to see: no
-audience tag, "Who can see it", select-to-share or locked count.
+(`NoteAudienceChoice.isQuiet`) for a reader in no club, with nothing shared and no shared highlight
+to see: no audience tag, "Who can see it", select-to-share or locked count.
 
-Search works with or without a map: a book with no map (one document, no text, chapters that
-failed to load) lists its notes flat in book order with the same field, scopes and colour filter,
+Search works with or without a map: a book with no map (one document, no text, chapters that failed
+to load) lists its highlights flat in book order with the same field, scopes and colour filter,
 through the same `HighlightList.filtered`. The page keeps its action bar under the keyboard while
 the field has focus (`ignoresSafeArea(.keyboard)`, driven by the browser's `onSearchFocus`), so the
 results above it stay in view. Cancel swaps search's controls back for the tab's, which are a
@@ -599,7 +599,7 @@ hides the row and closes any club screen left open, any club read that answers
 brings it back, and an offline launch
 keeps the last answer so the offline state stays reachable.
 
-**Shared notes ride the highlight, not the outbox.** Who sees a highlight is
+**An audience rides the highlight, not the outbox.** Who sees a highlight is
 part of it, like its colour: the reader's passage menu has a Seen by row
 (`AnnotationMenu`, EPUB only), and the choice travels in the queued
 `CreateHighlight` as `audience`, so one made offline shares when it lands (the
@@ -608,13 +608,13 @@ at once: `SetAudience` carries a club id list and `toggling` is the one rule
 every picker follows — clubs combine, Only me and Everyone clear them. The
 default and the options come from `NoteAudienceChoice`, fed by `MyClubs`, the
 last `GET /api/clubs` answer held in memory only. Changing an existing highlight's
-audience — "Who can see it" on the book page, the club's Notes tab or the
+audience — "Who can see it" on the book page, the club's Highlights tab or the
 passage menu, and the book page's select-several — goes straight to
 `PUT /api/highlights/{id}/audience` or the bulk route and is off while offline.
-Other readers' notes are read online-only (`ClubNotesModel` for the club,
+Other readers' highlights are read online-only (`ClubNotesModel` for the club,
 `BookDetailModel.sharedNotes` for the book) and are never drawn in the reader.
 Both tabs lay them out on the Book Map (see The book page above); the
-club's Notes reads its columns from `ClubDetailModel`'s chapters and table of
+club's reads its columns from `ClubDetailModel`'s chapters and table of
 contents, and waits on them as the book page does.
 
 **Read status is predicted, then corrected.** A status comes from the book's reads,
