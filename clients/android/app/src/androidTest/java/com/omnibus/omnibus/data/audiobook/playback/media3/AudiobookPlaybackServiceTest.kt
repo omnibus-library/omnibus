@@ -120,6 +120,11 @@ class AudiobookPlaybackServiceTest {
     // Scenario: android-auto-playback › Open Omnibus with no book loaded
     @Test
     fun theBrowserRootContainsNoPlayableItems() {
+        val phone = connect()
+        // The service can stay alive while a previous controller's unbind is in flight.
+        onMain { requireNotNull(bridge.player).clearMediaItems() }
+        awaitUntil("the phone player to have no loaded media") { phone.mediaItemCount == 0 }
+
         val browser = connectBrowser()
         val root = onMain { browser.getLibraryRoot(null) }.get(WAIT_MILLIS, TimeUnit.MILLISECONDS)
         assertEquals(LibraryResult.RESULT_SUCCESS, root.resultCode)
@@ -130,6 +135,7 @@ class AudiobookPlaybackServiceTest {
         assertEquals(LibraryResult.RESULT_SUCCESS, children.resultCode)
         assertTrue(requireNotNull(children.value).isEmpty())
         assertEquals(0, onMain { browser.mediaItemCount })
+        assertFalse(onMain { browser.playWhenReady })
     }
 
     // Scenario: android-auto-playback › Connect or disconnect without a playback request
