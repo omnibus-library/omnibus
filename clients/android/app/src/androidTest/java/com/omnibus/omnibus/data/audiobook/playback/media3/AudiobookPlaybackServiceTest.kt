@@ -2,6 +2,7 @@ package com.omnibus.omnibus.data.audiobook.playback.media3
 
 import android.Manifest
 import android.app.NotificationManager
+import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
@@ -11,17 +12,22 @@ import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.CommandButton
+import androidx.media3.session.LibraryResult
+import androidx.media3.session.MediaBrowser
 import androidx.media3.session.MediaController
+import androidx.media3.session.SessionToken
 import androidx.test.platform.app.InstrumentationRegistry
 import com.omnibus.omnibus.R
 import com.omnibus.omnibus.data.audiobook.playback.Chapter
 import com.omnibus.omnibus.data.audiobook.playback.NowPlaying
 import com.omnibus.omnibus.data.audiobook.playback.NowPlayingImage
+import java.util.concurrent.TimeUnit
 import android.media.MediaMetadata as PlatformMetadata
 import android.media.session.MediaController as PlatformController
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -50,6 +56,12 @@ class AudiobookPlaybackServiceTest {
 
     private fun connect(): MediaController =
         connectController(context, appController = true).also { controllers += it }
+
+    private fun connectBrowser(): MediaBrowser {
+        val token = SessionToken(context, ComponentName(context, AudiobookPlaybackService::class.java))
+        return MediaBrowser.Builder(context, token).buildAsync().get(WAIT_MILLIS, TimeUnit.MILLISECONDS)
+            .also { controllers += it }
+    }
 
     /** Loads the fixture into the service's player, shows chapter two, and seeks to [positionMs]. */
     private fun startBookAt(positionMs: Long): ExoPlayer {
@@ -93,11 +105,49 @@ class AudiobookPlaybackServiceTest {
         assertTrue(permissions.contains("android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"))
         assertFalse(permissions.contains("android.permission.POST_NOTIFICATIONS"))
 
-        val resolved = packageManager.queryIntentServices(
-            Intent("androidx.media3.session.MediaSessionService").setPackage(context.packageName),
-            0,
-        )
-        assertTrue(resolved.any { it.serviceInfo.name == AudiobookPlaybackService::class.java.name })
+        for (action in listOf(
+            "androidx.media3.session.MediaSessionService",
+            "androidx.media3.session.MediaLibraryService",
+            "android.media.browse.MediaBrowserService",
+        )) {
+            val services = packageManager.queryIntentServices(Intent(action).setPackage(context.packageName), 0)
+            assertTrue(action, services.any { it.serviceInfo.name == AudiobookPlaybackService::class.java.name })
+        }
+        val app = packageManager.getApplicationInfo(context.packageName, PackageManager.GET_META_DATA)
+        assertEquals(R.xml.automotive_app_desc, app.metaData.getInt("com.google.android.gms.car.application"))
+    }
+
+    // Scenario: android-auto-playback › Open Omnibus with no book loaded
+    @Test
+    fun theBrowserRootContainsNoPlayableItems() {
+        val browser = connectBrowser()
+        val root = onMain { browser.getLibraryRoot(null) }.get(WAIT_MILLIS, TimeUnit.MILLISECONDS)
+        assertEquals(LibraryResult.RESULT_SUCCESS, root.resultCode)
+        val item = requireNotNull(root.value)
+        assertEquals(true, item.mediaMetadata.isBrowsable)
+        assertEquals(false, item.mediaMetadata.isPlayable)
+        val children = onMain { browser.getChildren(item.mediaId, 0, 10, null) }.get(WAIT_MILLIS, TimeUnit.MILLISECONDS)
+        assertEquals(LibraryResult.RESULT_SUCCESS, children.resultCode)
+        assertTrue(requireNotNull(children.value).isEmpty())
+        assertEquals(0, onMain { browser.mediaItemCount })
+    }
+
+    // Scenario: android-auto-playback › Connect or disconnect without a playback request
+    @Test
+    fun theBrowserSharesTheExistingPausedSession() {
+        val phone = connect()
+        val player = startBookAt(70_000)
+        val browser = connectBrowser()
+        assertEquals(onMain { phone.connectedToken }, onMain { browser.connectedToken })
+        awaitUntil("the shared book to reach the browser") { browser.mediaMetadata.title == "Two" }
+        assertFalse(onMain { browser.playWhenReady })
+        onMain { browser.release() }
+        controllers.remove(browser)
+        onMain {
+            assertSame(player, bridge.player)
+            assertFalse(phone.playWhenReady)
+            assertTrue(near(70_000, player.currentPosition))
+        }
     }
 
     // AND-STK-1
@@ -132,6 +182,65 @@ class AudiobookPlaybackServiceTest {
         awaitUntil("the platform session to show the span's duration") {
             platform.metadata?.getLong(PlatformMetadata.METADATA_KEY_DURATION) == 50_000L
         }
+        awaitUntil("the platform session's chapter elapsed time") {
+            platform.playbackState?.position?.let { near(10_000, it) } == true
+        }
+        assertEquals("The Book · An Author", onMain { platform.metadata?.description?.subtitle?.toString() })
+    }
+
+    // Scenario: android-auto-playback › Scrub within the current chapter
+    @Test
+    fun thePlatformScrubberSeeksInChapterTime() {
+        connect()
+        val player = startBookAt(70_000)
+        val platform = openPlatformController()
+        onMain { platform.transportControls.seekTo(25_000) }
+        awaitUntil("the second chapter's 25-second mark") { near(85_000, player.currentPosition) }
+        awaitUntil("the updated chapter position in the platform session") {
+            platform.playbackState?.position?.let { near(25_000, it) } == true
+        }
+    }
+
+    // Scenario: android-auto-playback › Show the book without a cover
+    @Test
+    fun thePlatformSessionPublishesGeneratedArtwork() {
+        connect()
+        startBookAt(70_000)
+        val platform = openPlatformController()
+        onMain { bridge.nowPlaying = nowPlaying(1).copy(image = NowPlayingImage.Plate) }
+        awaitUntil("book artwork in the platform session") { platform.metadata?.description?.iconBitmap != null }
+    }
+
+    // Scenario: android-auto-playback › Change the current chapter or book on the phone
+    // Scenario: android-auto-playback › Reach the last chapter
+    // Scenario: android-auto-playback › Open a book without chapter markers
+    @Test
+    fun thePlatformSessionRefreshesTheTimelineAndChapterActions() {
+        connect()
+        val player = startBookAt(70_000)
+        val platform = openPlatformController()
+        val previous = AudiobookSessionCallback.PREVIOUS_CHAPTER.customAction
+        val next = AudiobookSessionCallback.NEXT_CHAPTER.customAction
+        fun actions() = platform.playbackState?.customActions.orEmpty().map { it.action }
+        awaitUntil("both chapter actions in the platform session") { actions().containsAll(listOf(previous, next)) }
+
+        onMain {
+            player.seekTo(112_000)
+            bridge.nowPlaying = nowPlaying(2)
+        }
+        awaitUntil("the last chapter's timeline and actions") {
+            platform.metadata?.description?.title == "Three" &&
+                platform.metadata?.getLong(PlatformMetadata.METADATA_KEY_DURATION) == 20_000L &&
+                previous in actions() && next !in actions()
+        }
+
+        onMain { bridge.nowPlaying = nowPlaying(null).copy(bookUuid = "book-2", bookTitle = "Another Book", chapters = emptyList()) }
+        awaitUntil("book-wide progress and no chapter actions") {
+            platform.metadata?.description?.title == "Another Book" &&
+                platform.metadata?.getLong(PlatformMetadata.METADATA_KEY_DURATION) == 130_000L &&
+                platform.playbackState?.position?.let { near(112_000, it) } == true &&
+                previous !in actions() && next !in actions()
+        }
     }
 
     /** The platform controller for the service's session, which is what the system surfaces read. */
@@ -142,20 +251,23 @@ class AudiobookPlaybackServiceTest {
     }
 
     // AND-STK-2
+    // Scenario: android-auto-playback › Skip by time across a chapter boundary
     @Test
     fun customButtonsSkipThroughTheFilter() {
         // TC-104: the custom skip commands move the book by 30 s forward and 15 s back, through the press filter.
         val controller = connect()
-        val exo = startBookAt(10_000)
+        val exo = startBookAt(55_000)
 
         onMain { controller.sendCustomCommand(AudiobookSessionCallback.SKIP_FORWARD, Bundle.EMPTY) }
             .get(WAIT_MILLIS, java.util.concurrent.TimeUnit.MILLISECONDS)
-        awaitUntil("forward 30 s to 40 s") { near(40_000, exo.currentPosition) }
+        awaitUntil("forward 30 s across the chapter boundary to 85 s") { near(85_000, exo.currentPosition) }
 
         // The press filter only merges presses in one direction, so these two both move the book.
+        onMain { exo.seekTo(70_000) }
+        awaitUntil("the seek to 70 s") { near(70_000, exo.currentPosition) }
         onMain { controller.sendCustomCommand(AudiobookSessionCallback.SKIP_BACK, Bundle.EMPTY) }
             .get(WAIT_MILLIS, java.util.concurrent.TimeUnit.MILLISECONDS)
-        awaitUntil("back 15 s to 25 s") { near(25_000, exo.currentPosition) }
+        awaitUntil("back 15 s across the chapter boundary to 55 s") { near(55_000, exo.currentPosition) }
     }
 
     // AND-STK-2, P-PLAY-2
@@ -173,6 +285,25 @@ class AudiobookPlaybackServiceTest {
         val forward = buttons.first { it.sessionCommand?.customAction == AudiobookSessionCallback.SKIP_FORWARD_ACTION }
         assertEquals(CommandButton.ICON_SKIP_FORWARD_30, forward.icon)
         assertTrue(forward.slots.contains(CommandButton.SLOT_FORWARD))
+    }
+
+    // Scenario: android-auto-playback › Show the transport row
+    @Test
+    fun chapterActionsRequestOuterSlotsAroundTheTimeSkips() {
+        val browser = connectBrowser()
+        startBookAt(70_000)
+        awaitUntil("the chapter and time skip preferences") { browser.mediaButtonPreferences.size == 4 }
+        val buttons = onMain { browser.mediaButtonPreferences }
+        val expected = listOf(
+            AudiobookSessionCallback.PREVIOUS_CHAPTER to CommandButton.SLOT_BACK_SECONDARY,
+            AudiobookSessionCallback.SKIP_BACK to CommandButton.SLOT_BACK,
+            AudiobookSessionCallback.SKIP_FORWARD to CommandButton.SLOT_FORWARD,
+            AudiobookSessionCallback.NEXT_CHAPTER to CommandButton.SLOT_FORWARD_SECONDARY,
+        )
+        assertEquals(expected, buttons.map { it.sessionCommand to it.slots[0] })
+        assertTrue(buttons.first().slots.contains(CommandButton.SLOT_OVERFLOW))
+        assertTrue(buttons.last().slots.contains(CommandButton.SLOT_OVERFLOW))
+        assertTrue(buttons.all { it.displayName.isNotBlank() })
     }
 
     // AND-STK-2

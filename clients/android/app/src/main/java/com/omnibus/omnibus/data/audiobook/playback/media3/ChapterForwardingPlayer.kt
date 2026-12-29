@@ -94,7 +94,7 @@ class ChapterForwardingPlayer internal constructor(
 
     override fun seekToNextMediaItem() = remoteMove(RemoteTransport.NextTrack)
 
-    /** A system skip in book time, clamped to the book, through the same-press filter. It never changes chapter. */
+    /** A system skip by a fixed interval in book time, clamped to the book and passed through the same-press filter. */
     internal fun remoteMove(transport: RemoteTransport) {
         if (super.getMediaItemCount() == 0 || !filter.shouldMove(transport)) return
         val durationSeconds = bookDurationMs() / 1000.0
@@ -145,6 +145,8 @@ class ChapterForwardingPlayer internal constructor(
         if (np == metadataFor) metadata?.let { return it }
         val chapterTitle = np.chapterIndex?.let { np.chapters.getOrNull(it) }?.title?.takeIf { it.isNotBlank() }
         val bookTitle = np.bookTitle.ifBlank { null }
+        val author = np.author?.takeIf { it.isNotBlank() }
+        val subtitle = if (chapterTitle == null) author else listOfNotNull(bookTitle, author).joinToString(" · ")
         val artwork = when (val image = np.image) {
             is NowPlayingImage.Cover -> image.bytes.toByteArray()
             NowPlayingImage.Plate -> ArtworkPlate.render(np.bookUuid, np.bookTitle)
@@ -153,6 +155,7 @@ class ChapterForwardingPlayer internal constructor(
         return MediaMetadata.Builder()
             .setTitle(chapterTitle ?: bookTitle)
             .setDisplayTitle(chapterTitle ?: bookTitle)
+            .setSubtitle(subtitle?.takeIf { it.isNotEmpty() })
             .setArtist(np.author)
             .setAlbumTitle(bookTitle)
             .apply { if (artwork != null) setArtworkData(artwork, MediaMetadata.PICTURE_TYPE_FRONT_COVER) }

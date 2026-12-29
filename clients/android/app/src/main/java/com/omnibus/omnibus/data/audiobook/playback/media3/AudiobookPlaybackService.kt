@@ -6,8 +6,8 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSourceBitmapLoader
 import androidx.media3.session.CacheBitmapLoader
 import androidx.media3.session.DefaultMediaNotificationProvider
+import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
-import androidx.media3.session.MediaSessionService
 import com.omnibus.omnibus.R
 import com.omnibus.omnibus.data.audiobook.playback.AudiobookController
 import com.omnibus.omnibus.data.audiobook.playback.RemotePressFilter
@@ -17,13 +17,12 @@ import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 
 /**
- * The media session service (R15). It owns one ExoPlayer and one [MediaSession], wrapped in a [ChapterForwardingPlayer], so
- * the notification, the lock screen and Bluetooth all see the current chapter. Media3 manages the foreground state from
- * the player's state.
+ * Owns the single audiobook player and session shared by the phone, Android Auto, and other system media controls.
+ * Media3 manages the service's foreground state from the player's state.
  */
 @OptIn(UnstableApi::class)
 @AndroidEntryPoint
-class AudiobookPlaybackService : MediaSessionService() {
+class AudiobookPlaybackService : MediaLibraryService() {
 
     @Inject lateinit var playerFactory: AudiobookPlayerFactory
     @Inject lateinit var bridge: PlaybackServiceBridge
@@ -34,7 +33,7 @@ class AudiobookPlaybackService : MediaSessionService() {
     @Inject lateinit var timeSource: TimeSource
 
     private var player: ChapterForwardingPlayer? = null
-    private var session: MediaSession? = null
+    private var session: MediaLibrarySession? = null
 
     override fun onCreate() {
         super.onCreate() // Hilt injects here.
@@ -47,9 +46,8 @@ class AudiobookPlaybackService : MediaSessionService() {
         val forwarding = ChapterForwardingPlayer(exo, bridge, RemotePressFilter(timeSource)) {
             controller.get().play()
         }
-        val builder = MediaSession.Builder(this, forwarding)
-            .setCallback(AudiobookSessionCallback(forwarding))
-            .setMediaButtonPreferences(AudiobookSessionCallback.buttons(this))
+        val builder = MediaLibrarySession.Builder(this, forwarding, AudiobookSessionCallback(forwarding, controller::get))
+            .setMediaButtonPreferences(AudiobookSessionCallback.buttons(this, bridge.nowPlaying))
             .setBitmapLoader(
                 CacheBitmapLoader(
                     DataSourceBitmapLoader.Builder(this).setMaximumOutputDimension(MAX_ARTWORK_PX).build(),
@@ -71,11 +69,19 @@ class AudiobookPlaybackService : MediaSessionService() {
         session = built
         bridge.mediaSession = built
         bridge.attach(exo)
+        bridge.addNowPlayingListener(::refreshTransportButtons)
     }
 
-    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = session
+
+    private fun refreshTransportButtons() {
+        val current = session ?: return
+        val buttons = AudiobookSessionCallback.buttons(this, bridge.nowPlaying)
+        if (current.mediaButtonPreferences != buttons) current.setMediaButtonPreferences(buttons)
+    }
 
     override fun onDestroy() {
+        bridge.removeNowPlayingListener(::refreshTransportButtons)
         bridge.detach()
         bridge.mediaSession = null
         session?.release()
