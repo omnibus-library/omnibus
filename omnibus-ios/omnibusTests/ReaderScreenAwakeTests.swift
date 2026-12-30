@@ -192,7 +192,8 @@ struct ScreenAwakeProbeTests {
         window.gestureRecognizers?.first { $0.delegate === probe }
     }
 
-    private func activate(_ scene: Any) {
+    // Only a real scene: UIKit's own observers of this notification send their object scene messages.
+    private func activate(_ scene: UIWindowScene) {
         NotificationCenter.default.post(name: UIScene.didActivateNotification, object: scene)
     }
 
@@ -273,10 +274,12 @@ struct ScreenAwakeProbeTests {
         let scene = try await hostScene()
         let sceneWindow = UIWindow(windowScene: scene)
         defer { sceneWindow.windowScene = nil }
-        sceneWindow.addSubview(ScreenAwakeProbe(hold: rig.hold))
+        let probe = ScreenAwakeProbe(hold: rig.hold)
+        sceneWindow.addSubview(probe)
         try await rig.lapse()
 
-        activate(NSObject())
+        // Called directly: posting it would hand a fake scene to every other observer.
+        probe.sceneDidActivate(Notification(name: UIScene.didActivateNotification, object: NSObject()))
 
         #expect(!rig.flag.isDisabled)
     }

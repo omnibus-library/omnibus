@@ -94,7 +94,7 @@ final class ScreenAwakeProbe: UIView, UIGestureRecognizerDelegate {
         return false
     }
 
-    @objc private func sceneDidActivate(_ note: Notification) {
+    @objc func sceneDidActivate(_ note: Notification) {
         guard let scene = window?.windowScene, (note.object as? UIWindowScene) === scene else { return }
         hold.renew()
     }
