@@ -15,6 +15,9 @@ struct CarModeView: View {
     @Environment(\.palette) private var palette
     @Environment(\.dismiss) private var dismiss
 
+    /// What this screen holds the screen on as, so a second Car Mode can't release it.
+    @State private var awakeID = UUID()
+
     var body: some View {
         VStack(spacing: Spacing.lg) {
             header
@@ -28,8 +31,8 @@ struct CarModeView: View {
         .background(palette.bg0Color.ignoresSafeArea())
         // A driver isn't going to tap every 30 seconds to keep the screen up,
         // and a dark screen is the whole reason they'd look down at all.
-        .onAppear { ScreenAwake.shared.hold(.carMode) }
-        .onDisappear { ScreenAwake.shared.release(.carMode) }
+        .onAppear { ScreenAwake.shared.hold(awakeID) }
+        .onDisappear { ScreenAwake.shared.release(awakeID) }
     }
 
     private var header: some View {

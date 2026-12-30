@@ -11,37 +11,37 @@
 
 import SwiftUI
 import UIKit
-import UIKit.UIGestureRecognizerSubclass
 
 /// The reader's hold on the screen, renewed by a touch and handed back after 4 minutes.
 @MainActor
 final class ReaderScreenHold {
     static let duration: Duration = .seconds(240)
 
+    /// What this reader holds the screen as, so another window's reader can't release it.
+    private let id = UUID()
     private let awake: ScreenAwake
     private let wait: @MainActor (Duration) async throws -> Void
     /// The running countdown, readable so a test can wait for one to finish.
     private(set) var countdown: Task<Void, Never>?
 
-    init(awake: ScreenAwake, wait: @escaping @MainActor (Duration) async throws -> Void) {
+    init(
+        awake: ScreenAwake,
+        wait: @escaping @MainActor (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
+    ) {
         self.awake = awake
         self.wait = wait
-    }
-
-    /// The production wiring: the app's one `ScreenAwake`, and a real wait.
-    convenience init() {
-        self.init(awake: .shared, wait: { try await Task.sleep(for: $0) })
     }
 
     /// Hold the screen and start the 4 minutes again.
     func renew() {
         countdown?.cancel()
-        awake.hold(.reader)
-        countdown = Task { [weak self] in
-            try? await self?.wait(Self.duration)
+        awake.hold(id)
+        // Not `self`: a hold freed mid-countdown must still let the screen go.
+        countdown = Task { [awake, wait, id] in
+            try? await wait(Self.duration)
             // A wait that finished as `renew()` replaced it must not release the new hold.
-            guard let self, !Task.isCancelled else { return }
-            awake.release(.reader)
+            guard !Task.isCancelled else { return }
+            awake.release(id)
         }
     }
 
@@ -49,75 +49,60 @@ final class ReaderScreenHold {
     func end() {
         countdown?.cancel()
         countdown = nil
-        awake.release(.reader)
+        awake.release(id)
     }
 }
 
 // MARK: - The probe
 
-/// Reports each touch that begins in its window and never recognizes one, so no gesture under it changes.
-final class WindowTouchRecognizer: UIGestureRecognizer {
-    let onTouch: @MainActor () -> Void
-
-    init(onTouch: @escaping @MainActor () -> Void) {
-        self.onTouch = onTouch
-        super.init(target: nil, action: nil)
-        cancelsTouchesInView = false
-        delaysTouchesBegan = false
-        delaysTouchesEnded = false
-    }
-
-    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
-        onTouch()
-        state = .failed
-    }
-}
-
 /// Holds the screen while it is in a window: starts on entering, ends on leaving, and renews on
-/// any touch in that window and whenever the app becomes active.
-final class ScreenAwakeProbe: UIView {
+/// any new touch in that window and whenever that window's scene becomes active.
+final class ScreenAwakeProbe: UIView, UIGestureRecognizerDelegate {
     private let hold: ReaderScreenHold
-    private var watcher: WindowTouchRecognizer?
-    private var activation: NSObjectProtocol?
+    private let watcher = UIGestureRecognizer()
 
     init(hold: ReaderScreenHold) {
         self.hold = hold
         super.init(frame: .zero)
         isUserInteractionEnabled = false
         accessibilityElementsHidden = true
+        watcher.delegate = self
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(sceneDidActivate(_:)),
+            name: UIScene.didActivateNotification, object: nil
+        )
     }
 
     required init?(coder: NSCoder) { fatalError("not used") }
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
-        unwatch()
-        if let window { watch(window) } else { hold.end() }
-    }
-
-    private func watch(_ window: UIWindow) {
-        let watcher = WindowTouchRecognizer { [weak self] in self?.hold.renew() }
-        window.addGestureRecognizer(watcher)
-        self.watcher = watcher
-        // Posted on the main thread, so it is delivered here without a hop.
-        activation = NotificationCenter.default.addObserver(
-            forName: UIApplication.didBecomeActiveNotification, object: nil, queue: nil
-        ) { [weak self] _ in
-            MainActor.assumeIsolated { self?.hold.renew() }
+        watcher.view?.removeGestureRecognizer(watcher)
+        if let window {
+            window.addGestureRecognizer(watcher)
+            hold.renew()
+        } else {
+            hold.end()
         }
-        hold.renew()
     }
 
-    private func unwatch() {
-        if let watcher { watcher.view?.removeGestureRecognizer(watcher) }
-        if let activation { NotificationCenter.default.removeObserver(activation) }
-        watcher = nil
-        activation = nil
+    /// UIKit asks this for each new touch in the window; refusing it leaves every reader gesture alone.
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        hold.renew()
+        return false
+    }
+
+    @objc private func sceneDidActivate(_ note: Notification) {
+        guard let scene = window?.windowScene, (note.object as? UIWindowScene) === scene else { return }
+        hold.renew()
     }
 }
 
 private struct ScreenAwakeProbeView: UIViewRepresentable {
-    func makeUIView(context: Context) -> ScreenAwakeProbe { ScreenAwakeProbe(hold: ReaderScreenHold()) }
+    func makeUIView(context: Context) -> ScreenAwakeProbe {
+        ScreenAwakeProbe(hold: ReaderScreenHold(awake: .shared))
+    }
+
     func updateUIView(_ probe: ScreenAwakeProbe, context: Context) {}
 }
 

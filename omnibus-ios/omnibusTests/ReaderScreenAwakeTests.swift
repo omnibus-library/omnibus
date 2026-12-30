@@ -1,12 +1,13 @@
 //  ReaderScreenAwakeTests.swift
 //  The reader's hold on the screen: 4 minutes after the last touch, started by
 //  the probe entering a window, ended by it leaving, and renewed by a touch or
-//  by the app coming back.
+//  by its scene becoming active.
 //
 //  The countdown's wait is injected and finished by hand, so nothing here
 //  sleeps for 4 minutes. A countdown that was cancelled can still be finished,
 //  which is how a wait that ended just as `renew()` replaced it is modelled.
 
+import SwiftUI
 import Testing
 import UIKit
 
@@ -28,27 +29,39 @@ private final class ManualWait {
     }
 }
 
+@MainActor
+private func makeHold(_ awake: ScreenAwake, waiting clock: ManualWait) -> ReaderScreenHold {
+    ReaderScreenHold(awake: awake, wait: { await clock.wait($0) })
+}
+
 /// A hold over its own `ScreenAwake`, with the flag and the wait the test reads and finishes.
 @MainActor
 private final class Rig {
     let flag: IdleTimerFlag
+    let awake: ScreenAwake
     let clock: ManualWait
     let hold: ReaderScreenHold
 
     init() {
         let flag = IdleTimerFlag()
         let clock = ManualWait()
+        let awake = makeScreenAwake(writing: flag)
         self.flag = flag
+        self.awake = awake
         self.clock = clock
-        hold = ReaderScreenHold(
-            awake: makeScreenAwake(writing: flag),
-            wait: { await clock.wait($0) }
-        )
+        hold = makeHold(awake, waiting: clock)
     }
 
-    /// Until the countdown's wait has been asked for `count` times.
-    func settle(askedFor count: Int) async {
-        for _ in 0..<1000 where clock.asked.count < count { await Task.yield() }
+    /// Lets the hold's first countdown run out, so the screen is back with Auto-Lock.
+    ///
+    /// The countdown is taken before its wait is finished: a renewal that slips in
+    /// then fails the caller's expectation instead of leaving this waiting on a
+    /// countdown that never ends.
+    func lapse() async throws {
+        try #require(await eventually { clock.asked.count == 1 })
+        let countdown = hold.countdown
+        clock.finish(0)
+        await countdown?.value
     }
 }
 
@@ -56,43 +69,43 @@ private final class Rig {
 @MainActor
 struct ReaderScreenHoldTests {
     @Test("renew holds the screen and releases it once a wait of 240 seconds finishes")
-    func renewHoldsThenReleasesAfterTheWait() async {
+    func renewHoldsThenReleasesAfterTheWait() async throws {
         let rig = Rig()
 
         rig.hold.renew()
         #expect(rig.flag.isDisabled)
 
-        await rig.settle(askedFor: 1)
+        try #require(await eventually { rig.clock.asked.count == 1 })
         #expect(rig.clock.asked == [.seconds(240)])
 
-        rig.clock.finish(0)
-        await rig.hold.countdown?.value
+        try await rig.lapse()
         #expect(!rig.flag.isDisabled)
     }
 
     @Test("a second renew cancels the first countdown, so its finishing does not release")
-    func renewAgainSupersedesTheFirstCountdown() async {
+    func renewAgainSupersedesTheFirstCountdown() async throws {
         let rig = Rig()
         rig.hold.renew()
-        await rig.settle(askedFor: 1)
+        try #require(await eventually { rig.clock.asked.count == 1 })
         let first = rig.hold.countdown
         rig.hold.renew()
-        await rig.settle(askedFor: 2)
+        try #require(await eventually { rig.clock.asked.count == 2 })
+        let second = rig.hold.countdown
 
         rig.clock.finish(0)
         await first?.value
         #expect(rig.flag.isDisabled)
 
         rig.clock.finish(1)
-        await rig.hold.countdown?.value
+        await second?.value
         #expect(!rig.flag.isDisabled)
     }
 
     @Test("end releases the screen at once")
-    func endReleasesWithoutWaiting() async {
+    func endReleasesWithoutWaiting() async throws {
         let rig = Rig()
         rig.hold.renew()
-        await rig.settle(askedFor: 1)
+        try #require(await eventually { rig.clock.asked.count == 1 })
 
         rig.hold.end()
 
@@ -100,25 +113,73 @@ struct ReaderScreenHoldTests {
     }
 
     @Test("end cancels the countdown, so its finishing does not release a later renew")
-    func endSupersedesTheCountdown() async {
+    func endSupersedesTheCountdown() async throws {
         let rig = Rig()
         rig.hold.renew()
-        await rig.settle(askedFor: 1)
+        try #require(await eventually { rig.clock.asked.count == 1 })
         let first = rig.hold.countdown
         rig.hold.end()
         rig.hold.renew()
-        await rig.settle(askedFor: 2)
+        try #require(await eventually { rig.clock.asked.count == 2 })
 
         rig.clock.finish(0)
         await first?.value
 
         #expect(rig.flag.isDisabled)
     }
+
+    @Test("a hold freed mid-countdown still releases the screen when its wait finishes")
+    func freedHoldStillReleases() async throws {
+        let flag = IdleTimerFlag()
+        let clock = ManualWait()
+        var hold: ReaderScreenHold? = makeHold(makeScreenAwake(writing: flag), waiting: clock)
+        hold?.renew()
+        try #require(await eventually { clock.asked.count == 1 })
+        let countdown = hold?.countdown
+        hold = nil
+
+        clock.finish(0)
+        await countdown?.value
+
+        #expect(!flag.isDisabled)
+    }
+
+    @Test("ending one reader's hold leaves another's on the same screen")
+    func endingOneLeavesTheOther() {
+        let rig = Rig()
+        let other = makeHold(rig.awake, waiting: ManualWait())
+        rig.hold.renew()
+        other.renew()
+
+        other.end()
+        #expect(rig.flag.isDisabled)
+
+        rig.hold.end()
+        #expect(!rig.flag.isDisabled)
+    }
+
+    @Test("one reader's hold lapsing leaves another's on the same screen")
+    func oneLapsingLeavesTheOther() async throws {
+        let rig = Rig()
+        let otherClock = ManualWait()
+        let other = makeHold(rig.awake, waiting: otherClock)
+        rig.hold.renew()
+        other.renew()
+        try #require(await eventually { otherClock.asked.count == 1 })
+
+        try await rig.lapse()
+        #expect(rig.flag.isDisabled)
+
+        let remaining = other.countdown
+        otherClock.finish(0)
+        await remaining?.value
+        #expect(!rig.flag.isDisabled)
+    }
 }
 
 // MARK: - The probe
 
-/// The probe in a `UIWindow`, as `PDFStageGestureTests` stands a stage up.
+/// The probe in a window borrowed from the test host's scene, or in one with no scene of its own.
 @Suite("Reader screen awake probe", .serialized)
 @MainActor
 struct ScreenAwakeProbeTests {
@@ -126,19 +187,17 @@ struct ScreenAwakeProbeTests {
     // Held by the suite so the window outlives the statement that adds the probe to it.
     private let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 874))
 
-    private var recognizer: WindowTouchRecognizer? {
-        window.gestureRecognizers?.compactMap { $0 as? WindowTouchRecognizer }.first
+    /// The probe's touch recognizer on `window`.
+    private func recognizer(of probe: ScreenAwakeProbe) -> UIGestureRecognizer? {
+        window.gestureRecognizers?.first { $0.delegate === probe }
     }
 
-    /// Lets the first countdown run out, so the screen is back with Auto-Lock.
-    private func lapse() async {
-        await rig.settle(askedFor: 1)
-        rig.clock.finish(0)
-        await rig.hold.countdown?.value
+    private func activate(_ scene: UIWindowScene) {
+        NotificationCenter.default.post(name: UIScene.didActivateNotification, object: scene)
     }
 
-    private func becomeActive() {
-        NotificationCenter.default.post(name: UIApplication.didBecomeActiveNotification, object: nil)
+    private func hostScene() async throws -> UIWindowScene {
+        try #require(await firstWindowScene(), "the test host has no UIWindowScene")
     }
 
     @Test("entering a window starts the hold")
@@ -162,53 +221,71 @@ struct ScreenAwakeProbeTests {
     func leavingTheWindowRemovesTheRecognizer() {
         let probe = ScreenAwakeProbe(hold: rig.hold)
         window.addSubview(probe)
-        #expect(recognizer != nil)
+        #expect(recognizer(of: probe) != nil)
 
         probe.removeFromSuperview()
 
-        #expect(recognizer == nil)
+        #expect(recognizer(of: probe) == nil)
     }
 
-    @Test("the window's recognizer only watches: it cancels, delays and keeps no touch")
-    func recognizerLeavesTouchesAlone() throws {
-        window.addSubview(ScreenAwakeProbe(hold: rig.hold))
-
-        let watcher = try #require(recognizer)
-
-        #expect(!watcher.cancelsTouchesInView)
-        #expect(!watcher.delaysTouchesBegan)
-        #expect(!watcher.delaysTouchesEnded)
-    }
-
-    @Test("a touch the window sees renews the hold")
+    @Test("a new touch renews the hold")
     func aTouchRenews() async throws {
-        window.addSubview(ScreenAwakeProbe(hold: rig.hold))
-        await lapse()
-        #expect(!rig.flag.isDisabled)
-
-        try #require(recognizer).onTouch()
-
-        #expect(rig.flag.isDisabled)
-    }
-
-    @Test("the app becoming active renews the hold while the probe is in a window")
-    func becomingActiveRenews() async {
-        window.addSubview(ScreenAwakeProbe(hold: rig.hold))
-        await lapse()
-        #expect(!rig.flag.isDisabled)
-
-        becomeActive()
-
-        #expect(rig.flag.isDisabled)
-    }
-
-    @Test("the app becoming active does nothing once the probe is out of its window")
-    func becomingActiveAfterLeavingDoesNothing() {
         let probe = ScreenAwakeProbe(hold: rig.hold)
         window.addSubview(probe)
+        try await rig.lapse()
+        #expect(!rig.flag.isDisabled)
+        let watcher = try #require(recognizer(of: probe))
+
+        _ = probe.gestureRecognizer(watcher, shouldReceive: UITouch())
+
+        #expect(rig.flag.isDisabled)
+    }
+
+    @Test("the recognizer refuses every touch, so no reader gesture changes")
+    func theRecognizerRefusesTouches() throws {
+        let probe = ScreenAwakeProbe(hold: rig.hold)
+        window.addSubview(probe)
+        let watcher = try #require(recognizer(of: probe))
+
+        #expect(!probe.gestureRecognizer(watcher, shouldReceive: UITouch()))
+    }
+
+    @Test("the probe's own scene becoming active renews the hold")
+    func ownSceneActivatingRenews() async throws {
+        let scene = try await hostScene()
+        let sceneWindow = UIWindow(windowScene: scene)
+        defer { sceneWindow.windowScene = nil }
+        sceneWindow.addSubview(ScreenAwakeProbe(hold: rig.hold))
+        try await rig.lapse()
+        #expect(!rig.flag.isDisabled)
+
+        activate(scene)
+
+        #expect(rig.flag.isDisabled)
+    }
+
+    @Test("another scene becoming active does nothing")
+    func anotherSceneActivatingDoesNothing() async throws {
+        let scene = try await hostScene()
+        window.windowScene = nil
+        window.addSubview(ScreenAwakeProbe(hold: rig.hold))
+        try await rig.lapse()
+
+        activate(scene)
+
+        #expect(!rig.flag.isDisabled)
+    }
+
+    @Test("a scene becoming active does nothing once the probe is out of its window")
+    func activatingAfterLeavingDoesNothing() async throws {
+        let scene = try await hostScene()
+        let sceneWindow = UIWindow(windowScene: scene)
+        defer { sceneWindow.windowScene = nil }
+        let probe = ScreenAwakeProbe(hold: rig.hold)
+        sceneWindow.addSubview(probe)
         probe.removeFromSuperview()
 
-        becomeActive()
+        activate(scene)
 
         #expect(!rig.flag.isDisabled)
     }
@@ -219,5 +296,29 @@ struct ScreenAwakeProbeTests {
 
         #expect(!probe.isUserInteractionEnabled)
         #expect(probe.accessibilityElementsHidden)
+    }
+
+    @Test("the modifier holds the system's idle timer while its view is on screen")
+    func modifierHoldsTheIdleTimerWhileOnScreen() async throws {
+        let scene = try await hostScene()
+        let host = UIHostingController(rootView: Color.clear.keepsScreenAwakeWhileReading())
+        let screen = UIWindow(windowScene: scene)
+        screen.rootViewController = host
+        // So a failed expectation can't leave the shared hold on for the next test.
+        defer {
+            screen.isHidden = true
+            screen.rootViewController = nil
+        }
+        #expect(!UIApplication.shared.isIdleTimerDisabled)
+        screen.makeKeyAndVisible()
+
+        // SwiftUI mounts the probe when it lays the hosted view out.
+        try #require(await eventually {
+            host.view.layoutIfNeeded()
+            return UIApplication.shared.isIdleTimerDisabled
+        })
+
+        screen.rootViewController = nil
+        #expect(await eventually { !UIApplication.shared.isIdleTimerDisabled })
     }
 }
