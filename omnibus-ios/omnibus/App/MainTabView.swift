@@ -241,13 +241,16 @@ struct MainTabView: View {
             // else the epub.js host. A book carrying an EPUB keeps it as its
             // primary read, matching the web and the server's `/file`
             // resolution.
-            if session.book.opensAsComic {
-                ComicReaderView(book: session.book)
-            } else if session.book.opensAsPDF {
-                PDFReaderView(book: session.book)
-            } else {
-                ReaderView(book: session.book)
+            Group {
+                if session.book.opensAsComic {
+                    ComicReaderView(book: session.book)
+                } else if session.book.opensAsPDF {
+                    PDFReaderView(book: session.book)
+                } else {
+                    ReaderView(book: session.book)
+                }
             }
+            .keepsScreenAwakeWhileReading()
         }
         .fullScreenCover(item: playerBinding) { session in
             PlayerView(book: session.book, fileID: session.fileID)
