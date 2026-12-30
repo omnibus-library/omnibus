@@ -7,9 +7,9 @@
 
 ## 2. The reader's hold
 
-- [x] 2.1 Add `ReaderScreenHold` (`omnibus-ios/omnibus/Reader/ReaderScreenAwake.swift`) with an injected wait, and add `ReaderScreenAwakeTests` for `renew()` holding and releasing after exactly 240 seconds, a second `renew()` cancelling the first countdown, and `end()` releasing at once
-- [x] 2.2 Add the probe view that renews on entering a window and ends on leaving it, renews on `UIApplication.didBecomeActiveNotification` while in a window, and sees touches through a recognizer on the window, and add tests in `ReaderScreenAwakeTests` for each, with the probe in a `UIWindow` as `PDFStageGestureTests` does
-- [x] 2.3 Attach the probe once around the reader cover in `MainTabView`, and verify with `git diff` that no reader view carries its own
+- [x] 2.1 Add `ReaderScreenHold` (`omnibus-ios/omnibus/Reader/ReaderScreenAwake.swift`) with an injected wait, and add `ReaderScreenAwakeTests` for `renew()` holding and releasing after exactly 240 seconds, a second `renew()` cancelling the first countdown, `end()` releasing at once, a hold freed mid-countdown still releasing, and two readers' holds over one `ScreenAwake` not undoing each other
+- [x] 2.2 Add the probe view that renews on entering a window and ends on leaving it, renews when its window's scene becomes active (`UIScene.didActivateNotification`), and sees each new touch through a recognizer delegate on the window that refuses it, and add tests in `ReaderScreenAwakeTests` for each, with the probe in a `UIWindow` as `PDFStageGestureTests` does
+- [x] 2.3 Attach the probe once around the reader cover in `MainTabView`, and add `modifierHoldsTheIdleTimerWhileOnScreen`, which hosts the modifier in a window and checks the system's idle timer goes on and off, and verify with `git diff` that no reader view carries its own
 
 ## 3. Docs
 

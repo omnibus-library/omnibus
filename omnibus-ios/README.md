@@ -449,17 +449,10 @@ one tap anywhere closes it and a gutter tap can't turn the page out from under
 a menu that is about a passage on it.
 
 **The reader holds the screen for four minutes, not for as long as a book is
-open.** iOS gives an app no way to read or change Auto-Lock, only the idle
-timer's on/off flag, so there is no "a little longer than Auto-Lock" to ask for.
-The reader holds the flag for a fixed 240 seconds after each touch and then lets
-go, so a book left open on a table goes back to the reader's own setting instead
-of draining the battery. `keepsScreenAwakeWhileReading()` is attached once, in
-`MainTabView` around all three readers, and watches touches with a gesture
-recognizer on the window: the web view, PDFKit, the comic pager and the sheets
-over them each take touches their own way, and a recognizer that fails on
-`touchesBegan` sees them all without changing any reader gesture. The app
-becoming active renews the hold as well, so unlocking onto an open book doesn't
-sit on a stale countdown.
+open.** iOS has no API to read or change Auto-Lock, only the idle timer's on/off
+flag, so the hold is a fixed 240 seconds after each touch, then the system's
+Auto-Lock takes over. `keepsScreenAwakeWhileReading()` is attached once, in
+`MainTabView` around all three readers; see `Reader/ReaderScreenAwake.swift`.
 
 **ATS is off, and `NSAllowsArbitraryLoads` has to be the only key.** Omnibus is
 self-hosted, so the server is whatever machine the reader runs it on — usually
@@ -584,7 +577,8 @@ needs aiming (scrubber, chapter list, speed, bookmarks) reachable from it. It
 holds the screen on through `ScreenAwake` while open, since a driver won't tap
 every 30 seconds to keep the screen up and a dark screen is the only reason
 they'd look down. `isIdleTimerDisabled` is one process-wide flag, so Car Mode and
-the reader each hold it by name and `ScreenAwake` keeps it on while either does.
+each reader hold it under an id of their own and `ScreenAwake` keeps it on while
+any does.
 
 **Cached reads have a freshness bound.** `Cache.readThrough` serves the replica
 within `freshnessWindow` (45s) and goes to the network past it, falling back to
