@@ -67,6 +67,8 @@ final class ScreenAwakeProbe: UIView, UIGestureRecognizerDelegate {
         isUserInteractionEnabled = false
         accessibilityElementsHidden = true
         watcher.delegate = self
+        // It is here to be asked about touches; hardware presses must not reach it.
+        watcher.allowedPressTypes = []
         NotificationCenter.default.addObserver(
             self, selector: #selector(sceneDidActivate(_:)),
             name: UIScene.didActivateNotification, object: nil

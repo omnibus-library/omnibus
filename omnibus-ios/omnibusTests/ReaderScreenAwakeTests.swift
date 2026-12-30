@@ -192,12 +192,15 @@ struct ScreenAwakeProbeTests {
         window.gestureRecognizers?.first { $0.delegate === probe }
     }
 
-    private func activate(_ scene: UIWindowScene) {
+    private func activate(_ scene: Any) {
         NotificationCenter.default.post(name: UIScene.didActivateNotification, object: scene)
     }
 
+    /// The host's scene once it is active, so a real activation can't land mid-test and renew a hold.
     private func hostScene() async throws -> UIWindowScene {
-        try #require(await firstWindowScene(), "the test host has no UIWindowScene")
+        let scene = try #require(await firstWindowScene(), "the test host has no UIWindowScene")
+        try #require(await eventually { scene.activationState == .foregroundActive })
+        return scene
     }
 
     @Test("entering a window starts the hold")
@@ -241,13 +244,14 @@ struct ScreenAwakeProbeTests {
         #expect(rig.flag.isDisabled)
     }
 
-    @Test("the recognizer refuses every touch, so no reader gesture changes")
+    @Test("the recognizer refuses every touch and press, so no reader gesture changes")
     func theRecognizerRefusesTouches() throws {
         let probe = ScreenAwakeProbe(hold: rig.hold)
         window.addSubview(probe)
         let watcher = try #require(recognizer(of: probe))
 
         #expect(!probe.gestureRecognizer(watcher, shouldReceive: UITouch()))
+        #expect(watcher.allowedPressTypes.isEmpty)
     }
 
     @Test("the probe's own scene becoming active renews the hold")
@@ -267,11 +271,12 @@ struct ScreenAwakeProbeTests {
     @Test("another scene becoming active does nothing")
     func anotherSceneActivatingDoesNothing() async throws {
         let scene = try await hostScene()
-        window.windowScene = nil
-        window.addSubview(ScreenAwakeProbe(hold: rig.hold))
+        let sceneWindow = UIWindow(windowScene: scene)
+        defer { sceneWindow.windowScene = nil }
+        sceneWindow.addSubview(ScreenAwakeProbe(hold: rig.hold))
         try await rig.lapse()
 
-        activate(scene)
+        activate(NSObject())
 
         #expect(!rig.flag.isDisabled)
     }
