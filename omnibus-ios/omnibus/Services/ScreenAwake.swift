@@ -16,11 +16,11 @@ final class ScreenAwake {
 
     static let shared = ScreenAwake { UIApplication.shared.isIdleTimerDisabled = $0 }
 
-    private let apply: (Bool) -> Void
+    private let apply: @MainActor (Bool) -> Void
     private var holders: Set<Holder> = []
 
     /// `apply` is told whether the screen should stay on after every change.
-    init(apply: @escaping (Bool) -> Void) {
+    init(apply: @escaping @MainActor (Bool) -> Void) {
         self.apply = apply
     }
 
