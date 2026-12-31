@@ -1,0 +1,59 @@
+/* Omnibus specs: the components docs.css lacks (tabs, requirement cards,
+ * scenario rows, delta tags, the status line, the preview banner and the
+ * review-link buttons). Colours, type and radii come from its custom
+ * properties, so the light palette applies with no rules of its own.
+ */
+
+/* ── status line ──────────────────────────────────────────────── */
+.status{font-size:14px;color:var(--muted)}
+.status>*+*::before{content:"·";margin:0 .6em}
+
+/* ── review links ─────────────────────────────────────────────── */
+.review-links{display:flex;flex-wrap:wrap;gap:8px}
+.prose .review-link{display:inline-flex;align-items:center;height:32px;padding:0 14px;border:1px solid var(--line-strong);border-radius:999px;color:var(--ink);font-size:13.5px;font-weight:600;text-decoration:none}
+.prose .review-link:hover{border-color:var(--accent)}
+
+/* ── preview banner ───────────────────────────────────────────── */
+.preview-banner{padding:10px 14px;border:1px solid var(--accent);border-radius:10px;background:var(--accent-soft);color:var(--ink);font-size:14.5px}
+.prose .preview-banner a{color:var(--ink);font-weight:600}
+.prose .preview-banner+h1{margin-top:.6em}
+
+/* ── tabs ─────────────────────────────────────────────────────── */
+.tabs{display:flex;gap:4px;overflow-x:auto;box-shadow:inset 0 -1px 0 var(--line)}
+.prose .tab{flex:none;padding:10px 14px;border-bottom:2px solid transparent;color:var(--muted);font:13px var(--mono);text-decoration:none;white-space:nowrap}
+.prose .tab:hover{color:var(--ink)}
+.prose .tab:focus-visible{outline-offset:-2px}
+.prose .tab[aria-current="true"]{border-bottom-color:var(--accent);color:var(--ink)}
+.panel>*{margin:0}
+.panel>*+*{margin-top:1.1em}
+
+/* ── requirement cards ────────────────────────────────────────── */
+.req{padding:22px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.req>*{margin:0}
+.req>*+*{margin-top:.9em}
+.req-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 12px}
+.prose .req h3{margin:0;font-family:var(--serif);font-size:24px;font-weight:600;line-height:1.2}
+.req-body>*+*{margin-top:.8em}
+.req dd>*{margin:0}
+.req dd>*+*{margin-top:.5em}
+.rename{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 10px}
+
+/* ── delta tags ───────────────────────────────────────────────── */
+/* The hue tints the pill and leans the text; text is mixed into --ink so it keeps 4.5:1 on the tint in both palettes. */
+.tag{--hue:var(--muted);display:inline-block;padding:2px 8px;border-radius:999px;background:color-mix(in srgb,var(--hue) 14%,transparent);color:color-mix(in srgb,var(--hue) 55%,var(--ink));font:600 11px/1.5 var(--mono);letter-spacing:.06em;text-transform:uppercase}
+.tag-added{--hue:var(--tip)}
+.tag-modified{--hue:var(--accent)}
+.tag-removed{--hue:var(--warn)}
+
+/* ── scenario rows ────────────────────────────────────────────── */
+.scenario{padding-left:16px;border-left:2px solid var(--line-strong)}
+.scenario-name{margin:0;color:var(--ink);font-weight:600}
+.scenario-step{display:grid;grid-template-columns:3.6em minmax(0,1fr);gap:0 12px;margin-top:6px}
+.kw{--hue:var(--muted);color:color-mix(in srgb,var(--hue) 55%,var(--ink));font:600 11px/2.1 var(--mono);letter-spacing:.06em;text-transform:uppercase}
+.kw-when{--hue:var(--accent)}
+.kw-then{--hue:var(--tip)}
+.step-text>*{margin:0}
+.step-text>*+*{margin-top:.5em}
+.scenario-prose{margin-top:6px}
+.scenario-prose>*{margin:0}
+.scenario-prose>*+*{margin-top:.5em}
