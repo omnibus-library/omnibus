@@ -98,7 +98,16 @@ sample-library/
 # asset (fixtures-vN), fetched by scripts/fetch-fixtures.sh (`just fixtures`).
 test_data/epubs/public_domain/
 test_data/audiobooks/public_domain/
+test_data/omnisync/public_domain/
 test_data/.fixtures-version
+# The optional full Omnisync set (omnisync-fixture-full-vN), fetched by
+# scripts/fetch-omnisync-full.sh; READY is a local marker for agents.
+test_data/omnisync/full/
+test_data/omnisync/READY
+test_data/.omnisync-full-version
+# The Omnisync speech model bundle, fetched by scripts/fetch-omnisync-model.sh
+# (`just omnisync-model`).
+/.omnisync-model/
 
 # Python bytecode (scripts/*.py)
 __pycache__/

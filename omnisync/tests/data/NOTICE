@@ -1,0 +1,6 @@
+tokens.tsv is the omnisync-model-v1 bundle's piece list: the pieces and scores
+of NVIDIA NeMo stt_en_conformer_ctc_small's SentencePiece tokenizer.
+Copyright (c) NVIDIA Corporation, licensed CC BY 4.0
+(https://creativecommons.org/licenses/by/4.0/); converted to text, unchanged.
+tokenizer_reference.tsv holds that tokenizer's segmentation of words from the
+public-domain Jekyll & Hyde fixture.

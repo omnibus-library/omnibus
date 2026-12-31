@@ -79,8 +79,10 @@ Every parameter below is the one the prototype validated.
    - it handles abbreviations (`Mr.`, `Dr.`, `St.`) and closing quotes;
    - it soft-splits any sentence over 40 words at `;`, `:` and `,`.
    An off-the-shelf splitter (pysbd) produced an 898-word "sentence" on curly-quoted dialogue and stalled coverage at 32%, which is why the cap exists. Each sentence gets a normalized copy used only for matching: lower-cased, numbers spelled out, `mr` → `mister`, punctuation dropped. Offsets always refer to the original text.
-3. **Windows by chapter.** Audio chapters (`file_chapters`, or per-file MP3 stems) are paired with ebook chapters by the matching in `anchors.rs`, and each pair is aligned separately, so one bad chapter can't spill into the next. Where pairing fails, the whole book aligns as one stream, which the sliding window below already handles.
+3. **One stream.** The whole text aligns against the whole audio; the sliding window below (step 8) keeps the cost bounded and finds its place again after a cut. Chapters are not used, even when both formats carry them.
+   - The first build paired chapters by the matching in `anchors.rs` and aligned each pair alone. Labels that disagree paired the wrong chapters, and the search then looked for each stretch of audio in the wrong text with no way out: two of 21 books matched 4% and 12% for this reason alone. With labels that agree, pairing gained nothing once the pick-up existed (Benchmarks, *Without chapter pairs*).
 4. **Audio.** ffmpeg streams 16 kHz mono f32 into the aligner, so a 20 h book is never held in memory (it would take 4.6 GB).
+   - ffmpeg holds the samples to the file's timestamps (`aresample=async=1`), trimming overlapping packets and filling gaps with silence. Raw output drops timestamps, so a file joined from chapters decodes to more audio than its timeline, the one players seek on: one 7.9 h M4B ran 2.7 s late by its end.
 5. **Features.** Kaldi-style log-mel filterbank:
    - 80 bins, 25 ms Povey window, 10 ms hop;
    - pre-emphasis 0.97, no dither, `snip_edges = false`;
@@ -93,17 +95,23 @@ Every parameter below is the one the prototype validated.
    - A star token sits at the window start and between sentences, so audio with no text (credits, music) parks there.
    - **Free end:** the path may stop in any state on the last frame. Without this, the 36 s LibriVox preamble plus overflowing text dragged chapter 1 about 330 s out of place.
    - **Skip arcs** jump from one star to a later star at a cost of 50 per skipped sentence, up to 6 sentences, so text with no audio is skipped rather than smeared across real speech. In the prototype's perturbation probe this took injected text from 69.7% to 99.4% of sentences within 1 s, with the clean book unchanged (1,297 of 1,299 sentences aligned).
+   - **The blank between two pieces of one word** holds at most 20 frames (0.8 s). Without the cap a word ending in a faint piece (*question* + *s*) waited there across the next sentence for a clearer *s*, ending its sentence 23 s late, so the next window started past the first sentence after a cut. On the full fixture 99.9% of these gaps are 13 frames or fewer. The count is kept along each state's best path, so it costs one `u16` per state and the backpointers stay `i16`.
    - **Windows** are 90 s long with a 15 s margin and 1.5× slack on the text budget.
      - A sentence is committed once it ends before the margin.
      - A sentence the path didn't reach starts the next window.
      - A window that commits nothing slides forward by 75 s.
      - Backpointers are `i16`, about 9 MB per window. Aligning a whole chapter at once would need about 10 GB.
-   - **Picking up after a cut.** Skip arcs jump at most 6 sentences, and the text position only moves when a window commits. When the audio leaves out more than that, every later window commits nothing: the audio slides on while the text stays at the cut until the next chapter pair, or for good when the book aligns as one stream. That is how a Graphic Audio dramatization matched 0% in review. So after two windows in a row commit nothing:
+   - **Picking up after a cut.** Skip arcs jump at most 6 sentences, and the text position only moves when a window commits. When the audio leaves out more than that, every later window commits nothing: the audio slides on while the text stays at the cut for good. That is how a Graphic Audio dramatization matched 0% in review. So after two windows in a row commit nothing:
      - the aligner greedy-decodes the next 30 s of audio with the same model into a rough transcript;
-     - it searches the region's text ahead of the stuck sentence for the stretch that best matches the transcript, scored on shared word n-grams;
+     - it searches the book's text ahead of the stuck sentence for the stretch that best matches the transcript, scored on shared word n-grams;
      - if the best stretch clears a score floor, the next window starts at that sentence, and the text skipped over stays unmatched; otherwise the window slides on as before.
 
-     It searches only ahead and only within the region, so a repeated phrase elsewhere in the book can't pull it backwards or across a chapter pair.
+     It searches only ahead, so a repeated phrase can't pull it backwards.
+
+     As built (`pickup.rs`, `window.rs`):
+     - **"Commits nothing"** means commits no sentence with at least half its words matched. At a cut the search often forces one short sentence of the cut text onto the audio after it, with almost no words matched, and counting that as progress delayed every pick-up by a window or more. Such weak sentences, and weak ones trailing a window's last strong one, are held back while the aligner is stuck, and dropped when it picks up past them, so their text stays unmatched.
+     - **The transcript** is the greedy decode of the emissions the ring still holds, so there is no second model pass. Each attempt tries, 30 s at a time, all the audio since the last strong sentence or the last failed attempt, and restarts at the start of the first 30 s that clears the floor; the window's star parks whatever comes before the sentence. Trying only the latest 30 s passed over the place a whole-chapter cut resumes, behind the next file's LibriVox announcement. While stuck the ring holds up to about 200 s, 25 MB, instead of 120 s.
+     - **The score** is the number of the transcript's word trigrams (normalized words on both sides) that the stretch shares, counting hits within 12 words of one diagonal as one stretch; the floor is 5. The book's trigrams are indexed once, so each 30 s tried costs an argmax over 750 frames and one lookup per transcript word.
 
      *Alternatives:* wider skip arcs or a bigger text budget. Both stay capped, and their cost grows with the size of the jump, so a cut of several pages still loses the place. Transcribing everything (Whisper) was rejected in decision 1.
 9. **Confidence and the two shares, per word.** Sentences stay the unit the search commits and skips, but what counts as matched is the word.
@@ -111,10 +119,10 @@ Every parameter below is the one the prototype validated.
    - **Text matched** is matched narrated words over all narrated words. Words in documents the EPUB marks as front or back matter (`epub:type` such as `copyright-page`, `acknowledgments` or `appendix`, or the landmarks nav) are aligned but left out, so unnarrated extras don't sink a good map.
    - **An unnarrated tail is left out too.** Many EPUBs mark nothing, so a bonus chapter or acknowledgments after the last narrated chapter count as body. Text matched leaves out the trailing run of body documents that each have under 10% of their words matched, as long as that run holds at most 15% of the body words. Only a trailing run is left out.
    - **Audio matched** is the share of the audio, cut into 30-second stretches, whose stretch holds at least one matched word. It tells a recording that follows the text, with cuts, from one that doesn't follow it at all, which text matched alone can't: an abridged recording and a truncated one both leave text unmatched.
-   - **A run fails** with the share that sank it, and nothing from it is stored or used:
-     - audio matched below 80%: *only 60% of the audio lined up*;
+   - **A run fails** with the share that sank it, and nothing from it is stored or used. When more than one falls short, the reason is the first of:
      - text matched below 50%: *only 41% of the text lined up*;
-     - an unnarrated tail over 15% of the body words, which means the recording stops early: *the audio ends at 80% of the text*.
+     - audio matched below 80%: *only 60% of the audio lined up*;
+     - an unnarrated tail over 15% of the body words, which means the recording stops early: *the audio ends at 80% of the text*, where 80% is the share of the body words before the tail.
    - **A run that passes below 90% text matched is abridged.** Its map is used at once, with no admin approval, and the sync row says so with its share. At 90% or above it is matched word by word. The bars are constants, tuned by task 4.7.
 10. **Output.** Segments of `(spine_index, char_start, char_end, audio_start, audio_end, confidence, words)`. The aligner works on the map's concatenated timeline; the worker converts each `audio_start` to `(audio_file_id, seconds into that file)` before storing it (decision 5).
     - `words` lists each word of the original text in the sentence: its character offset in the sentence, and its start time, or none when the word is unmatched.
@@ -127,7 +135,7 @@ Every parameter below is the one the prototype validated.
 
 The new workspace crate `omnisync/` builds a library and an `omnisync` binary.
 
-- **Division of work.** The worker does the text walk, because that code lives in `db`, and writes a manifest: spine texts on the walk's ruler, the audio files and offsets, and the chapter pairs. It spawns `omnisync align --manifest <path> --model <dir>` and reads JSON lines from stdout: progress events, then segments, then a summary.
+- **Division of work.** The worker does the text walk, because that code lives in `db`, and writes a manifest: spine texts on the walk's ruler, and the audio files and offsets. It spawns `omnisync align --manifest <path> --model <dir>` and reads JSON lines from stdout: progress events, then segments, then a summary.
 - **Isolation.** The child runs at `nice 10` with `min(4, max(1, cores / 2))` threads. Killing it cancels the job.
 - **`db` stays independent of ONNX Runtime.** The crate depends on `ort` with the `load-dynamic` feature, so `libonnxruntime` is opened at runtime and no other crate links against it.
 - **Timeout:** the larger of 30 minutes and half the book's audio duration, which assumes at least 2× realtime.
@@ -227,9 +235,10 @@ Turning Omnisync on downloads it to `$OMNIBUS_DATA_DIR/omnisync/models/<id>/` an
 
 ### 12. Tooling, all Rust
 
-The `omnisync` binary has two subcommands:
+The `omnisync` binary has three subcommands:
 - `align`: the worker protocol.
-- `eval --segments --reference`: scores segments against reference word timings. It matches words with the `similar` crate's diff and counts only runs of 3 or more matching words, as the prototype's `compare.py` did. It prints sentence-start and word-start medians, p90s, the shares within 0.5 s and 1 s, the drift slope, and coverage by the decision 3 rule.
+- `eval --segments --reference`: scores segments against reference word timings. It matches words with the `similar` crate's diff and counts only runs of 3 or more matching words, as the prototype's `compare.py` did. It prints sentence-start and word-start medians, p90s, the shares within 0.5 s and 1 s, the drift slope, and text matched, audio matched and the verdict by the decision 3 rules. `--after-cuts` also scores the first sentence after each cut of the abridged fixture.
+- `abridge --plan --reference`: plans the abridged fixture (task 1.15) from the full one and the checked-in cut plan, `test_data/omnisync/abridged_cuts.json`. It cuts at the silence between two reference words, shifts the later reference times, and prints the stretches of each file to keep as ffmpeg filters, the share of the narrated words kept, and where each cut's first sentence lies.
 
 A dev-only `omnibus-db` example builds a manifest from any EPUB and audio files, through the same manifest builder the worker uses, so the aligner can be run and scored on any book before the server has a table for it.
 
@@ -368,6 +377,62 @@ Python numbers include interpreter overhead that the Rust search won't have.
 | Clip every 1 min, clock time | 39% | 0.35 s | 1.7 s | 75% | 99.5% |
 | One clip at switch time (120 trials each way) | 1–2 clips per switch | 0.00–0.01 s | 0.01 s | 99.2–100% | — |
 
+**The Rust aligner, full book** (`just omnisync-eval`)
+
+Same pair and reference as above. Ryzen 7 7800X3D, 4 threads, ONNX Runtime 1.22 from nixpkgs, release build.
+
+| | Rust aligner | Prototype (Conformer), rerun |
+|---|---|---|
+| Realtime factor (whole book, 4 threads) | 138× (74 s for 2.83 h) | 122.6× on chapter 1 (original run) |
+| Coverage | 97.7% | 98.2–100% per chapter (original run) |
+| Word starts: median / p90 | 0.08 / 0.20 s | 0.08 / 0.20 s |
+| Word starts within 0.5 s / 1 s | 99.0% / 99.87% | 99.0% / 99.87% |
+| Sentence starts: median / p90 | 0.19 / 0.40 s | 0.18 / 0.40 s |
+| Sentence starts within 1 s | 98.43% (1,191 of 1,210) | 98.63% (1,223 of 1,240) |
+
+- **The prototype column is a rerun**, not the tables above. `align.py --model conformer` and `compare.py`, on the same model bundle, fixture and `reference.jsonl`, give 98.63% of sentence starts within 1 s, with skip arcs off or at 50. The 0.26 s median and 99.1% above don't reproduce against the committed reference: word medians moved by the same step (0.10 to 0.08 s), so those runs were scored against an earlier Whisper reference. Task 1.12's parity bar is this rerun.
+- **Every accuracy floor is met**, on the short fixture and on the whole book, and parity holds: sentence starts within 1 s are 0.20 points under the rerun. Before the cap on the blank inside a word (step 8) they were 98.35% (1,191 of 1,211), 0.28 points under, and word starts 99.86% within 1 s; the cap moved no median.
+- **The misses are almost all shared.** The prototype misses 17 sentence starts by more than 1 s; the Rust aligner misses the same 17 and three more (counted before the cap; after it, one sentence start fewer is scored and one fewer missed):
+  - shared: 15 are 1.0–1.6 s late, each the first words after a long pause, where Whisper's own start time sits early in the silence; 1 is 4 s early mid-chapter; 1 is the heading of *The Last Night*, 7 s early;
+  - Rust only: the headings of chapters 3 and 9, placed 9.5 s and 6 s early inside the LibriVox announcement that names the chapter before the reading starts. The title's first hearing wins; the prototype aligned each chapter's file alone and lands both. And one sentence 1.00 s late.
+- **Cutting the book at its chapter files by hand** gives 98.59%.
+- **A wrong pair** (*The Great Gatsby* against the same audio) matched 0% of the text and failed on coverage.
+- **Short fixture** (chapters 3 and 7): word starts 0.08 s median, 98.4% within 0.5 s; sentence starts 0.20 s median, 100% within 1 s; coverage 96.4%.
+
+**The Rust aligner, abridged** (`just omnisync-eval`, step 5)
+
+The full book with nine cuts from `test_data/omnisync/abridged_cuts.json`: a paragraph to a whole chapter, 29.8% of the narrated words (by the Whisper reference) and 2.83 h down to 2.00 h of audio. Same machine, run with nothing else heavy on it (load average 3–4, the aligner's own 4 threads included).
+
+| | Abridged | Bar |
+|---|---|---|
+| Verdict | abridged | abridged |
+| Text matched / share kept | 68.4% / 70.2% (1.7 points under) | within 3 points |
+| Audio matched | 99.8% | at least 90% |
+| Word starts on the kept text: median / within 0.5 s | 0.07 s / 98.9% (17,361 words) | 0.2 s / 97% |
+| Sentence starts on the kept text: median / within 1 s | 0.19 s / 98.7% (834) | 0.5 s / 97% |
+| First sentence after each cut: words, median / within 0.5 s | 0.09 s / 98.2% (112 words) | 0.2 s / 97% |
+| First sentence after each cut: sentence starts, median / within 1 s | 0.13 s / 100% (9) | 0.5 s / 97% |
+| Cuts whose first sentence is scored | 9 of 9 | all |
+| Realtime factor (2.00 h of audio) | 136× (53 s) | — |
+
+- **Before the pick-up**, the same fixture matched 25.5% of the text and failed. Under a load average near 10 it took 63–67 s against 63–69 s with the pick-up, and the full book 92 s against 91–98 s, so the pick-up costs no time that shows.
+- **Five cuts are picked up** by the greedy decode; skip arcs carry the other four.
+- **Cut 2's first sentence needed the cap on the blank inside a word** (step 8). Without it the sentence before the cut, ending on *questions* (`question` + `s`), waited between the two pieces across the next sentence's audio and ended 23 s late, so the next window started past the first sentence after the cut: 8 of 9 cuts scored, and 67.8% of the text matched.
+
+**Without chapter pairs** (2026-12-15, six aligner threads, ten commercial M4Bs against their EPUBs)
+
+Each book aligned twice by the same build: cut at the chapter pairs `anchors.rs` gave, then as one stream.
+
+| | Pairs | Text matched: with pairs / one stream | Audio matched: with pairs / one stream |
+|---|---|---|---|
+| *The Love Hypothesis*, 11.9 h: the audio numbers its front matter, so every pair is three chapters off | 22 | 3.9% / 97.2% | 10.1% / 94.1% |
+| *The Warded Man*, GraphicAudio, 12.9 h: 12 tracks labelled as chapters of a 32-chapter book | 12 | 12.1% / 67.5% | 23.1% / 97.4% |
+| Eight books whose chapters pair correctly, 3.3–16.9 h | 8–76 | equal within 0.05 points | equal within 0.11 points |
+
+- **Word times agree too.** On seven of the eight, at most 5 words per book differ by more than 0.5 s, of 30,000 to 153,000.
+- **The eighth hid a decoding fault.** *All These Worlds* holds 2.7 s more samples than its timeline, about 35 ms at each chapter join. Seeking to each pair reset the drift, and one stream let it build. With the samples held to the file's timestamps (decision 3, step 4) one stream stays within 0.05 s of the paired run at the median, from start to end.
+- **The dramatization is the first full-cast recording measured** (task 4.7). It matched 49–80% of every narrated chapter, so it passes as abridged. Spot checks on both sides of its cuts are still to do.
+
 **Raspberry Pi projection** (to be replaced by measurement, task 4.1)
 
 These assume a Pi 5 is 6–10× slower than 4 desktop cores, and a Pi 4 a further 2–3× slower.
@@ -382,7 +447,7 @@ These assume a Pi 5 is 6–10× slower than 4 desktop cores, and a Pi 4 a furthe
 
 - **[One clean, single-narrator book]** Music, accents, several narrators and abridgement are untested. → Before release, measure a commercial-style recording and a multi-narrator recording (task 4.2), and a full-cast dramatization (task 4.7). The two bars fail a map that doesn't line up, and readers keep today's sync.
 - **[Abridged maps reach readers unchecked]** A partial map is used without an admin's approval, and in a heavily cut book a gap can send a reader pages ahead. → The sync row says the map is abridged and how much of the text matched, and *Remove* takes it out of use at once.
-- **[Picking up after a cut lands on the wrong passage]** A repeated phrase can look like the place the audio resumed. → The search looks only ahead and only within the region, the best stretch must clear a score floor, and a map that lands wrong often loses audio matched and fails the 80% bar. The abridged fixture (task 1.15) checks word accuracy on both sides of each cut.
+- **[Picking up after a cut lands on the wrong passage]** A repeated phrase can look like the place the audio resumed. → The search looks only ahead, the best stretch must clear a score floor, and a map that lands wrong often loses audio matched and fails the 80% bar. The abridged fixture (task 1.15) checks word accuracy on both sides of each cut.
 - **[A hopeless pair costs more time]** Picking up after a cut retries the search through a recording that never lines up. → Each attempt costs one greedy decode of 30 s, and the run's time limit still applies. Stopping a hopeless run early is tracked in #3343.
 - **[Pi numbers are projections]** Conformer attention may scale differently on ARM. → Benchmark on a real Pi 5 and Pi 4 (task 4.1). The release gate is at least 10× realtime on a Pi 5. Citrinet and the int8 export are the fallbacks.
 - **[Search parameters were tuned at 50 fps]** The star penalty and skip-arc cost were tuned for wav2vec2, and the Conformer run didn't use skip arcs. → Re-run the perturbation probe with the Conformer and re-tune (task 4.3).
@@ -390,7 +455,7 @@ These assume a Pi 5 is 6–10× slower than 4 desktop cores, and a Pi 4 a furthe
 - **[One pair per book]** Readers of another EPUB, or of another narration, get today's sync even though the book has a map. → The sync row names the mapped pair, so the reason is visible. More maps per book are a later change, and per-file audio positions (decision 5) keep it additive.
 - **[A reader's link doesn't match the pair the admin picked]** For example, the admin maps all files but readers linked the book as narrations. → The admin sees the files and picks the pair deliberately; *Regenerate* can change it.
 - **[Android decoding]** If the Android app decodes `CrossFormatCandidate` strictly, the new `word_matched` key breaks its resume call. → Check the Android decoder in `clients/android/` and fix it with the backend change if it is strict (task 2.10).
-- **[Good maps labelled abridged]** Commercial EPUBs carry text no narrator reads: acknowledgements, an author's note, a sample of the next book, sometimes inside body documents with no `epub:type`. Those count against text matched, and could push a complete recording under 90% and into the abridged label. → The unnarrated tail is left out (decision 3, step 9). Task 4.2 measures text matched on commercial-style books; if complete pairs land under 90%, widen the front- and back-matter exclusion.
+- **[Good maps labelled abridged]** Commercial EPUBs carry text no narrator reads: acknowledgements, an author's note, a sample of the next book, sometimes inside body documents with no `epub:type`. Those count against text matched, and could push a complete recording under 90% and into the abridged label: in review, *A Court of Frost and Starlight* scored 86% on a bonus chapter, acknowledgments and praise after the narrated end. → The unnarrated tail is left out (decision 3, step 9). Task 4.2 measures text matched on commercial-style books; if complete pairs land under 90%, widen the front- and back-matter exclusion.
 - **[Mid-sentence resume]** Word-level resume drops a listener into the middle of a sentence (decision 7). → Accepted for precision; a short lead-in can be added later without changing maps.
 - **[Model hosting]** GitHub might be unreachable, or the install air-gapped. → Hash-pinned bundle and a documented manual install. Failure leaves today's sync in place.
 - **[ONNX Runtime fails to load]** → The feature reports itself unavailable on the admin card. Nothing else is affected.

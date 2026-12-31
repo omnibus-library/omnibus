@@ -1,0 +1,14 @@
+{
+  "about": "The abridged fixture: cuts out of the full Jekyll & Hyde fixture (omnisync-fixture-full-v1), applied by `omnisync abridge` in `just omnisync-eval`. `file` is the reference's audio_idx; `words` is a range of its reference words, cut at the silences either side, or absent to drop the whole file. About 3,000 s of the 10,194 s.",
+  "cuts": [
+    { "file": 0, "words": [714, 774], "note": "one paragraph, 21 s: \"Mr. Enfield and the lawyer were on the other side…\"" },
+    { "file": 1, "words": [866, 1291], "note": "several paragraphs, 157 s: \"Six o'clock struck on the bells…\"" },
+    { "file": 3, "words": [858, 1314], "note": "pages, 173 s: \"It was by this time about nine in the morning…\"" },
+    { "file": 4, "note": "a whole chapter, 643 s: V, Incident of the Letter" },
+    { "file": 5, "words": [1057, 1194], "note": "one paragraph, 55 s: \"The night after the funeral…\"" },
+    { "file": 7, "words": [1072, 2680], "note": "pages, 631 s: \"'Changed.' 'Well, yes, I think so,' said the butler…\"" },
+    { "file": 8, "words": [1159, 1983], "note": "pages, 315 s: \"All this, though it wedded my curiosity…\"" },
+    { "file": 9, "words": [835, 2463], "note": "pages, 651 s: \"Second, because as my narrative will make…\"" },
+    { "file": 9, "words": [3916, 4803], "note": "pages, 357 s: \"I do not suppose that when a drunkard…\"" }
+  ]
+}

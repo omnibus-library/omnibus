@@ -52,6 +52,7 @@ pub mod metadata_overrides;
 pub mod missing_files;
 pub mod normalize;
 pub mod notify;
+pub mod omnisync;
 pub mod palette;
 pub mod partial_md5;
 pub mod pdf;
