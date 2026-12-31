@@ -1,5 +1,7 @@
 package com.omnibus.omnibus.feature.library
 
+import com.omnibus.omnibus.data.library.ContinueCard
+import com.omnibus.omnibus.data.library.continueCardsOf
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.omnibus.omnibus.data.auth.AuthRepository

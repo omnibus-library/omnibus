@@ -44,7 +44,10 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/book_detail_export_paths" />
         </provider>
-        <!-- Exported on purpose: the system, Bluetooth and the notification bind to the media session. -->
+        <meta-data
+            android:name="com.google.android.gms.car.application"
+            android:resource="@xml/automotive_app_desc" />
+        <!-- The system, Bluetooth, the notification, and Android Auto bind to the media session. -->
         <service
             android:name=".data.audiobook.playback.media3.AudiobookPlaybackService"
             android:exported="true"
@@ -52,6 +55,8 @@
             android:foregroundServiceType="mediaPlayback">
             <intent-filter>
                 <action android:name="androidx.media3.session.MediaSessionService" />
+                <action android:name="androidx.media3.session.MediaLibraryService" />
+                <action android:name="android.media.browse.MediaBrowserService" />
             </intent-filter>
         </service>
     </application>

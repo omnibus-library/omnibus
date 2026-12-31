@@ -29,26 +29,26 @@ internal object ArtworkPlate {
     private var cache: Pair<String, ByteArray>? = null
 
     /** The PNG bytes for [bookUuid], drawn from [title]. Returns the cached bytes when the uuid is the same. */
-    fun render(bookUuid: String, title: String): ByteArray {
-        cache?.takeIf { it.first == bookUuid }?.let { return it.second }
-        val bitmap = createBitmap(SIZE_PX, SIZE_PX, Bitmap.Config.ARGB_8888)
+    fun render(bookUuid: String, title: String, sizePx: Int = SIZE_PX): ByteArray {
+        if (sizePx == SIZE_PX) cache?.takeIf { it.first == bookUuid }?.let { return it.second }
+        val bitmap = createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
         Canvas(bitmap).apply {
             drawColor(PALETTE[Math.floorMod(bookUuid.hashCode(), PALETTE.size)])
             val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = Color.WHITE
                 typeface = Typeface.DEFAULT_BOLD
                 textAlign = Paint.Align.CENTER
-                textSize = SIZE_PX * 0.32f
+                textSize = sizePx * 0.32f
             }
-            val baseline = SIZE_PX / 2f - (paint.descent() + paint.ascent()) / 2f
-            drawText(initials(title), SIZE_PX / 2f, baseline, paint)
+            val baseline = sizePx / 2f - (paint.descent() + paint.ascent()) / 2f
+            drawText(initials(title), sizePx / 2f, baseline, paint)
         }
         val bytes = ByteArrayOutputStream().use { out ->
             bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
             out.toByteArray()
         }
         bitmap.recycle()
-        cache = bookUuid to bytes
+        if (sizePx == SIZE_PX) cache = bookUuid to bytes
         return bytes
     }
 

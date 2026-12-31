@@ -5,7 +5,7 @@ import com.omnibus.omnibus.data.home.HomeItem
 import com.omnibus.omnibus.data.home.WidgetData
 import com.omnibus.omnibus.data.home.WidgetKind
 import com.omnibus.omnibus.data.library.Book
-import com.omnibus.omnibus.feature.library.continuePointsOf
+import com.omnibus.omnibus.data.library.continuePointsOf
 import com.omnibus.omnibus.feature.library.ui.continueCardColors
 import com.omnibus.omnibus.ui.theme.Oklch
 

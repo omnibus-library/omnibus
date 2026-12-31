@@ -42,6 +42,7 @@ class TransportRulesTest : DescribeSpec({
 
         context("when exactly 3 seconds into a chapter") {
             // TC-29
+            // Scenario: android-auto-playback › Navigate by chapter
             it("goes to the chapter before (I-TL-7)") {
                 previousChapterTarget(chapters(600.0, 1200.0, 900.0), 603.0) shouldBe 0.0
             }
@@ -49,6 +50,7 @@ class TransportRulesTest : DescribeSpec({
 
         context("when in the first chapter") {
             // TC-29
+            // Scenario: android-auto-playback › Navigate by chapter
             it("restarts it (P-PLAY-4)") {
                 previousChapterTarget(chapters(600.0, 1200.0, 900.0), 1.0) shouldBe 0.0
             }
@@ -58,6 +60,7 @@ class TransportRulesTest : DescribeSpec({
     describe("finding the next chapter") {
         context("when in the last chapter") {
             // TC-30
+            // Scenario: android-auto-playback › Reach the last chapter
             it("finds nothing (P-PLAY-5)") {
                 nextChapterTarget(chapters(600.0, 1200.0, 900.0), 2000.0).shouldBeNull()
             }

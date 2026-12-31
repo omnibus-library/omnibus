@@ -4,6 +4,7 @@ import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.FlagSet
 import androidx.media3.common.ForwardingPlayer
+import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
@@ -29,6 +30,7 @@ class ChapterForwardingPlayer internal constructor(
     exo: ExoPlayer,
     private val bridge: PlaybackServiceBridge,
     private val filter: RemotePressFilter,
+    private val onCarBookSelected: (CarBookSelection) -> Unit = {},
     private val onPlayRequested: () -> Unit,
 ) : ForwardingPlayer(exo) {
 
@@ -38,6 +40,7 @@ class ChapterForwardingPlayer internal constructor(
     private val syntheticListeners = mutableListOf<Player.Listener>()
     private var metadataFor: NowPlaying? = null
     private var metadata: MediaMetadata? = null
+    private var carSelectionController: MediaSession.ControllerInfo? = null
 
     init {
         bridge.addNowPlayingListener(::notifyNowPlayingChanged)
@@ -82,6 +85,21 @@ class ChapterForwardingPlayer internal constructor(
         super.seekTo(mediaItemIndex, span()?.toBookMs(positionMs) ?: positionMs)
     }
 
+    override fun setMediaItems(mediaItems: List<MediaItem>, resetPosition: Boolean) {
+        if (!selectCarBook(mediaItems.singleOrNull())) super.setMediaItems(mediaItems, resetPosition)
+    }
+
+    override fun setMediaItem(mediaItem: MediaItem, resetPosition: Boolean) {
+        if (!selectCarBook(mediaItem)) super.setMediaItem(mediaItem, resetPosition)
+    }
+
+    private fun selectCarBook(mediaItem: MediaItem?): Boolean {
+        val selection = mediaItem?.localConfiguration?.tag as? CarBookSelection ?: return false
+        carSelectionController = session?.controllerForCurrentRequest
+        onCarBookSelected(selection)
+        return true
+    }
+
     override fun seekBack() = remoteMove(RemoteTransport.SeekBackward)
 
     override fun seekForward() = remoteMove(RemoteTransport.SeekForward)
@@ -94,7 +112,7 @@ class ChapterForwardingPlayer internal constructor(
 
     override fun seekToNextMediaItem() = remoteMove(RemoteTransport.NextTrack)
 
-    /** A system skip in book time, clamped to the book, through the same-press filter. It never changes chapter. */
+    /** A system skip by a fixed interval in book time, clamped to the book and passed through the same-press filter. */
     internal fun remoteMove(transport: RemoteTransport) {
         if (super.getMediaItemCount() == 0 || !filter.shouldMove(transport)) return
         val durationSeconds = bookDurationMs() / 1000.0
@@ -103,7 +121,12 @@ class ChapterForwardingPlayer internal constructor(
     }
 
     override fun play() {
-        if (super.getMediaItemCount() == 0 || super.getPlayerError() != null) {
+        val currentSession = session
+        val request = currentSession?.controllerForCurrentRequest
+        val selectedFromCar = request != null && request == carSelectionController
+        val requestedByCar = request != null && currentSession.isAutoCompanionController(request)
+        if (selectedFromCar) carSelectionController = null
+        if (selectedFromCar || requestedByCar || super.getMediaItemCount() == 0 || super.getPlayerError() != null) {
             onPlayRequested()
         } else {
             super.play()
@@ -145,6 +168,8 @@ class ChapterForwardingPlayer internal constructor(
         if (np == metadataFor) metadata?.let { return it }
         val chapterTitle = np.chapterIndex?.let { np.chapters.getOrNull(it) }?.title?.takeIf { it.isNotBlank() }
         val bookTitle = np.bookTitle.ifBlank { null }
+        val author = np.author?.takeIf { it.isNotBlank() }
+        val subtitle = if (chapterTitle == null) author else listOfNotNull(bookTitle, author).joinToString(" · ")
         val artwork = when (val image = np.image) {
             is NowPlayingImage.Cover -> image.bytes.toByteArray()
             NowPlayingImage.Plate -> ArtworkPlate.render(np.bookUuid, np.bookTitle)
@@ -153,6 +178,7 @@ class ChapterForwardingPlayer internal constructor(
         return MediaMetadata.Builder()
             .setTitle(chapterTitle ?: bookTitle)
             .setDisplayTitle(chapterTitle ?: bookTitle)
+            .setSubtitle(subtitle?.takeIf { it.isNotEmpty() })
             .setArtist(np.author)
             .setAlbumTitle(bookTitle)
             .apply { if (artwork != null) setArtworkData(artwork, MediaMetadata.PICTURE_TYPE_FRONT_COVER) }

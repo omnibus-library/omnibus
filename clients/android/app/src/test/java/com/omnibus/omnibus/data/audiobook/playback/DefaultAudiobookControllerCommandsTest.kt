@@ -401,6 +401,7 @@ class DefaultAudiobookControllerCommandsTest : DescribeSpec({
         }
 
         // TC-63
+        // Scenario: android-auto-playback › Navigate by chapter
         it("restarts the chapter on previous (P-PLAY-4)") {
             val rig = sut()
             rig.loadAndSettle()
@@ -412,6 +413,7 @@ class DefaultAudiobookControllerCommandsTest : DescribeSpec({
         }
 
         // TC-63
+        // Scenario: android-auto-playback › Navigate by chapter
         it("goes to the next chapter's start on next (P-PLAY-5)") {
             val rig = sut()
             rig.loadAndSettle()

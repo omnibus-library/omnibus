@@ -55,9 +55,9 @@ import com.omnibus.omnibus.data.library.ResumePoint
 import com.omnibus.omnibus.feature.home.HomeIntents
 import com.omnibus.omnibus.feature.home.WidgetState
 import com.omnibus.omnibus.feature.home.map
-import com.omnibus.omnibus.feature.library.ContinueCard
-import com.omnibus.omnibus.feature.library.continueCardsOf
-import com.omnibus.omnibus.feature.library.continuePointsOf
+import com.omnibus.omnibus.data.library.ContinueCard
+import com.omnibus.omnibus.data.library.continueCardsOf
+import com.omnibus.omnibus.data.library.continuePointsOf
 import com.omnibus.omnibus.feature.library.selectionAfterRefresh
 import com.omnibus.omnibus.feature.library.ui.ContinueCarousel
 import com.omnibus.omnibus.feature.library.ui.PageDots

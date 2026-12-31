@@ -33,7 +33,7 @@ import com.omnibus.omnibus.data.requests.RequestViewer
 import com.omnibus.omnibus.data.requests.toRequestViewer
 import com.omnibus.omnibus.di.TimeSource
 import com.omnibus.omnibus.feature.library.ResumeTarget
-import com.omnibus.omnibus.feature.library.continueCardsOf
+import com.omnibus.omnibus.data.library.continueCardsOf
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.seconds
