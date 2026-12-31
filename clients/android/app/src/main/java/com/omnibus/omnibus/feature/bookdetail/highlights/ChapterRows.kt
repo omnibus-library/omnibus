@@ -54,6 +54,9 @@ import com.omnibus.omnibus.ui.theme.uiTextStyle
 /** The widest window whose chapter rows drop their colour bar: the web's phone layout hides it at 720 px and under. */
 private val NoColorBarMaxWidth = 720.dp
 
+/** Whether a chapter header shows its colour bar: only in a window wider than 720dp. */
+internal fun headerShowsColorBar(windowWidth: Dp): Boolean = windowWidth > NoColorBarMaxWidth
+
 /**
  * The By chapter list: the chapters with highlights, each a row that opens to its cards. When the open rule leaves one
  * chapter open it leads and the rest fold into one row, then come the chapters with nothing yet, and the PDF pages and
@@ -71,7 +74,7 @@ internal fun ChapterRows(
     windowWidth: Dp = LocalWindowInfo.current.containerDpSize.width,
 ) {
     val palette = OmnibusTheme.palette
-    val showsColorBar = windowWidth > NoColorBarMaxWidth
+    val showsColorBar = headerShowsColorBar(windowWidth)
     @Composable
     fun row(row: ChapterRowUi) = key(row.key) {
         ChapterRow(row, nowMillis, jump, handlers, showsColorBar, rowActions)

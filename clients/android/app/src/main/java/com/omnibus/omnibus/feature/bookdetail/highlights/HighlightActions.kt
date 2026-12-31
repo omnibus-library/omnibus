@@ -37,6 +37,9 @@ import com.omnibus.omnibus.feature.reader.ui.HighlightMenuColorRow
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
 import com.omnibus.omnibus.ui.theme.tint
 
+/** The position Open in book jumps to: the row's location when it is an EPUB CFI, otherwise null and the action is off. */
+internal fun HighlightRowModel.openInBookLocation(): String? = location?.takeIf { formatOf(it) == "epub" }
+
 /**
  * A row's footer actions: the ⋯ button and its menu, on every highlight. The menu holds Open in book, Make a quote card,
  * Copy, Share, the five colours with a check on the current one, and Delete. The text actions are disabled for a highlight
@@ -55,7 +58,7 @@ internal fun HighlightRowActions(
     modifier: Modifier = Modifier,
 ) {
     val text = row.text
-    val location = row.location?.takeIf { formatOf(it) == "epub" }
+    val location = row.openInBookLocation()
     var expanded by remember { mutableStateOf(false) }
     fun closing(action: () -> Unit) = {
         expanded = false

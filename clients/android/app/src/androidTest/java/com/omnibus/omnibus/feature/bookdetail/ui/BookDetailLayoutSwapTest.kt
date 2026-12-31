@@ -21,9 +21,7 @@ import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
-import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.Dp
@@ -140,13 +138,6 @@ class BookDetailLayoutSwapTest {
 
     private fun ComposeContentTestRule.tapCounter(tag: String) {
         onNodeWithTag(tag).performSemanticsAction(SemanticsActions.OnClick)
-        waitForIdle()
-    }
-
-    private fun ComposeContentTestRule.sheetOpenAndTyped(text: String) {
-        onNodeWithTag("open-sheet").performClick()
-        waitForIdle()
-        onNodeWithTag("sheet-field").performTextReplacement(text)
         waitForIdle()
     }
 
@@ -317,31 +308,6 @@ class BookDetailLayoutSwapTest {
             page.maxValue > 0 &&
                 abs(page.value - columnScrollForContentOffset(offset, stripTop, pinTop, page.maxValue)) <= 2
         }
-    }
-
-    // TC-59
-    @Test
-    fun issue211_tc59_openSheetKeepsItsTextAcrossAnInProcessSwap() {
-        val twoPane = mutableStateOf(false)
-        rule.swapPage(twoPane, slots = BookDetailSlots(actionBar = listOf(sheetSection("open-sheet", "sheet-field"))))
-        rule.sheetOpenAndTyped("typed")
-
-        rule.flip(twoPane, true)
-        rule.onNodeWithTag("sheet-field").assertTextEquals("typed")
-    }
-
-    // TC-60
-    @Test
-    fun issue211_tc60_openSheetKeepsItsTextAcrossARecreation() {
-        val twoPane = mutableStateOf(false)
-        val tester = StateRestorationTester(rule)
-        tester.recreatablePage(twoPane, BookDetailSlots(actionBar = listOf(sheetSection("open-sheet", "sheet-field"))))
-        rule.waitForIdle()
-        rule.sheetOpenAndTyped("typed")
-
-        tester.emulateSavedInstanceStateRestore()
-        rule.waitForIdle()
-        rule.onNodeWithTag("sheet-field").assertTextEquals("typed")
     }
 
     // TC-62

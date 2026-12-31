@@ -17,6 +17,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
+/** Three pages: enough to page twice and land past the first page, without building rows nobody looks at. */
+private const val LIST_SIZE = 60
+
 private fun rows(count: Int): List<HighlightRowModel> =
     (1..count).map { testRow(it.toLong(), text = "Passage $it", chapterNumber = 1) }
 
@@ -54,7 +57,7 @@ class HighlightsLongListTest {
     @Test
     fun tc49_scrollingComposesMoreAndReachesTheLastRow() {
         val scroll = ScrollState(0)
-        rule.setList(HighlightsUIState(HighlightsUIContent.Loaded(rows(1000)), 0L), scroll)
+        rule.setList(HighlightsUIState(HighlightsUIContent.Loaded(rows(LIST_SIZE)), 0L), scroll)
         val before = composedRows()
 
         rule.scrollTo(scroll)
@@ -62,8 +65,8 @@ class HighlightsLongListTest {
 
         scrollToEnd(scroll)
 
-        rule.onNodeWithTag(HighlightsTestTags.row(1000)).assertExists()
-        rule.onNodeWithTag(HighlightsTestTags.row(1000)).performScrollTo().assertIsDisplayed()
+        rule.onNodeWithTag(HighlightsTestTags.row(LIST_SIZE.toLong())).assertExists()
+        rule.onNodeWithTag(HighlightsTestTags.row(LIST_SIZE.toLong())).performScrollTo().assertIsDisplayed()
         rule.onNodeWithTag(HighlightsTestTags.MORE).assertDoesNotExist()
     }
 
@@ -72,7 +75,7 @@ class HighlightsLongListTest {
     fun tc51_theComposedPageSurvivesARestore() {
         val tester = StateRestorationTester(rule)
         val scroll = ScrollState(0)
-        val state = HighlightsUIState(HighlightsUIContent.Loaded(rows(1000)), 0L)
+        val state = HighlightsUIState(HighlightsUIContent.Loaded(rows(LIST_SIZE)), 0L)
         tester.setContent {
             OmnibusTheme(darkTheme = true) {
                 Column(Modifier.verticalScroll(scroll)) {

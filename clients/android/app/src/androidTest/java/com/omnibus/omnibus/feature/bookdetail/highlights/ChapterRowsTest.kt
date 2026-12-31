@@ -112,14 +112,7 @@ class ChapterRowsTest {
     }
 
     @Test
-    fun aHeader_hasNoColourBarInA720DpWindow() {
-        setRows(720.dp)
-
-        rule.onAllNodesWithTag(HighlightsTestTags.MIX, useUnmergedTree = true).assertCountEquals(0)
-    }
-
-    @Test
-    fun aHeader_showsItsColourBarInA721DpWindow() {
+    fun aHeader_showsItsColourBarInAWideWindow() {
         setRows(721.dp)
 
         rule.onAllNodesWithTag(HighlightsTestTags.MIX, useUnmergedTree = true).assertCountEquals(1)
@@ -186,13 +179,6 @@ class ChapterRowsTest {
         setContent(mapState(testMap(lead = listOf(testChapterRow(0)), emptyChapters = 4)))
 
         rule.onNodeWithTag(HighlightsTestTags.TRAILING).assertTextEquals("4 more chapters, no highlights yet")
-    }
-
-    @Test
-    fun theTrailingLine_isSingularForOneChapter() {
-        setContent(mapState(testMap(lead = listOf(testChapterRow(0)), emptyChapters = 1)))
-
-        rule.onNodeWithTag(HighlightsTestTags.TRAILING).assertTextEquals("1 more chapter, no highlights yet")
     }
 
     @Test

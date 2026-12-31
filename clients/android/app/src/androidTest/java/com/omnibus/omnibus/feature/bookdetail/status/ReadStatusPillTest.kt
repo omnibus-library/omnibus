@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Text
-import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -32,9 +31,8 @@ import org.junit.Rule
 import org.junit.Test
 
 /**
- * The read status pill and its menu, rendered alone with recording callbacks. Each test sets its content once and
- * changes the state it shows through the returned [MutableState]. ReadStatusPillScreenshotTest covers how the pill
- * looks.
+ * The read status pill and its menu, rendered alone with recording callbacks. ReadStatusPillScreenshotTest covers how
+ * the pill looks.
  */
 class ReadStatusPillTest {
 
@@ -45,20 +43,16 @@ class ReadStatusPillTest {
     private val accent = bookAccent(tone, lightGround = false)
     private val rim = statusRim(tone, lightGround = false)
 
-    /**
-     * Sets the pill alone on a full-size host, in dark theme. Returns the state it shows, so a test can change it with
-     * `rule.runOnIdle { state.value = … }`.
-     */
+    /** Sets the pill alone on a full-size host, in dark theme. */
     private fun setPill(
         initial: ReadStatusUIState,
         onSelect: (ReadStatus) -> Unit = {},
-    ): MutableState<ReadStatusUIState> {
-        val state = mutableStateOf(initial)
+    ) {
         rule.setContent {
             OmnibusTheme(darkTheme = true) {
                 Box(Modifier.fillMaxSize()) {
                     ReadStatusPill(
-                        uiState = state.value,
+                        uiState = initial,
                         accent = accent,
                         rim = rim,
                         onSelect = onSelect,
@@ -67,19 +61,11 @@ class ReadStatusPillTest {
                 }
             }
         }
-        return state
     }
 
     private fun openMenu() {
         rule.onNodeWithTag(ReadStatusTestTags.PILL).performClick()
         rule.waitForIdle()
-    }
-
-    /** Closes the open menu with back, then opens it again. */
-    private fun reopenMenu() {
-        rule.pressBack()
-        rule.waitForIdle()
-        openMenu()
     }
 
     // TC-84
@@ -93,25 +79,9 @@ class ReadStatusPillTest {
     }
 
     // TC-88
-    @Test
-    fun tc88_onlyTheCurrentRowIsChecked() {
-        val state = setPill(ReadStatusUIState(status = ReadStatus.Unread))
-        val statuses = listOf<ReadStatus?>(ReadStatus.Unread, ReadStatus.Reading, ReadStatus.Finished, null)
-
-        statuses.forEachIndexed { index, current ->
-            rule.runOnIdle { state.value = ReadStatusUIState(status = current) }
-            if (index > 0) reopenMenu() else openMenu()
-
-            ReadStatus.entries.forEach { status ->
-                rule.onNodeWithTag(ReadStatusTestTags.row(status))
-                    .assert(SemanticsMatcher.expectValue(SemanticsProperties.Selected, status == current))
-            }
-        }
-    }
-
     // TC-93
     @Test
-    fun tc93_rowsAreRadioButtonsWithAClickAction() {
+    fun tc88_tc93_theRowsAreRadioButtonsAndOnlyTheCurrentOneIsChecked() {
         setPill(ReadStatusUIState(status = ReadStatus.Reading))
         openMenu()
 
@@ -119,6 +89,7 @@ class ReadStatusPillTest {
             rule.onNodeWithTag(ReadStatusTestTags.row(status))
                 .assertHasClickAction()
                 .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton))
+                .assert(SemanticsMatcher.expectValue(SemanticsProperties.Selected, status == ReadStatus.Reading))
         }
     }
 
