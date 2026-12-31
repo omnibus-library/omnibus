@@ -50,6 +50,7 @@ pub async fn create_fileless_book(
             .await?;
         return Err(e.into());
     }
+    created.refresh_accent(pool).await;
     Ok(created.uuid)
 }
 
@@ -74,7 +75,10 @@ impl CreatedFileless {
     /// [`Self::write_cover`] for a book that stays whatever happens: a failed
     /// write is logged and the book is unmarked as covered.
     pub(crate) async fn settle_cover(&self, pool: &SqlitePool) {
-        let Err(e) = self.write_cover() else { return };
+        let Err(e) = self.write_cover() else {
+            self.refresh_accent(pool).await;
+            return;
+        };
         tracing::warn!(uuid = %self.uuid, error = %e, "cover write failed; book left without it");
         if let Err(e) = sqlx::query("UPDATE books SET has_cover = 0 WHERE id = ?")
             .bind(self.id)
@@ -82,6 +86,17 @@ impl CreatedFileless {
             .await
         {
             tracing::warn!(uuid = %self.uuid, error = %e, "could not unmark the missing cover");
+        }
+    }
+
+    /// Give the book the color of the cover just written. Best-effort: the color is
+    /// cosmetic and the book is already saved, so a failure is logged.
+    async fn refresh_accent(&self, pool: &SqlitePool) {
+        if self.cover.is_none() {
+            return;
+        }
+        if let Err(e) = crate::covers::refresh_accent(pool, self.id).await {
+            tracing::warn!(uuid = %self.uuid, error = %e, "could not set the book's color from its cover");
         }
     }
 }

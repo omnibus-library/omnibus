@@ -31,6 +31,31 @@ export function ProgressMeter({
   );
 }
 
+/** "3 finished · 1 reading · 2 unread", with "1 DNF" (said "1 did not finish") once a book is one. */
+export function TallyLine({ counts }: { counts: Tally }) {
+  return (
+    <p className="au-tally">
+      <span>
+        <b>{counts.finished}</b> finished
+      </span>
+      <span>
+        <b>{counts.reading}</b> reading
+      </span>
+      {counts.dnf > 0 && (
+        <span data-testid="tally-dnf">
+          <span aria-hidden="true">
+            <b>{counts.dnf}</b> DNF
+          </span>
+          <span className="sr-only">{counts.dnf} did not finish</span>
+        </span>
+      )}
+      <span>
+        <b>{counts.unread}</b> unread
+      </span>
+    </p>
+  );
+}
+
 /** One book with a way in: cover, title, the meta line, and the button. */
 export function BookCard({
   book,

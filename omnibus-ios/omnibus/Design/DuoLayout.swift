@@ -1,6 +1,7 @@
 //  DuoLayout.swift
 //  What a foldable iPhone asks of a layout, behind one seam: which side the
-//  system runs its bars down, and where a partly open hinge divides a view.
+//  system runs its bars down, and where its hinge divides a view (partly
+//  open, or for Home's pages, opened flat too).
 //  Both are iOS 27.1 SDK APIs; built with an older SDK, or run on a phone
 //  without a hinge, every answer is "none" and each layout stays as it was.
 
@@ -222,6 +223,18 @@ extension GeometryProxy {
         }
         #endif
         return 0
+    }
+
+    /// The hinge crossing this view, opened flat or partly; nil when closed or hingeless.
+    var hinge: Fold? {
+        #if canImport(UIKit, _version: 9127.0.85)
+        if #available(iOS 27.1, *) {
+            return reservedRegions(kind: .division, options: .includeInactive)
+                .first { !$0.frame.isEmpty }
+                .map { Fold(frame: $0.frame) }
+        }
+        #endif
+        return nil
     }
 
     /// The fold crossing this view while the hinge is partly open; nil when flat, closed or hingeless.

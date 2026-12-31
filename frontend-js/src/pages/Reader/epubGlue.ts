@@ -3,16 +3,18 @@ import { loadScript, parseWith } from "../../loadScript";
 import epubUrl from "../../vendor/reader/epub.min.js?url";
 import glueUrl from "../../vendor/reader/epub-reader-glue.js?url";
 import jszipUrl from "../../vendor/reader/jszip.min.js?url";
+import sharedHighlightsUrl from "../../vendor/reader/shared-highlights.js?url";
 
 // Loaded by <script>, not bundled: epub.js and the glue read the globals JSZip and ePub declare.
 let loading: Promise<void> | undefined;
 
-/** Loads JSZip, epub.js, then the glue, once per page; a global already on the page skips its script. */
+/** Loads JSZip, epub.js, the shared-highlight marks, then the glue that uses all three, once per page; a global already on the page skips its script. */
 export function loadEpubRuntime(): Promise<void> {
   if (window.OmnibusReader) return Promise.resolve();
   loading ??= (async () => {
     if (!window.JSZip) await loadScript(jszipUrl);
     if (!window.ePub) await loadScript(epubUrl);
+    if (!window.OmnibusSharedHighlights) await loadScript(sharedHighlightsUrl);
     await loadScript(glueUrl);
   })();
   // A failed load stays retryable, and only what failed loads again.
@@ -37,6 +39,8 @@ export function withReader(
 
 const RelocateSchema = z.object({
   cfi: z.string().nullable().default(null),
+  // Where the page on screen ends.
+  endCfi: z.string().nullable().default(null),
   // Visual page within the current spine section, not the whole book.
   page: z.int().nonnegative(),
   totalPages: z.int().nonnegative(),
@@ -88,9 +92,37 @@ const SelectionSchema = z.object({
 /** The passage the reader selected: its range CFI, its text and where it sits on screen. */
 export type PassageSelection = z.infer<typeof SelectionSchema>;
 
+const SharedLineSchema = z.object({
+  // Every highlight on the line, newest first.
+  ids: z.array(z.int()),
+  // Its notes by passage, in the order to list them; each passage's newest first.
+  passages: z.array(z.object({ text: z.string(), ids: z.array(z.int()) })),
+  // The line's rows on the page, in viewport coordinates.
+  rects: z.array(
+    z.object({
+      x: z.number(),
+      y: z.number(),
+      width: z.number(),
+      height: z.number(),
+    }),
+  ),
+  // The point tapped.
+  at: z.object({ x: z.number(), y: z.number() }),
+  // The reader's own highlight there.
+  own: z.string().nullable().default(null),
+});
+
+/** A tapped dotted line: which of others' highlights to list, and where it is. */
+export type SharedLine = z.infer<typeof SharedLineSchema>;
+
+// `line` is null for a tap elsewhere while a list is open.
+const SharedTapSchema = z.object({ line: SharedLineSchema.nullable() });
+
 export const parseRelocate = (json: string) => parseWith(RelocateSchema, json);
 export const parseToc = (json: string) => parseWith(TocSchema, json);
 export const parseSelection = (json: string) =>
   parseWith(SelectionSchema, json);
 export const parseSearchResults = (json: string) =>
   parseWith(SearchResultsSchema, json);
+export const parseSharedTap = (json: string) =>
+  parseWith(SharedTapSchema, json);

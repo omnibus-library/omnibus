@@ -1,9 +1,10 @@
 # Playwright EPUB fixtures
 
 This directory holds the EPUBs the Playwright landing-page spec seeds against.
-The test-only `seedLibrary()` helper points the running server at this absolute
-path and waits for the indexer to surface the same number of books listed in
-`ui_tests/playwright/tests/fixtures/epubs.ts`.
+The suite's `globalSetup` points the running server at this absolute path once
+and waits for the indexer to surface the same number of books listed in
+`ui_tests/playwright/tests/fixtures/epubs.ts`; the specs' `seedLibrary()` calls
+only confirm it.
 
 ## Contents
 

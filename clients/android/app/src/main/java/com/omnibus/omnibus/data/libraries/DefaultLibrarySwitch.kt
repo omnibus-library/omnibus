@@ -24,7 +24,7 @@ class DefaultLibrarySwitch @Inject constructor(
     private val restarter: AppRestarter,
 ) : LibrarySwitch {
 
-    override suspend fun commit(targetLibraryId: String, kind: SwitchKind) {
+    override suspend fun commit(targetLibraryId: String, kind: SwitchKind, accountDeleted: Boolean) {
         when (kind) {
             SwitchKind.Switch, SwitchKind.Add -> {
                 // Pin the old library in the ActiveLibrary cache, so stop()'s final save is scoped to it.
@@ -43,7 +43,7 @@ class DefaultLibrarySwitch @Inject constructor(
                 val removed = activeLibrary.id()
                 audiobook.stop()
                 withTimeoutOrNull(STOP_WAIT) { audiobook.state.first { it.book == null } }
-                pendingOpening.save(PendingOpening(targetLibraryId, kind, removedLibraryId = removed))
+                pendingOpening.save(PendingOpening(targetLibraryId, kind, removedLibraryId = removed, accountDeleted = accountDeleted))
                 // No other library remains when the target is the removed one: leave none active, so the new process lands on Connect.
                 if (targetLibraryId == removed) libraries.deactivateAll() else libraries.setActive(targetLibraryId)
                 restarter.restart()

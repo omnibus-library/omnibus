@@ -735,13 +735,6 @@ button.spoiler.revealed {
   border-radius: 12px;
   background: color-mix(in oklch, var(--bg-1) 72%, transparent);
 }
-.bd-review-mine-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin: -8px -10px -6px 0;
-}
 .bd-review-tools {
   display: flex;
   align-items: center;
@@ -854,12 +847,6 @@ button.spoiler.revealed {
 }
 .bd-review-composer .bd-journal-editor {
   min-height: 96px;
-}
-.bd-review-text.is-clamped {
-  max-height: 9.6em;
-  overflow: hidden;
-  -webkit-mask-image: linear-gradient(180deg, #000 55%, transparent);
-  mask-image: linear-gradient(180deg, #000 55%, transparent);
 }
 
 .me-textarea {

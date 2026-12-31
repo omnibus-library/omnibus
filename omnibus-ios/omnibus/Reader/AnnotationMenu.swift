@@ -7,7 +7,12 @@
 //  there is no second menu to compete with, and the verbs a reader wants on a
 //  passage (a colour, a note, a quote card) are ones no system menu offers.
 //  Look Up and Translate are carried over so nothing the callout gave up is
-//  actually lost.
+//  actually lost. In an EPUB a "Seen by" row sits between the colours and the
+//  verbs: who the highlight is shared with, as a system menu.
+//
+//  A tap on a dotted line puts others' highlights on it above all that, then the
+//  reader's own note. Those scroll and the rest stays put, so a line eight
+//  readers marked never pushes the colours off the screen.
 
 import SwiftUI
 
@@ -22,6 +27,23 @@ enum PassageAction: Hashable {
     case remove
 }
 
+/// The Seen by row: the audiences on offer, the one in force, and whether it may change now.
+struct AudienceRow {
+    var options: [AudienceOption]
+    var selected: SetAudience
+    /// Names for the selected clubs when your clubs list no longer has them.
+    var known: [NoteClub] = []
+    var clubs: [ClubSummary] = []
+    /// Off while offline for a highlight already made: that change isn't queued.
+    var isEnabled = true
+    var onPick: (SetAudience) -> Void
+
+    /// `Sunday Readers + 1`.
+    var value: String { NoteAudienceChoice.label(selected, known: known, clubs: clubs) }
+    /// Every club named, for VoiceOver.
+    var spokenValue: String { NoteAudienceChoice.fullLabel(selected, known: known, clubs: clubs) }
+}
+
 struct AnnotationMenu: View {
     /// The highlight's current colour, or `nil` for a plain selection.
     var current: HighlightColor?
@@ -34,15 +56,39 @@ struct AnnotationMenu: View {
     var canRemove: Bool
     /// Which way the tail points, from the anchor that placed this.
     var tail: PanelTail = .none
+    /// Who sees the highlight; nil leaves the row out (a PDF can't share).
+    var audience: AudienceRow?
+    /// Others' highlights on the tapped line; nil for a tap or a selection with no list.
+    var others: SharedLineList?
+    /// The reader's own note, shown under a list.
+    var ownNote: String?
+    /// Whether there is a passage of the reader's to colour and act on: false on a line that
+    /// only others highlighted.
+    var offersActions = true
+    /// How tall the list and the note stand, and where they report what they would take.
+    var scrolled = ScrolledHeights()
+    var natural: Binding<ScrolledHeights> = .constant(ScrolledHeights())
 
-    /// Sized rather than measured: the anchor has to know the box before the
-    /// menu is laid out, and a measured size buys nothing but a frame of the
-    /// menu jumping into place.
+    /// Sized rather than measured, but for what scrolls: the anchor has to know
+    /// the box before the menu is laid out.
     static let width: CGFloat = 300
     static let tailHeight: CGFloat = 8
     private static let contentHeight: CGFloat = 112
+    private static let audienceRowHeight: CGFloat = 44.5
+    /// The colours, Seen by and the actions under a list, with no air above them, and their rule.
+    private static let listedActionsHeight: CGFloat = 145.5
     /// What the anchor places, tail included.
     static let height: CGFloat = contentHeight + tailHeight
+
+    /// The height with or without the Seen by row.
+    static func height(showingAudience: Bool) -> CGFloat {
+        height + (showingAudience ? audienceRowHeight : 0)
+    }
+
+    /// The height under a list, without the parts that scroll.
+    static func listedHeight(ownNote: Bool, actions: Bool) -> CGFloat {
+        tailHeight + (ownNote ? 0.5 : 0) + (actions ? listedActionsHeight : 0)
+    }
 
     private var actions: [(PassageAction, String, String)] {
         var items: [(PassageAction, String, String)] = [
@@ -63,13 +109,18 @@ struct AnnotationMenu: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            colorRow
-            Rectangle()
-                .fill(ink.opacity(0.12))
-                .frame(height: 0.5)
-            actionRow
+            if let others {
+                listed(others)
+                if offersActions {
+                    rule
+                    passageRows
+                }
+            } else {
+                passageRows
+                    .frame(height: Self.contentHeight + (audience == nil ? 0 : Self.audienceRowHeight))
+            }
         }
-        .frame(width: Self.width, height: Self.contentHeight)
+        .frame(width: Self.width)
         // The tail is reserved out of the frame rather than drawn over the
         // page, so the anchor's placement maths and the shape agree on where
         // the menu ends.
@@ -89,6 +140,73 @@ struct AnnotationMenu: View {
         .environment(\.colorScheme, ReaderTheme.isLightPage(theme) ? .light : .dark)
     }
 
+    private var rule: some View { MenuRule(ink: ink) }
+
+    /// Others' highlights, then the reader's own note under a firmer rule.
+    @ViewBuilder
+    private func listed(_ others: SharedLineList) -> some View {
+        Group {
+            SharedHighlightsList(list: others, ink: ink) { natural.wrappedValue.list = $0 }
+                .frame(height: scrolled.list)
+            if let ownNote, let current {
+                MenuRule(ink: ink, opacity: 0.28)
+                OwnNoteRow(color: current, note: ownNote) { natural.wrappedValue.note = $0 }
+                    .frame(height: scrolled.note)
+            }
+        }
+        // The page's palette, not the app's: the menu sits on the reading theme.
+        .environment(\.palette, ReaderTheme.palette(theme))
+    }
+
+    /// What can be done with the reader's own passage.
+    @ViewBuilder
+    private var passageRows: some View {
+        VStack(spacing: 0) {
+            colorRow
+            rule
+            if let audience {
+                audienceRow(audience)
+                rule
+            }
+            actionRow
+        }
+    }
+
+    /// `SEEN BY   👥 Sunday Readers + 1 ⌃⌄`: a system menu of Only me, each club reading the
+    /// book, Everyone. Clubs tick on and off together and keep the menu open.
+    private func audienceRow(_ row: AudienceRow) -> some View {
+        HStack(spacing: 8) {
+            Text("SEEN BY")
+                .font(.monoUI(9.5))
+                .tracking(1.3)
+                .foregroundStyle(ink.opacity(0.45))
+            Spacer(minLength: 8)
+            Menu {
+                AudienceMenuItems(options: row.options, current: row.selected, onPick: row.onPick)
+            } label: {
+                HStack(spacing: 7) {
+                    Image(systemName: NoteAudienceChoice.icon(row.selected.audience))
+                        .font(.system(size: 14, weight: .medium))
+                    Text(row.value)
+                        .font(.ui(14, weight: .medium))
+                        .lineLimit(1)
+                    Image(systemName: "chevron.up.chevron.down")
+                        .font(.system(size: 11, weight: .semibold))
+                        .opacity(0.7)
+                }
+                .foregroundStyle(ink.opacity(row.isEnabled ? 1 : 0.4))
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+            }
+            .disabled(!row.isEnabled)
+            .accessibilityLabel("Seen by")
+            .accessibilityValue(row.spokenValue)
+            .accessibilityIdentifier("reader-audience")
+        }
+        .padding(.horizontal, 16)
+        .frame(height: 44)
+    }
+
     /// The colours, and — on a passage already marked — the ring that says
     /// which one it is before you change it.
     private var colorRow: some View {
@@ -98,19 +216,7 @@ struct AnnotationMenu: View {
                     Haptics.select()
                     onColor(color)
                 } label: {
-                    Circle()
-                        .fill(color.tint)
-                        .frame(width: 26, height: 26)
-                        .overlay(
-                            Circle().strokeBorder(.white.opacity(0.28), lineWidth: 1)
-                        )
-                        .overlay {
-                            if current == color {
-                                Circle()
-                                    .strokeBorder(ink, lineWidth: 2)
-                                    .padding(-4)
-                            }
-                        }
+                    HighlightSwatch(color: color, ring: current == color ? ink : nil)
                         .frame(maxWidth: .infinity)
                         .frame(height: 44)
                         .contentShape(Rectangle())

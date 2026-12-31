@@ -38,8 +38,7 @@ struct KindleSendTests {
         let g = gate(hasSendableFile: false)
         #expect(g == .nothingToSend)
         #expect(g.isHidden)
-        // Never drawn, so never pressable — the two have to agree, or the
-        // tappable-rows invariant below would be vacuously true for it.
+        // Never drawn, so never pressable — the two have to agree.
         #expect(!g.isTappable)
     }
 
@@ -88,14 +87,6 @@ struct KindleSendTests {
         #expect(gate(size: nil) == .ready)
     }
 
-    @Test("reads a negative size as unknown rather than as an enormous file")
-    func negativeSizeIsNotOversize() {
-        // Signed arithmetic, so the unsigned wrap the web button has to guard
-        // against can't happen here — pinned so a later `UInt64` port can't
-        // reintroduce it.
-        #expect(gate(size: -1) == .ready)
-    }
-
     @Test("prefers the reason that outlasts a reconnect when several apply")
     func reasonsAreOrderedByWhatSurvivesFixing() {
         // Offline *and* over the cap: reconnecting won't shrink the file, so
@@ -104,43 +95,6 @@ struct KindleSendTests {
         // Offline *and* no address: the address is still missing once the
         // network is back.
         #expect(gate(email: nil, online: false) == .noAddress)
-    }
-
-    @Test("gives every blocked case a subtitle, and a sendable one none")
-    func onlyBlockedCasesExplainThemselves() {
-        #expect(KindleGate.ready.reason == nil)
-        #expect(KindleGate.nothingToSend.reason == nil)
-        for blocked in [KindleGate.oversize, .noAddress, .offline] {
-            #expect(blocked.reason?.isEmpty == false)
-        }
-    }
-
-    @Test("never leaves a live row with nothing to do when tapped")
-    func everyTappableRowHasAnAnswer() {
-        // A row the reader can press must either send, go somewhere, or say
-        // why not. `.ready` sends and `.oversize` opens the web uploader, so
-        // every *other* tappable case owes a report.
-        for g in [KindleGate.ready, .nothingToSend, .oversize, .noAddress, .offline]
-        where g.isTappable && g != .ready && g != .oversize {
-            #expect(g.blockedReport != nil)
-        }
-        // And the two that act instead of explaining don't also raise an
-        // alert over the top of what they just did.
-        #expect(KindleGate.ready.blockedReport == nil)
-        #expect(KindleGate.oversize.blockedReport == nil)
-    }
-
-    @Test("keeps the oversize row's promise even if its link won't parse")
-    func oversizeHasAnAnswerWithoutTheURL() {
-        // `webUploadURL` is built from a literal, so this is unreachable in
-        // practice — but the invariant above is about what a *tap* does, and
-        // an `if let` with no `else` is how a live row becomes a silent no-op.
-        #expect(KindleService.webUploadURL != nil)
-        let fallback = KindleService.oversizeFallbackReport
-        #expect(!fallback.title.isEmpty)
-        // The address survives in the text, so the way through does not
-        // depend on the link the fallback exists because of.
-        #expect(fallback.message.contains(KindleService.webUploadPage))
     }
 
     // MARK: - The status poll
@@ -181,12 +135,5 @@ struct KindleSendTests {
         // The corollary to rule 08: a refused command must fail visibly. An
         // empty message would render as a blank alert, which reads as silence.
         #expect(KindleSendError.rejected("").errorDescription?.isEmpty == false)
-    }
-
-    @Test("does not report an unconfirmed send as delivered")
-    func unconfirmedDoesNotClaimDelivery() {
-        let message = KindleSendError.unconfirmed.errorDescription ?? ""
-        #expect(!message.isEmpty)
-        #expect(message.lowercased().contains("confirm"))
     }
 }

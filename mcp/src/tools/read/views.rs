@@ -15,9 +15,10 @@ use serde::Serialize;
 use omnibus_shared::cross_format::CrossFormatCandidate;
 use omnibus_shared::{
     AttributedReview, BookProgress, Bookmark, Contributor, EbookMetadata, Highlight,
-    HighlightColor, JournalEntry, JournalStatus, PhysicalCopy, ProgressFormat, ProgressRecord,
-    ReadStatus, ReadStatusRecord, ResolvedPosition, ResumePoint, Review, SessionFormat,
-    SessionLogEntry, SessionLogPage,
+    HighlightColor, JournalEntry, JournalStatus, NoteAudience, NoteClub, PhysicalCopy,
+    ProgressFormat, ProgressRecord, ReadOutcome, ReadStatus, ReadStatusRecord, ReadingAttempt,
+    ReadingStatus, ResolvedPosition, ResumePoint, Review, SessionFormat, SessionLogEntry,
+    SessionLogPage,
 };
 
 /// Unix seconds as an ISO 8601 UTC stamp (`2026-09-04T03:25:36Z`), total over `i64`.
@@ -171,10 +172,16 @@ impl ResumePointView {
 #[derive(Debug, Clone, Serialize, JsonSchema)]
 pub struct ReadStatusView {
     pub book_uuid: String,
+    /// The full status: unread, want_to_read, reading, rereading, finished or dnf
+    /// (did not finish).
+    pub reading_status: ReadingStatus,
+    /// The same status in the three values older clients know.
     pub status: ReadStatus,
+    /// Whether any read of the book finished, whatever the status is now.
+    pub has_finished_read: bool,
     pub updated_at: String,
     pub updated_at_epoch: i64,
-    /// When the book most recently became `finished`; absent otherwise.
+    /// When the latest finished read ended; only while the status is `finished`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub finished_at: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -185,11 +192,51 @@ impl From<ReadStatusRecord> for ReadStatusView {
     fn from(r: ReadStatusRecord) -> Self {
         ReadStatusView {
             book_uuid: r.book_uuid,
+            reading_status: r.reading_status,
             status: r.status,
+            has_finished_read: r.has_finished_read,
             updated_at: iso(r.updated_at),
             updated_at_epoch: r.updated_at,
             finished_at: iso_opt(r.finished_at),
             finished_at_epoch: r.finished_at,
+        }
+    }
+}
+
+/// One read of a book: when it started and ended, and how.
+#[derive(Debug, Clone, Serialize, JsonSchema)]
+pub struct ReadingAttemptView {
+    /// 1 for the reader's oldest read of the book.
+    pub number: i64,
+    pub outcome: ReadOutcome,
+    /// Absent when the start isn't known.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub started_at: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub started_at_epoch: Option<i64>,
+    /// Absent while the read is open, or when the end isn't known.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ended_at: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ended_at_epoch: Option<i64>,
+    /// How far a DNF read got, as a whole-book percent; absent for other reads.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub furthest_percent: Option<i64>,
+    /// Seconds of reading and listening recorded in the read.
+    pub seconds: i64,
+}
+
+impl From<ReadingAttempt> for ReadingAttemptView {
+    fn from(r: ReadingAttempt) -> Self {
+        ReadingAttemptView {
+            number: r.number,
+            outcome: r.outcome,
+            started_at: iso_opt(r.started_at),
+            started_at_epoch: r.started_at,
+            ended_at: iso_opt(r.ended_at),
+            ended_at_epoch: r.ended_at,
+            furthest_percent: r.furthest_percent.filter(|_| r.outcome == ReadOutcome::Dnf),
+            seconds: r.seconds,
         }
     }
 }
@@ -206,6 +253,13 @@ pub struct HighlightView {
     pub client_id: Option<String>,
     pub created_at: String,
     pub created_at_epoch: i64,
+    /// Who can see it besides the user: `private`, `club` or `everyone`.
+    pub audience: NoteAudience,
+    /// The clubs it is shared with (id and name), when `audience` is `club`; empty
+    /// otherwise.
+    pub clubs: Vec<NoteClub>,
+    /// Whether the user's assistant wrote it.
+    pub by_assistant: bool,
 }
 
 impl From<Highlight> for HighlightView {
@@ -220,6 +274,9 @@ impl From<Highlight> for HighlightView {
             client_id: h.client_id,
             created_at: iso(h.created_at),
             created_at_epoch: h.created_at,
+            audience: h.audience,
+            clubs: h.clubs,
+            by_assistant: h.by_assistant,
         }
     }
 }

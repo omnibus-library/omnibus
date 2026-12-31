@@ -6,8 +6,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasContentDescriptionExactly
@@ -53,14 +51,6 @@ class ShelfTileTest {
         // The text and the avatar are merged into the tile's one node, so the tile has no children of its own.
         rule.onNodeWithTag(ShelfTileTestTags.tile(1L)).onChildren().assertCountEquals(0)
         rule.onNodeWithTag(ShelfTileTestTags.tile(2L)).onChildren().assertCountEquals(0)
-    }
-
-    @Test
-    fun issue257_tc17_aTileOpensItsShelf() {
-        setTiles(shelf(1L), ownerLabels = mapOf(1L to "You"))
-
-        rule.onNodeWithTag(ShelfTileTestTags.tile(1L))
-            .assert(SemanticsMatcher.keyIsDefined(SemanticsActions.OnClick))
     }
 
     @Test

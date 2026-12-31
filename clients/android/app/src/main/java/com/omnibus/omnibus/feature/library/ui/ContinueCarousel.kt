@@ -182,6 +182,7 @@ fun rememberContinueCarouselState(cardCount: () -> Int): ContinueCarouselState {
  * @param onResume Called with the card id when the resume pill, or any other part of the card, is tapped.
  * @param onShowContextMenu Called with the book on a long press of the card.
  * @param cardsPerPage The rule for how many cards share a page, given the carousel's width and the font scale. Tests force it.
+ * @param horizontalPadding The space between the carousel's edges and its cards, the screen margin on the Library.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -195,6 +196,7 @@ internal fun ContinueCarousel(
     onShowContextMenu: (Book) -> Unit,
     modifier: Modifier = Modifier,
     cardsPerPage: (width: Dp, fontScale: Float) -> Int = ::continueCardsPerPage,
+    horizontalPadding: Dp = Spacing.screen,
 ) {
     val pagerState = state.pagerState
     val currentCards by rememberUpdatedState(cards)
@@ -250,6 +252,7 @@ internal fun ContinueCarousel(
                         cards = pageCards,
                         perPage = perPage,
                         state = state,
+                        horizontalPadding = horizontalPadding,
                         onOpenBook = onOpenBook,
                         onResume = onResume,
                         onShowContextMenu = onShowContextMenu,
@@ -277,13 +280,14 @@ private fun ContinuePage(
     cards: List<ContinueCard>,
     perPage: Int,
     state: ContinueCarouselState,
+    horizontalPadding: Dp,
     onOpenBook: (uuid: String) -> Unit,
     onResume: (cardId: String) -> Unit,
     onShowContextMenu: (Book) -> Unit,
 ) {
     val pagePadding = Modifier.padding(
-        start = Spacing.screen,
-        end = Spacing.screen,
+        start = horizontalPadding,
+        end = horizontalPadding,
         top = SHADOW_TOP,
         bottom = SHADOW_BOTTOM,
     )
@@ -333,7 +337,7 @@ private fun Modifier.bleedVertically(top: Dp, bottom: Dp) = layout { measurable,
 
 /** One dot per page. The selected dot is a wider, brighter capsule, and both animate between pages. */
 @Composable
-private fun PageDots(count: Int, selected: Int, modifier: Modifier = Modifier) {
+internal fun PageDots(count: Int, selected: Int, modifier: Modifier = Modifier) {
     val palette = OmnibusTheme.palette
     Row(
         modifier = modifier

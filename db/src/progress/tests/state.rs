@@ -26,6 +26,7 @@ async fn attach_derived_kobo_location_fills_the_span_without_touching_clocks() {
             kobo_location: None,
             client_updated_at: Some(100),
             book_file_id: None,
+            read_client_id: None,
         },
     )
     .await
@@ -79,6 +80,7 @@ async fn attach_derived_kobo_location_noops_when_the_row_moved_or_has_a_span() {
             kobo_location: None,
             client_updated_at: Some(100),
             book_file_id: None,
+            read_client_id: None,
         },
     )
     .await
@@ -103,6 +105,7 @@ async fn attach_derived_kobo_location_noops_when_the_row_moved_or_has_a_span() {
             kobo_location: Some(r#"{"Value":"kobo.9.1"}"#.into()),
             client_updated_at: Some(200),
             book_file_id: None,
+            read_client_id: None,
         },
     )
     .await
@@ -189,6 +192,7 @@ async fn progress_survives_hard_delete_of_book() {
             kobo_location: None,
             book_file_id: None,
             client_updated_at: None,
+            read_client_id: None,
         },
     )
     .await

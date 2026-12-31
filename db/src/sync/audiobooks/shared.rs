@@ -448,10 +448,16 @@ async fn update_audiobook_row(
         .to_string();
     let has_cover = i64::from(b.cover.is_some());
 
+    // An uploaded cover's color stays: the file's own cover isn't the one shown.
     sqlx::query(
         "UPDATE books SET \
             scan_key = ?, path = ?, title = ?, sort = ?, author_sort = ?, has_cover = ?, \
-            description = ?, accent_color = ?, title_norm = ?, author_norm = ?, \
+            description = ?, \
+            accent_color = CASE WHEN EXISTS (SELECT 1 FROM metadata_overrides mo \
+                                              WHERE mo.book_uuid = books.uuid \
+                                                AND mo.has_cover_override = 1) \
+                                THEN accent_color ELSE ? END, \
+            title_norm = ?, author_norm = ?, \
             last_modified = strftime('%s','now') \
          WHERE id = ?",
     )

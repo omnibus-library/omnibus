@@ -93,12 +93,15 @@ export const SelectionShowsItsPopover: Story = {
       await expect(canvas.getByTestId(`selection-${id}`)).toBeVisible();
     }
     // Anchored just above the selection, kept clear of the left edge.
-    await expect(
-      canvasElement.querySelector(".rd-selection-popover"),
-    ).toHaveStyle({
-      top: "148px",
-      left: "210px",
-    });
+    const popover = canvasElement.querySelector<HTMLElement>(
+      ".rd-selection-popover",
+    );
+    await waitFor(() =>
+      expect(popover).toHaveStyle({
+        top: `${200 - (popover?.offsetHeight ?? 0) - 8}px`,
+        left: "210px",
+      }),
+    );
   },
 };
 

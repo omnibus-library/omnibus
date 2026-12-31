@@ -1,5 +1,6 @@
 package com.omnibus.omnibus.feature.bookdetail.wishlist
 
+import com.omnibus.omnibus.R
 import com.omnibus.omnibus.data.library.Book
 import com.omnibus.omnibus.data.library.randomBook
 import com.omnibus.omnibus.data.wishlist.WishlistState
@@ -160,6 +161,63 @@ class WishlistRulesTest : DescribeSpec({
 
                     leavesAfterRemoval(bookDeleted, hasFile, hasPhysical) shouldBe expected
                 }
+            }
+        }
+    }
+
+    describe("the page's reaction to a removal") {
+        context("when the removal succeeded") {
+            context("when the server deleted the book") {
+                it("#119 TC-70: toasts and leaves, whatever copies the book had") {
+                    checkAll(Exhaustive.of(book(), book("epub")), Exhaustive.boolean()) { held, physical ->
+                        val outcome = RemovalOutcome.Removed(eventId = 1, bookDeleted = true)
+
+                        removalReaction(outcome, held.copy(hasPhysical = physical)) shouldBe RemovalReaction.LeavePage
+                    }
+                }
+            }
+
+            context("when the server kept the book") {
+                context("when the book has a readable copy") {
+                    it("#119 TC-69: stays and reloads") {
+                        val outcome = RemovalOutcome.Removed(eventId = 1, bookDeleted = false)
+
+                        removalReaction(outcome, book("epub")) shouldBe RemovalReaction.StayAndReload
+                    }
+                }
+
+                context("when the book has no readable or physical copy") {
+                    it("#119 TC-70: toasts and leaves") {
+                        val outcome = RemovalOutcome.Removed(eventId = 1, bookDeleted = false)
+
+                        removalReaction(outcome, book().copy(hasPhysical = false)) shouldBe RemovalReaction.LeavePage
+                    }
+                }
+            }
+        }
+
+        context("when the removal failed") {
+            it("#119 TC-72: reports the failure, whatever copies the book had") {
+                checkAll(Exhaustive.of(book(), book("epub")), Exhaustive.boolean()) { held, physical ->
+                    removalReaction(RemovalOutcome.Failed(eventId = 1), held.copy(hasPhysical = physical)) shouldBe
+                        RemovalReaction.ReportFailure
+                }
+            }
+        }
+    }
+
+    describe("the text a reaction shows") {
+        context("when the removal succeeded") {
+            it("#119 TC-69: says it was removed, whether the page stays or leaves") {
+                checkAll(Exhaustive.of(RemovalReaction.LeavePage, RemovalReaction.StayAndReload)) { reaction ->
+                    reaction.message shouldBe R.string.book_detail_wishlist_removed
+                }
+            }
+        }
+
+        context("when the removal failed") {
+            it("#119 TC-72: says it couldn't be removed") {
+                RemovalReaction.ReportFailure.message shouldBe R.string.book_detail_wishlist_remove_failed
             }
         }
     }

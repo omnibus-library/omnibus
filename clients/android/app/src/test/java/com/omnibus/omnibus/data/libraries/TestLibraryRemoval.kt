@@ -23,6 +23,9 @@ class TestLibraryRemoval(private val repository: TestLibrariesRepository? = null
     /** When set, [remove] waits for it before removing from [repository]. */
     var removeGate: CompletableDeferred<Unit>? = null
 
+    /** When non-null, [remove] throws this instead of removing from [repository]. */
+    var removeFailure: Throwable? = null
+
     override suspend fun sync(libraryId: String): LibrarySyncResult {
         syncCalls += libraryId
         return syncGate?.await() ?: syncResult
@@ -31,6 +34,7 @@ class TestLibraryRemoval(private val repository: TestLibrariesRepository? = null
     override suspend fun remove(libraryId: String) {
         removeCalls += libraryId
         removeGate?.await()
+        removeFailure?.let { throw it }
         repository?.remove(libraryId)
     }
 }

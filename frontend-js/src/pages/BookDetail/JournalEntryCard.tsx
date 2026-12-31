@@ -21,7 +21,7 @@ import {
 import { journalQuery } from "./queries";
 import { RenderedMarkdown } from "./RenderedMarkdown";
 import { useClampOverflow } from "./useClampOverflow";
-import "./HighlightsJournal.css";
+import "./Journal.css";
 
 /** An entry's body in the live editor; Save keeps its status and progress. */
 function EditForm({

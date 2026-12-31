@@ -8,6 +8,8 @@ import { BookDetailPage } from "../pages/BookDetailPage";
 import { ChartBuilderPage } from "../pages/ChartBuilderPage";
 import { CheckInPage } from "../pages/CheckInPage";
 import { CleanupReviewPage } from "../pages/CleanupReviewPage";
+import { ClubPage } from "../pages/ClubPage";
+import { ClubsPage } from "../pages/ClubsPage";
 import { ComicReaderPage } from "../pages/ComicReaderPage";
 import { EpubReaderPage } from "../pages/EpubReaderPage";
 import { IosGluePage } from "../pages/IosGluePage";
@@ -27,6 +29,7 @@ import { SharedReviewPage } from "../pages/SharedReviewPage";
 import { ShelfPage } from "../pages/ShelfPage";
 import { ShelvesIndexPage } from "../pages/ShelvesIndexPage";
 import { StatsPage } from "../pages/StatsPage";
+import { WebGluePage } from "../pages/WebGluePage";
 import { WishlistsPage } from "../pages/WishlistsPage";
 import {
   type ExpectMutationOptions,
@@ -89,6 +92,11 @@ type PageFixtures = {
   secondReaderStatsPage: StatsPage;
   chartBuilderPage: ChartBuilderPage;
   iosGluePage: IosGluePage;
+  webGluePage: WebGluePage;
+  clubsPage: ClubsPage;
+  clubPage: ClubPage;
+  secondReaderClubsPage: ClubsPage;
+  secondReaderClubPage: ClubPage;
 };
 
 /**
@@ -112,6 +120,22 @@ export const test = base.extend<PageFixtures>({
 
   askerExpectMutation: async ({ askerPage }, use) => {
     await use(mutationsOn(askerPage));
+  },
+
+  clubsPage: async ({ page }, use) => {
+    await use(new ClubsPage(page));
+  },
+
+  clubPage: async ({ page }, use) => {
+    await use(new ClubPage(page));
+  },
+
+  secondReaderClubsPage: async ({ secondReaderPage }, use) => {
+    await use(new ClubsPage(secondReaderPage));
+  },
+
+  secondReaderClubPage: async ({ secondReaderPage }, use) => {
+    await use(new ClubPage(secondReaderPage));
   },
 
   libraryPage: async ({ page }, use) => {
@@ -273,6 +297,10 @@ export const test = base.extend<PageFixtures>({
 
   iosGluePage: async ({ page }, use) => {
     await use(new IosGluePage(page));
+  },
+
+  webGluePage: async ({ page }, use) => {
+    await use(new WebGluePage(page));
   },
 });
 

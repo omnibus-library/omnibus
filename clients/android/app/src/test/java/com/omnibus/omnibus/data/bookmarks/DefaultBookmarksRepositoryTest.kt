@@ -20,13 +20,11 @@ import com.omnibus.omnibus.testing.reply
 import com.omnibus.omnibus.testing.unmockAndroidLog
 import com.omnibus.omnibus.testing.withScriptedServer
 import io.kotest.core.spec.style.DescribeSpec
-import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.property.Exhaustive
 import io.kotest.property.checkAll
 import io.kotest.property.exhaustive.collection
 import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -251,17 +249,17 @@ class DefaultBookmarksRepositoryTest : DescribeSpec({
             it("TC-33: holds the next POST until the earlier one answers") {
                 withScriptedServer {
                     val draft = randomBookmarkDraft()
-                    val repository = threadedSut(server, scope)
+                    // Unconfined IO: a write that isn't held back sends its POST before the call that made it returns.
+                    val repository = sut(server.url("/"), scope)
                     val gate = CountDownLatch(1)
                     script.answer("POST", reply(200, savedRow(draft.bookUuid).json()), gate)
                     script.answer("POST", reply(200, savedRow(draft.bookUuid).json()))
 
                     val first = scope.async { repository.addBookmark(draft) }
                     server.nextRequest()
-                    val second = scope.async { repository.addBookmark(draft) }
+                    val second = scope.async(Dispatchers.Unconfined) { repository.addBookmark(draft) }
 
-                    // An absence can only be observed over a bounded wait. A correct build always passes it.
-                    server.takeRequest(200, TimeUnit.MILLISECONDS).shouldBeNull()
+                    server.requestCount shouldBe 1
 
                     gate.countDown()
                     first.await()

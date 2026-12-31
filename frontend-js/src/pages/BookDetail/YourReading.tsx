@@ -1,9 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
-import { type ReactNode, useState } from "react";
-import type { BookDetail, Insights } from "../../api";
-import { ChevronDownGlyph } from "../../components/Glyphs/Glyphs";
+import type { ReactNode } from "react";
+import type { BookDetail, Insights, ReadStatusRecord } from "../../api";
+import { ReadsMarkGlyph } from "../../components/Glyphs/StatusGlyphs";
 import { Loading } from "../../components/Loading/Loading";
-import { SessionLog } from "../../components/SessionLog/SessionLog";
 import { fmtStars } from "../../components/StarRating/stars";
 import { UserAvatar } from "../../components/UserAvatar/UserAvatar";
 import { nowSecs, spacedDuration } from "../../format";
@@ -16,6 +15,7 @@ import {
   reviewsQuery,
   useWish,
 } from "./queries";
+import { ReadingLog } from "./ReadingLog";
 import { homeReadout, newestPercent, savedStatus } from "./readout";
 import {
   calendarDay,
@@ -23,7 +23,7 @@ import {
   lastActivityLabel,
   pacedLeft,
   paceLabel,
-  readingStatusLine,
+  readsLine,
   SPARK_DAYS,
   sessionsLabel,
   sparkBuckets,
@@ -74,34 +74,15 @@ function Spark({
   );
 }
 
-/** The sessions behind the totals, folded away until asked for. */
-function Sessions({
-  book,
-  insights,
-  audioOnly,
-}: {
-  book: BookDetail;
-  insights: Insights | null;
-  audioOnly: boolean;
-}) {
-  const [open, setOpen] = useState(false);
+/** How many reads, and the date the status calls for; nothing with no reads. */
+function ReadsLine({ record }: { record: ReadStatusRecord | null }) {
+  const text = record && readsLine(record);
+  if (!text) return null;
   return (
-    <details
-      className="bp-sessions"
-      open={open}
-      onToggle={(event) => setOpen(event.currentTarget.open)}
-    >
-      <summary className="bp-link-row">
-        {open ? "Hide sessions" : "Show sessions"}
-        <ChevronDownGlyph />
-      </summary>
-      {open && (
-        <>
-          {insights && <Spark insights={insights} audioOnly={audioOnly} />}
-          <SessionLog uuid={book.uuid} />
-        </>
-      )}
-    </details>
+    <p className="bp-reads-line" data-testid="reads-line">
+      <ReadsMarkGlyph />
+      {text}
+    </p>
   );
 }
 
@@ -151,7 +132,7 @@ function Household({
   );
 }
 
-/** The reader's record in the book, the sittings behind it and the household's time in it. */
+/** The reader's record in the book: the reads line, the totals, the last fourteen days, the reading log, and the household's time in it. */
 export function YourReading({ book }: { book: BookDetail }) {
   const wish = useWish(book);
   const hasFiles =
@@ -171,16 +152,8 @@ export function YourReading({ book }: { book: BookDetail }) {
   const percent = newestPercent(positions);
   const stats = insights.data;
   const status = savedStatus(recorded.data);
-  const finishedAt = recorded.data?.finishedAt ?? null;
   const now = nowSecs();
   const verb = audioOnly ? "listened" : "read";
-
-  const statusLine = readingStatusLine({
-    status,
-    startedAt: stats?.startedAt ?? null,
-    finishedAt,
-    audioOnly,
-  });
 
   const rows: Row[] = [];
   if (stats) {
@@ -210,7 +183,7 @@ export function YourReading({ book }: { book: BookDetail }) {
       label: "Longest sitting",
       value: `${spacedDuration(stats.longestSeconds)} on ${calendarDay(now, stats.longestStartedAt)}`,
     });
-    if (status === "reading" && percent !== null) {
+    if ((status === "reading" || status === "rereading") && percent !== null) {
       const audioLeft = homeReadout(
         alignment.data,
         positions.reading,
@@ -270,7 +243,7 @@ export function YourReading({ book }: { book: BookDetail }) {
   } else {
     body = (
       <>
-        {statusLine && <p className="bp-reading-status">{statusLine}</p>}
+        {recorded.data !== undefined && <ReadsLine record={recorded.data} />}
         {rows.length > 0 && (
           <dl className="bp-stats" data-testid="bp-stats">
             {rows.map((row) => (
@@ -298,8 +271,9 @@ export function YourReading({ book }: { book: BookDetail }) {
         Your reading
       </h2>
       {body}
-      {!wish && !insights.isPending && (
-        <Sessions book={book} insights={stats ?? null} audioOnly={audioOnly} />
+      {!wish && stats && <Spark insights={stats} audioOnly={audioOnly} />}
+      {!wish && (recorded.data?.readCount ?? 0) > 0 && (
+        <ReadingLog uuid={book.uuid} />
       )}
       {!wish && <Household book={book} audioOnly={audioOnly} />}
     </aside>

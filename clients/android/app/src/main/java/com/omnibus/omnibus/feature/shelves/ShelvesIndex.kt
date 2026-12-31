@@ -17,8 +17,27 @@ data class ShelfOwnerGroup(
     val shelves: List<ShelfPreview>,
 )
 
-/** The header's counts. The UI drops a zero part and picks the plurals. */
+/** The header's counts. [censusParts] chooses which of them the line reads, and the UI picks the plurals. */
 data class ShelvesCensus(val total: Int, val yours: Int, val fromOthers: Int, val otherReaders: Int)
+
+/** One part of the census line, with the numbers it reads. */
+sealed interface CensusPart {
+    /** "N shelves". */
+    data class Total(val shelves: Int) : CensusPart
+
+    /** "N yours". */
+    data class Yours(val shelves: Int) : CensusPart
+
+    /** "N from N other readers". */
+    data class FromOthers(val shelves: Int, val readers: Int) : CensusPart
+}
+
+/** The parts the census line reads, in order: the total always, then yours and other readers' when not zero. */
+fun ShelvesCensus.censusParts(): List<CensusPart> = buildList {
+    add(CensusPart.Total(total))
+    if (yours > 0) add(CensusPart.Yours(yours))
+    if (fromOthers > 0) add(CensusPart.FromOthers(fromOthers, otherReaders))
+}
 
 /**
  * The shelves grouped by owner, with nothing left out. The viewer's group comes first, then the others by name

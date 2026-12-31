@@ -26,7 +26,7 @@ import java.util.TimeZone
 
 /**
  * The Details list at the end of the Files tab: the book's publisher, publication date, series, language, ISBN, when
- * it was added and its file, so the reader can check which edition they have. A row the record has nothing for is
+ * it was added and its files, so the reader can check which edition they have. A row the record has nothing for is
  * left out, and the whole list with it when there are no rows. It reads only the book it is given, so it needs no
  * ViewModel and no Hilt.
  */

@@ -345,10 +345,10 @@ fn colophon() -> &'static str {
     "<footer class=\"colophon\">Shared from Omnibus</footer>\n"
 }
 
-/// The stoat, Omnibus's mark, served beside the pages at `/share/stoat.png`.
+/// The stoat, Omnibus's mark, served beside the pages at `/share/stoat.svg`.
 fn stoat(size: u32) -> String {
     format!(
-        "<img class=\"stoat\" src=\"../stoat.png\" alt=\"\" width=\"{size}\" height=\"{size}\">"
+        "<img class=\"stoat\" src=\"../stoat.svg\" alt=\"\" width=\"{size}\" height=\"{size}\">"
     )
 }
 

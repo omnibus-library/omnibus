@@ -47,6 +47,9 @@ enum class StatsRange {
  * @property booksPerMonth Books finished in each of the last 12 months, oldest first, ending with the current month.
  *   The range never cuts it.
  * @property finishedBooks Books finished in the range, most recently finished first. The server sends up to 100.
+ * @property sessions Sittings in the range. Zero when the server didn't send it.
+ * @property minutesToday Minutes read and listened today, whatever the range, or null when the server couldn't measure it.
+ * @property minutesGoal The reader's daily minutes goal, or null when none is set.
  */
 data class StatsSummary(
     val asOfDay: Long,
@@ -74,6 +77,9 @@ data class StatsSummary(
     val topSubjects: List<RankedTime>,
     val booksPerMonth: List<MonthBooks>,
     val finishedBooks: List<FinishedBook>,
+    val sessions: Long = 0,
+    val minutesToday: Long? = null,
+    val minutesGoal: Long? = null,
 )
 
 /** Hours in a day, the entries in [StatsSummary.secondsByHour]. */

@@ -69,6 +69,10 @@ const MCP_ENABLED_KEY: &str = "mcp_enabled";
 /// as off, so a fresh install serves no review to a signed-out visitor.
 const REVIEW_LINKS_ENABLED_KEY: &str = "review_links_enabled";
 
+/// `settings` KV key for the book clubs switch. Unlike the other switches a
+/// missing row reads as **on**: clubs ship enabled.
+const CLUBS_ENABLED_KEY: &str = "clubs_enabled";
+
 /// Errors returned by the settings data layer.
 #[derive(Debug, thiserror::Error)]
 pub enum SettingsError {
@@ -111,6 +115,23 @@ pub async fn set_review_links_enabled(
     enabled: bool,
 ) -> Result<(), SettingsError> {
     set_flag(pool, REVIEW_LINKS_ENABLED_KEY, enabled).await
+}
+
+/// Whether book clubs are on. Read per request by every club route and by the
+/// shared-note reads, so the switch hides clubs everywhere at once. Default
+/// (no row) is **on**.
+pub async fn clubs_enabled(pool: &SqlitePool) -> Result<bool, SettingsError> {
+    let v: Option<String> = sqlx::query_scalar("SELECT value FROM settings WHERE key = ?")
+        .bind(CLUBS_ENABLED_KEY)
+        .fetch_optional(pool)
+        .await?;
+    Ok(v.as_deref() != Some("0"))
+}
+
+/// Turn book clubs on or off (admin-only write at the HTTP layer). Turning
+/// them off deletes nothing, so turning them on restores every club.
+pub async fn set_clubs_enabled(pool: &SqlitePool, enabled: bool) -> Result<(), SettingsError> {
+    set_flag(pool, CLUBS_ENABLED_KEY, enabled).await
 }
 
 /// A switch stored as `1` / `0`; a missing row reads as off.

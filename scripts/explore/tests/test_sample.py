@@ -359,7 +359,10 @@ class CatalogTests(CatalogTestCase):
         self.assertFails(run(catalog), "editing", "Surfaces")
 
     def test_real_catalog_parses_and_keeps_the_ios_agent_off_the_web_only_flows(self):
-        web_only = {"adding_book", "merging_books", "deleting_a_book", "sharing_a_review"}
+        web_only = {
+            "adding_book", "merging_books", "deleting_a_book", "sharing_a_review",
+            "running_a_book_club",
+        }
         kobo_only = {
             "syncing_a_kobo", "choosing_kobo_shelves", "reading_on_a_kobo",
             "highlighting_on_a_kobo",

@@ -1,6 +1,5 @@
 package com.omnibus.omnibus.feature.libraries.manage
 
-import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -38,12 +37,16 @@ class YouLibrariesRowTest {
 
     // TC-35 (R1, R13)
     @Test
-    fun issue368_tc35_showsTheRowBelowRequestsWhenRequestsShow() {
-        showYou(showsRequests = true)
+    fun issue368_tc35_theRowBelowRequestsIsOneButtonThatOpensManageLibraries() {
+        var opens = 0
+        showYou(showsRequests = true, onOpenManageLibraries = { opens++ })
 
         val requests = rule.onNodeWithTag(YouScreenTestTags.REQUESTS_ROW).getUnclippedBoundsInRoot()
         val libraries = rule.onNodeWithTag(YouScreenTestTags.LIBRARIES_ROW).getUnclippedBoundsInRoot()
         assertTrue("The Libraries row should sit below the Requests row", requests.bottom <= libraries.top)
+        rule.onNodeWithTag(YouScreenTestTags.LIBRARIES_ROW).assertHeightIsAtLeast(48.dp).performClick()
+
+        rule.runOnIdle { assertEquals("a tap should open Manage libraries once", 1, opens) }
     }
 
     @Test
@@ -51,24 +54,5 @@ class YouLibrariesRowTest {
         showYou(showsRequests = false)
 
         rule.onNodeWithTag(YouScreenTestTags.LIBRARIES_ROW).assertTextEquals("Libraries")
-    }
-
-    @Test
-    fun issue368_tc35_theRowIsOneButtonAtLeast48dpTall() {
-        showYou(showsRequests = true)
-
-        rule.onNodeWithTag(YouScreenTestTags.LIBRARIES_ROW)
-            .assertHasClickAction()
-            .assertHeightIsAtLeast(48.dp)
-    }
-
-    @Test
-    fun issue368_tc35_tappingTheRowOpensManageLibraries() {
-        var opens = 0
-        showYou(showsRequests = true, onOpenManageLibraries = { opens++ })
-
-        rule.onNodeWithTag(YouScreenTestTags.LIBRARIES_ROW).performClick()
-
-        rule.runOnIdle { assertEquals(1, opens) }
     }
 }

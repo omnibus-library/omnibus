@@ -3,9 +3,15 @@
 # available iPhone simulator. Shared by CI (.github/workflows/ios-tests.yml)
 # and the local `just ios-test*` recipes so both run the identical invocation.
 #
-# Usage: ios-test.sh <unit|ui|ui/<TestClass>|all> [extra xcodebuild args...]
+# Usage: ios-test.sh <unit|ui|ui/<TestClass>|all|build> [extra xcodebuild args...]
 #        `ui/<TestClass>` runs one omnibusUITests class (a screenshot tour).
-# Env:   OMNIBUS_IOS_RESULTS_DIR  where <suite>.xcresult lands
+#        `build` only builds both test targets (build-for-testing), so CI can
+#        compile once and run each suite with OMNIBUS_IOS_WITHOUT_BUILDING=1.
+# Env:   OMNIBUS_IOS_WITHOUT_BUILDING=1
+#                                 run the suite against the last `build`
+#                                 (test-without-building); pass the same
+#                                 -derivedDataPath to both
+#        OMNIBUS_IOS_RESULTS_DIR  where <suite>.xcresult lands
 #                                 (default .claude/runtime/ios-tests)
 #        OMNIBUS_IOS_SIM_NAME     name of the dedicated test device, created
 #                                 on the newest iPhone runtime when missing
@@ -20,18 +26,27 @@
 #                                 would reset.
 set -euo pipefail
 
-suite="${1:?usage: ios-test.sh <unit|ui|all> [xcodebuild args...]}"
+suite="${1:?usage: ios-test.sh <unit|ui|all|build> [xcodebuild args...]}"
 shift
+action=test
+# Nothing reads UI-test coverage, and instrumenting for it slows the build.
+coverage=YES
 case "$suite" in
-  unit) only=("-only-testing:omnibusTests") ;;
-  ui) only=("-only-testing:omnibusUITests") ;;
-  ui/?*) only=("-only-testing:omnibusUITests/${suite#ui/}") ;;
+  # Swift Testing already runs the suite concurrently in-process; a parallel
+  # run would only add a cold-booted simulator clone.
+  unit) only=("-only-testing:omnibusTests" -parallel-testing-enabled NO) ;;
+  ui) only=("-only-testing:omnibusUITests") coverage=NO ;;
+  ui/?*) only=("-only-testing:omnibusUITests/${suite#ui/}") coverage=NO ;;
   all) only=() ;;
+  build) only=() action=build-for-testing ;;
   *)
-    echo "ios-test.sh: unknown suite '$suite' (want unit|ui|ui/<TestClass>|all)" >&2
+    echo "ios-test.sh: unknown suite '$suite' (want unit|ui|ui/<TestClass>|all|build)" >&2
     exit 2
     ;;
 esac
+if [ "${OMNIBUS_IOS_WITHOUT_BUILDING:-}" = 1 ] && [ "$action" = test ]; then
+  action=test-without-building
+fi
 
 # The nix dev shells export LD/CC/CXX for cargo builds; xcodebuild adopts
 # $LD as its link driver and raw `ld` rejects the clang-style -Xlinker args,
@@ -74,18 +89,23 @@ fi
 # app-launch timeout is a fixed 60s, and on a GitHub macOS runner a freshly
 # booted device took the first launch to 77s even on a green run. `-b` boots
 # a shut-down device and is a no-op on one that is already booted.
-xcrun simctl bootstatus "$udid" -b
+if [ "$action" = build-for-testing ]; then
+  # Start the boot now so it overlaps the build; the next run's bootstatus waits.
+  xcrun simctl boot "$udid" 2>/dev/null || true
+else
+  xcrun simctl bootstatus "$udid" -b
+fi
 
 # The UI testable is marked non-parallel in the shared scheme
 # (omnibus.xcscheme, `parallelizable = "NO"`), so xcodebuild runs it on this
 # pre-booted device instead of cloning it. A clone is a fresh cold boot per
 # run, and that is what put the first `XCUIApplication.launch()` past its
 # timeout in CI ("Timed out while launching application via Xcode").
-exec xcodebuild test \
+exec xcodebuild "$action" \
   -project "$repo_root/omnibus-ios/omnibus.xcodeproj" \
   -scheme omnibus \
   -destination "platform=iOS Simulator,id=$udid" \
-  -enableCodeCoverage YES \
+  -enableCodeCoverage "$coverage" \
   -resultBundlePath "$bundle" \
   ${only[@]+"${only[@]}"} \
   "$@"

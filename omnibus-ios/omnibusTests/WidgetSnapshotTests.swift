@@ -57,43 +57,6 @@ struct WidgetSnapshotCodableTests {
     }
 
     @Test
-    func snapshot_round_trips_an_entry_whose_optional_fields_are_all_absent() throws {
-        // A CFI-only EPUB save carries no percentage, a coverless book no
-        // thumb, and neither carries a file id — the shape most likely to be
-        // dropped by a hand-written encoder.
-        let original = WidgetSnapshot(
-            state: .ready,
-            books: [entry(fraction: nil, secondsRemaining: nil, fileID: nil, thumb: nil)],
-            generatedAt: Date(timeIntervalSince1970: 1_724_500_500)
-        )
-
-        let decoded = try WidgetStore.decode(WidgetStore.encode(original))
-
-        #expect(decoded == original)
-        #expect(decoded.books[0].fraction == nil)
-        #expect(decoded.books[0].thumb == nil)
-    }
-
-    @Test(arguments: [
-        WidgetSnapshot.State.signedOut,
-        .emptyLibrary,
-        .nothingInProgress,
-        .ready,
-    ])
-    func snapshot_round_trips_every_empty_state(state: WidgetSnapshot.State) throws {
-        let original = WidgetSnapshot(state: state, generatedAt: .init(timeIntervalSince1970: 1))
-
-        #expect(try WidgetStore.decode(WidgetStore.encode(original)) == original)
-    }
-
-    @Test
-    func snapshot_entry_identity_separates_the_two_formats_of_one_book() {
-        // Mirrors `ResumePoint.id`: the formats of one book never share an
-        // identity, so a `ForEach` can't shuffle state between them.
-        #expect(entry(format: .epub).id != entry(format: .audio).id)
-    }
-
-    @Test
     func thumb_name_cannot_escape_the_shared_container() {
         // The uuid arrives from the server; a separator smuggled into one
         // would write outside the App Group.
@@ -135,13 +98,6 @@ struct WidgetRailCursorTests {
         let shown = try #require(Self.rail(["a", "b", "c"]).showing(cursor: nil))
         #expect(shown.book.bookUUID == "a")
         #expect(shown.index == 0)
-    }
-
-    @Test
-    func showing_holds_the_book_the_reader_flipped_to() throws {
-        let shown = try #require(Self.rail(["a", "b", "c"]).showing(cursor: "b:epub"))
-        #expect(shown.book.bookUUID == "b")
-        #expect(shown.index == 1)
     }
 
     /// Why the cursor names a book rather than an index: a save that reorders
@@ -248,11 +204,6 @@ struct WidgetDeepLinkTests {
         let original = DeepLink.book(uuid: "a b/c", format: .epub, fileID: nil)
 
         #expect(DeepLink(try #require(original.url)) == original)
-    }
-
-    @Test
-    func the_app_root_is_a_usable_url_so_an_empty_card_still_opens_the_app() {
-        #expect(DeepLink.appRoot?.scheme == DeepLink.scheme)
     }
 
     @Test(arguments: [

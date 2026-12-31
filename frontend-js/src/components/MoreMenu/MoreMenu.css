@@ -62,6 +62,13 @@
   flex: none;
   color: var(--accent);
 }
+.shd-menu-check-end {
+  display: inline-flex;
+  flex: none;
+  margin-left: auto;
+  padding-left: 16px;
+  color: var(--ink-0);
+}
 .shd-menu-icon {
   display: inline-flex;
   flex: none;

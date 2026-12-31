@@ -10,8 +10,11 @@ export const fileIdParam = (search: URLSearchParams) => {
   return raw !== null && /^\d+$/.test(raw) ? Number(raw) : null;
 };
 
+/** The localStorage key prefix of a book's local reading position. */
+export const READING_POSITION_PREFIX = "omn.reading::";
+
 // One local position per book per origin.
-const localKey = (uuid: BookUuid) => `omn.reading::${uuid}`;
+const localKey = (uuid: BookUuid) => `${READING_POSITION_PREFIX}${uuid}`;
 
 /** This device's last saved CFI for a book, the first-paint cache behind the server's row. */
 export function loadLocalPosition(uuid: BookUuid): string | null {
@@ -27,6 +30,15 @@ export function saveLocalPosition(uuid: BookUuid, cfi: string) {
     localStorage.setItem(localKey(uuid), cfi);
   } catch {
     // Storage blocked: the server's row still holds the position.
+  }
+}
+
+/** Drops this device's saved CFI, so a reread that moved the server's row to the start opens there. */
+export function forgetLocalPosition(uuid: BookUuid) {
+  try {
+    localStorage.removeItem(localKey(uuid));
+  } catch {
+    // Storage blocked: there is nothing saved to drop.
   }
 }
 

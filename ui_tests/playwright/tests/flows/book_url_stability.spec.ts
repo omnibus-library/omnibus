@@ -1,7 +1,7 @@
 import { FIXTURE_BOOKS } from "../fixtures/epubs";
 import { expect, test } from "../fixtures/pageFixtures";
 import { fetchBookUuidByTitle } from "../utils/ebooks";
-import { fixturesDir, seedLibrary } from "../utils/seed";
+import { fixturesDir, rescanLibrary, seedLibrary } from "../utils/seed";
 
 const TARGET = FIXTURE_BOOKS.find((b) => b.slug === "alpha")!;
 
@@ -27,7 +27,7 @@ test.describe("book detail url", () => {
     });
 
     await test.step("reindex the library", async () => {
-      await seedLibrary(request, fixturesDir(), FIXTURE_BOOKS.length);
+      await rescanLibrary(request, FIXTURE_BOOKS.length);
     });
 
     await test.step("reopen the same url", async () => {

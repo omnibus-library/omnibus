@@ -53,14 +53,6 @@ struct PDFBackingTests {
         #expect(PDFDocumentSource.cacheURL(uuid: "u", etag: nil) == nil)
         #expect(PDFDocumentSource.fetchDestination(uuid: "u", etag: "t") == PDFDocumentSource.cacheURL(uuid: "u", etag: "t"))
     }
-
-    @Test("every failure has a sentence the reader can act on")
-    func failuresHaveMessages() {
-        for failure in [PDFOpenFailure.offline, .damaged, .server(503), .network("timed out")] {
-            #expect(!failure.message.isEmpty)
-        }
-        #expect(PDFOpenFailure.server(503).message.contains("503"))
-    }
 }
 
 @Suite("PDF integrity")

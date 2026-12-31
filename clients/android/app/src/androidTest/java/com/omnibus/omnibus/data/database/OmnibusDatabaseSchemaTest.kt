@@ -43,42 +43,13 @@ class OmnibusDatabaseSchemaTest {
     }
 
     @Test
-    fun migratingFromVersion1MatchesTheExportedVersion3Schema() {
-        helper.createDatabase(DATABASE_NAME, 1).close()
-
-        // Throws when the migrated tables differ from the exported schema.
-        helper.runMigrationsAndValidate(DATABASE_NAME, 3, true, *OmnibusDatabase.MIGRATIONS).close()
-    }
-
-    @Test
-    fun migratingFromVersion2MatchesTheExportedVersion3Schema() {
-        helper.createDatabase(DATABASE_NAME, 2).close()
-
-        helper.runMigrationsAndValidate(DATABASE_NAME, 3, true, *OmnibusDatabase.MIGRATIONS).close()
-    }
-
-    @Test
-    fun migratingFromVersion2DropsTheSavedReadingActivity() {
-        helper.createDatabase(DATABASE_NAME, 2).use { database ->
-            VERSION_1_ROWS.values.forEach { database.execSQL(it) }
-            database.execSQL(READING_ACTIVITY_ROW)
-        }
-
-        helper.runMigrationsAndValidate(DATABASE_NAME, 3, true, *OmnibusDatabase.MIGRATIONS).use { database ->
-            database.query("SELECT COUNT(*) FROM sqlite_master WHERE name = 'reading_activity'").use { cursor ->
-                cursor.moveToFirst()
-                assertEquals(0, cursor.getInt(0))
-            }
-        }
-    }
-
-    @Test
     fun migratingFromVersion2KeepsEveryOtherRow() {
         helper.createDatabase(DATABASE_NAME, 2).use { database ->
             VERSION_1_ROWS.values.forEach { database.execSQL(it) }
             database.execSQL(READING_ACTIVITY_ROW)
         }
 
+        // Validating also throws when the tables differ from the exported schema, a left-over `reading_activity` included.
         helper.runMigrationsAndValidate(DATABASE_NAME, 3, true, *OmnibusDatabase.MIGRATIONS).use { database ->
             for (table in VERSION_1_ROWS.keys) {
                 database.query("SELECT COUNT(*) FROM $table").use { cursor ->
@@ -95,6 +66,7 @@ class OmnibusDatabaseSchemaTest {
             VERSION_1_ROWS.values.forEach { database.execSQL(it) }
         }
 
+        // Validating also throws when the tables differ from the exported schema, a left-over `reading_activity` included.
         helper.runMigrationsAndValidate(DATABASE_NAME, 3, true, *OmnibusDatabase.MIGRATIONS).use { database ->
             for (table in VERSION_1_ROWS.keys) {
                 database.query("SELECT COUNT(*) FROM $table").use { cursor ->

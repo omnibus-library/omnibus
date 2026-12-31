@@ -19,7 +19,7 @@ use crate::test_support::seed_user;
 
 /// A fresh database holding one visible book per title under `/lib`; returns
 /// the pool and the books' uuids in title order.
-async fn library_of(titles: &[&str]) -> (SqlitePool, Vec<String>) {
+pub(super) async fn library_of(titles: &[&str]) -> (SqlitePool, Vec<String>) {
     let pool = init_db("sqlite::memory:").await.unwrap();
     let lib = insert_lib(&pool, "/lib").await;
     let mut uuids = Vec::new();
@@ -30,7 +30,7 @@ async fn library_of(titles: &[&str]) -> (SqlitePool, Vec<String>) {
     (pool, uuids)
 }
 
-fn reader(user_id: i64) -> Viewer {
+pub(super) fn reader(user_id: i64) -> Viewer {
     Viewer {
         user_id,
         is_admin: false,
@@ -82,7 +82,11 @@ fn shelf_clause(mode: FilterMode, shelf_ids: &[i64]) -> FilterClause {
 }
 
 /// Titles on the first page of `/lib` under `clauses`, as `viewer` sees them.
-async fn titles_for(pool: &SqlitePool, viewer: Viewer, clauses: Vec<FilterClause>) -> Vec<String> {
+pub(super) async fn titles_for(
+    pool: &SqlitePool,
+    viewer: Viewer,
+    clauses: Vec<FilterClause>,
+) -> Vec<String> {
     let filters = ViewFilters { clauses };
     let page = list_books_page(
         pool,

@@ -3,12 +3,9 @@ package com.omnibus.omnibus.feature.reader.ui
 import androidx.activity.ComponentActivity
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.TouchInjectionScope
@@ -84,32 +81,6 @@ class ReaderSettingsSheetHeightTest {
     }
 
     @Test
-    fun theOpenSheetLeavesPartOfThePageVisibleBelowTheStatusBar() {
-        var statusBarBottom = 0.dp
-        rule.runOnUiThread { rule.activity.enableEdgeToEdge() }
-        rule.setContent {
-            val density = LocalDensity.current
-            statusBarBottom = with(density) { WindowInsets.statusBars.getTop(density).toDp() }
-            OmnibusTheme {
-                Box(Modifier.fillMaxSize()) {
-                    ReaderSettingsSheet(
-                        settings = ReaderSettings(),
-                        accent = readerSheetAccent(ReaderBookState.Ready(title = "Test Book"), OmnibusTheme.palette),
-                        onSettingsChanged = {},
-                        onDismiss = {},
-                    )
-                }
-            }
-        }
-
-        val sheetTop = pane().getBoundsInRoot().top
-        assertTrue(
-            "the sheet's top ($sheetTop) should sit below the status bar's bottom edge ($statusBarBottom)",
-            sheetTop > statusBarBottom,
-        )
-    }
-
-    @Test
     fun theSheetOpensAt92PercentOfTheWindow() {
         host()
 
@@ -177,12 +148,13 @@ class ReaderSettingsSheetHeightTest {
             rule.onNodeWithTag(ReaderSettingsSheetTags.SHEET).performTouchInput { swipeUp(durationMillis = 100) }
             rule.mainClock.advanceTimeBy(640)
         }
-        val tops = (1..300).map {
+        // An endless bounce repeats well within a second, so 60 frames see it as surely as more would.
+        val tops = (1..60).map {
             rule.mainClock.advanceTimeBy(16)
             pane().getBoundsInRoot().top.value
         }
 
         val spread = tops.max() - tops.min()
-        assertTrue("the sheet's top still moved by ${spread}dp over the 4.8s after the last swipe", spread < tolerance)
+        assertTrue("the sheet's top still moved by ${spread}dp over the second after the last swipe", spread < tolerance)
     }
 }

@@ -33,11 +33,11 @@ test.describe("book journal", () => {
 
     await test.step("open the book", async () => {
       await bookDetailPage.goto(uuid);
-      await bookDetailPage.openTab("Highlights & Journal");
+      await bookDetailPage.openTab("Reviews & Journal");
     });
 
-    // The feed carries whatever the serial tests left, and with nothing in
-    // either column the tab shows one note for both.
+    // The feed carries whatever the serial tests left, and shows New entry
+    // whether it holds entries or not.
     await test.step("check the journal", async () => {
       await bookDetailPage.assertDisplayed();
       await bookDetailPage.topNav.assertDisplayed();
@@ -70,7 +70,7 @@ test.describe("book journal", () => {
 
       await test.step("open the composer", async () => {
         await bookDetailPage.goto(uuid);
-        await bookDetailPage.openTab("Highlights & Journal");
+        await bookDetailPage.openTab("Reviews & Journal");
         await journal.openComposer();
       });
 
@@ -114,7 +114,7 @@ test.describe("book journal", () => {
 
       await test.step("open the composer", async () => {
         await bookDetailPage.goto(uuid);
-        await bookDetailPage.openTab("Highlights & Journal");
+        await bookDetailPage.openTab("Reviews & Journal");
         await journal.openComposer();
       });
 
@@ -150,7 +150,7 @@ test.describe("book journal", () => {
 
       await test.step("open the composer", async () => {
         await bookDetailPage.goto(uuid);
-        await bookDetailPage.openTab("Highlights & Journal");
+        await bookDetailPage.openTab("Reviews & Journal");
         await journal.openComposer();
       });
 
@@ -186,7 +186,7 @@ test.describe("book journal", () => {
 
       await test.step("open the composer", async () => {
         await bookDetailPage.goto(uuid);
-        await bookDetailPage.openTab("Highlights & Journal");
+        await bookDetailPage.openTab("Reviews & Journal");
         await journal.openComposer();
       });
 
@@ -231,7 +231,7 @@ test.describe("book journal", () => {
 
       await test.step("open the composer", async () => {
         await bookDetailPage.goto(uuid);
-        await bookDetailPage.openTab("Highlights & Journal");
+        await bookDetailPage.openTab("Reviews & Journal");
         await journal.openComposer();
         await journal.write(`figure test ${marker}`);
       });
@@ -279,7 +279,7 @@ test.describe("book journal", () => {
 
       await test.step("type two lines", async () => {
         await bookDetailPage.goto(uuid);
-        await bookDetailPage.openTab("Highlights & Journal");
+        await bookDetailPage.openTab("Reviews & Journal");
         await journal.openComposer();
         // Typed, not filled: the editor only inserts a newline through its
         // Enter handler, and a raw multi-line fill collapses to one line.
@@ -324,7 +324,7 @@ test.describe("book journal", () => {
 
       await test.step("type a bullet, a task and a plain line", async () => {
         await bookDetailPage.goto(uuid);
-        await bookDetailPage.openTab("Highlights & Journal");
+        await bookDetailPage.openTab("Reviews & Journal");
         await journal.openComposer();
         await journal.typeLines([
           "- bulleted line",
@@ -371,7 +371,7 @@ test.describe("book journal", () => {
 
       await test.step("type three lines", async () => {
         await bookDetailPage.goto(uuid);
-        await bookDetailPage.openTab("Highlights & Journal");
+        await bookDetailPage.openTab("Reviews & Journal");
         await journal.openComposer();
         await journal.typeLines(["# First", "**second**", "third"]);
       });
@@ -427,7 +427,7 @@ test.describe("book journal", () => {
 
       await test.step("publish an entry", async () => {
         await bookDetailPage.goto(uuid);
-        await bookDetailPage.openTab("Highlights & Journal");
+        await bookDetailPage.openTab("Reviews & Journal");
         const { response } = await expectMutation(journals.create(), () =>
           journal.publishEntry(`First thoughts ${marker}`),
         );
@@ -458,7 +458,7 @@ test.describe("book journal", () => {
 
       await test.step("open the entry", async () => {
         await bookDetailPage.goto(uuid);
-        await bookDetailPage.openTab("Highlights & Journal");
+        await bookDetailPage.openTab("Reviews & Journal");
       });
 
       // Edit mode swaps the rendered body for a live editor, so the open
@@ -495,7 +495,7 @@ test.describe("book journal", () => {
 
       await test.step("open the entry", async () => {
         await bookDetailPage.goto(uuid);
-        await bookDetailPage.openTab("Highlights & Journal");
+        await bookDetailPage.openTab("Reviews & Journal");
       });
 
       await test.step("confirm the delete", async () => {
@@ -528,7 +528,7 @@ test.describe("book journal", () => {
 
       await test.step("publish a long entry", async () => {
         await bookDetailPage.goto(uuid);
-        await bookDetailPage.openTab("Highlights & Journal");
+        await bookDetailPage.openTab("Reviews & Journal");
         const { response } = await expectMutation(journals.create(), () =>
           journal.publishEntry(`${marker} intro\n\n${filler}`),
         );
@@ -575,7 +575,7 @@ test.describe("book journal", () => {
 
       await test.step("publish a short entry", async () => {
         await bookDetailPage.goto(uuid);
-        await bookDetailPage.openTab("Highlights & Journal");
+        await bookDetailPage.openTab("Reviews & Journal");
         const { response } = await expectMutation(journals.create(), () =>
           journal.publishEntry(`${marker} one short note`),
         );
@@ -605,7 +605,7 @@ test.describe("book journal", () => {
 
       await test.step("publish an entry with a spoiler", async () => {
         await bookDetailPage.goto(uuid);
-        await bookDetailPage.openTab("Highlights & Journal");
+        await bookDetailPage.openTab("Reviews & Journal");
         const { response } = await expectMutation(journals.create(), () =>
           journal.publishEntry(`reveal ${marker}: ||the secret||`),
         );
@@ -644,7 +644,7 @@ test.describe("book journal", () => {
 
       await test.step("publish a list item holding a long spoiler", async () => {
         await bookDetailPage.goto(uuid);
-        await bookDetailPage.openTab("Highlights & Journal");
+        await bookDetailPage.openTab("Reviews & Journal");
         await journal.openComposer();
         await journal.type(`${marker} intro\n\n- ||${long}||`);
         // The autosave made the draft, so the publish updates it.
@@ -692,7 +692,7 @@ test.describe("book journal", () => {
       // too wide for what is left of its line.
       await test.step("publish a spoiler inside brackets", async () => {
         await bookDetailPage.goto(uuid);
-        await bookDetailPage.openTab("Highlights & Journal");
+        await bookDetailPage.openTab("Reviews & Journal");
         const { response } = await expectMutation(journals.create(), () =>
           journal.publishEntry(
             `${marker} It's a happy ending and one that you can imagine going in different directions (||war continues, constant hardships for Darrow, Mustang, and Pax forever... or war ends & peace forever||)`,
@@ -729,7 +729,7 @@ test.describe("book journal", () => {
 
       await test.step("publish an entry holding a spoiler control", async () => {
         await bookDetailPage.goto(uuid);
-        await bookDetailPage.openTab("Highlights & Journal");
+        await bookDetailPage.openTab("Reviews & Journal");
         const { response } = await expectMutation(journals.create(), () =>
           journal.publishEntry(`keyboard ${marker}: ||hidden reveal||`),
         );
@@ -791,7 +791,7 @@ test.describe("book journal", () => {
 
       await test.step("save a draft", async () => {
         await bookDetailPage.goto(uuid);
-        await bookDetailPage.openTab("Highlights & Journal");
+        await bookDetailPage.openTab("Reviews & Journal");
         await journal.openComposer();
         await journal.write(`Draft thoughts ${marker}`);
         const { response } = await expectMutation(journals.create(), () =>
@@ -827,7 +827,7 @@ test.describe("book journal", () => {
 
       await test.step("open the draft", async () => {
         await bookDetailPage.goto(uuid);
-        await bookDetailPage.openTab("Highlights & Journal");
+        await bookDetailPage.openTab("Reviews & Journal");
         await expect(entry.draftChip).toBeVisible();
       });
 
@@ -853,7 +853,7 @@ test.describe("book journal", () => {
 
       await test.step("open the composer", async () => {
         await bookDetailPage.goto(uuid);
-        await bookDetailPage.openTab("Highlights & Journal");
+        await bookDetailPage.openTab("Reviews & Journal");
         await journal.openComposer();
       });
 
@@ -895,7 +895,7 @@ test.describe("book journal", () => {
       // routes fail.
       await test.step("open the composer while saves fail", async () => {
         await bookDetailPage.goto(uuid);
-        await bookDetailPage.openTab("Highlights & Journal");
+        await bookDetailPage.openTab("Reviews & Journal");
         await bookDetailPage.forceServerError(journals.create());
         await bookDetailPage.forceServerError(journals.update());
         await journal.openComposer();
@@ -931,7 +931,7 @@ test.describe("book journal", () => {
 
       const entryId = await test.step("publish an entry", async () => {
         await bookDetailPage.goto(uuid);
-        await bookDetailPage.openTab("Highlights & Journal");
+        await bookDetailPage.openTab("Reviews & Journal");
         const { response } = await expectMutation(journals.create(), () =>
           journal.publishEntry(`Doomed thoughts ${marker}`),
         );

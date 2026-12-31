@@ -247,6 +247,16 @@ back at a series read to the end. It says nothing while your review or the serie
 read states are still unknown, rather than point somewhere and move. The burst goes
 off only when the book becomes finished with the page up, and stays until you leave.
 
+The status pill's menu lists the six reading statuses (`ReadingStatus`), Rereading only
+once a read has finished, each with its glyph from `StatusGlyph`, drawn in code and
+rendered once to a template image because a menu row takes an image, not a view. On a
+finished book, Reading, Rereading and the stage's Read again / Listen again open the
+Reread prompt (`RereadSheet`) instead of writing. The Your reading card shows the reads
+line ("3 reads · Started Dec 1, 2026", `DetailStats.readsLine`) in place of its status
+line, and a Reading log row that opens `ReadingLogSheet`: the reads as ribbons on a rail,
+newest first and scrolling sideways past three, and the picked read's sittings
+(`GET /api/reads/{id}/sessions`) with Delete read behind a native alert.
+
 The metadata editor is one sheet, opened from the More menu or a book cell's long
 press. Nothing writes until Save: the fields wait in `MetadataDraft` and a replacement
 cover in `StagedCover` beside it, so "N unsaved changes" and Discard mean the same for
@@ -256,6 +266,39 @@ Fetch metadata turns the same sheet rather than opening another on top of it. In
 edition's comparison the blanks it would fill start ticked and the values it would
 replace don't. Applying moves the ticked rows into the draft and stays put, so the
 next edition compares against what the last one filled in.
+
+The Highlights tab opens with the book map the web's does. Its rules are pure Swift in
+`BookMap.swift`, `HighlightList.swift` and `HighlightsBrowse.swift`, ported from the web's
+`bookMap.ts` and `highlightList.ts` with their test cases, so the two clients put a passage in
+the same chapter. The columns come from the alignment's table of contents, else from
+`GET /api/ebooks/{uuid}/chapters` (a PDF's outline, or sections and page ranges when there is
+none) — read when the tab first opens, not with the page — and nothing is drawn until both
+reads and the reader's position have answered (`BookMapRules.tabStructure`). The marker takes
+the stage's own percent, so the two never disagree. The open rule is taken once when the map
+first draws, so opening a chapter never reorders the rows under the reader's hand. What each
+sort and search reads off a highlight (its document, its place in it, its note's text) is
+indexed once when the highlights arrive (`HighlightIndex`), not on every redraw.
+
+The same map lists other readers' highlights, and a club's Highlights tab is the same map. The tab's
+body is `HighlightsBrowser`, fed a `BookMapItems`: what it counts (marks, row counts, the open rule,
+the All view) and what it lists beside them uncounted. The book page counts the reader's own
+highlights and lists clubmates' unlocked ones beside them; a club's tab counts every highlight on
+it. A `SharedNote` becomes a highlight-shaped item (`SharedNote.asHighlight`), placed by its range,
+else by the spine document and chapter title the server filed it under with its passage order kept by
+`HighlightIndex` positions, and it opens in the book at that range; `SharedNoteIndex` looks up its
+writer by id for the card's byline and the faces over its column. The book page's select mode
+(`HighlightSelection`) ticks only what the
+filters show and drops what a filter hides; sharing goes through the bulk audience route in one
+request, recolour and delete through the outbox one highlight at a time. The book page stays quiet
+(`NoteAudienceChoice.isQuiet`) for a reader in no club, with nothing shared and no shared highlight
+to see: no audience tag, "Who can see it", select-to-share or locked count.
+
+Search works with or without a map: a book with no map (one document, no text, chapters that failed
+to load) lists its highlights flat in book order with the same field, scopes and colour filter,
+through the same `HighlightList.filtered`. The page keeps its action bar under the keyboard while
+the field has focus (`ignoresSafeArea(.keyboard)`, driven by the browser's `onSearchFocus`), so the
+results above it stay in view. Cancel swaps search's controls back for the tab's, which are a
+different height, so it scrolls the results back to where they stood (`holdResults`).
 
 ## Reader
 
@@ -374,13 +417,71 @@ two page-death paths each clear only their own half of that — `prepareForReboo
 drops `isReady` and leaves the view, `teardown` drops the view and leaves
 `isReady` — so the gate is `hasLivePage`, which asks both, never one alone.
 
+## Home
+
+The first tab is a page of widgets the reader arranges (`Features/Home/`). The
+pieces, and why they are shaped this way:
+
+- **The layout is local configuration.** `HomeLayout` is saved as JSON in
+  UserDefaults and never queued: under rule 08 it is configuration, not content,
+  so it does not touch the outbox and is not synced between devices. It reads
+  back in three steps (parse, clean, reconcile), so one bad item drops itself
+  and a layout from a newer app resets to the Starting Set with a toast. Each item
+  stores its cell, a column and a row, so a reader can leave a cell or a row empty;
+  an old ordered layout is placed once, in its order, and saved back with its cells.
+- **Availability is a render filter, never an edit.** A kind whose feature is off
+  (clubs, book requests, a camera) is left out of what is drawn and offered, but
+  stays in the saved layout, so it returns at its place when the feature does.
+  Unknown is not off: clubs count as off only after the server says so.
+- **Widgets sit at their saved cells, in two arrangements.** `visiblePlacements` keeps
+  each widget at its cell and puts one whose cells another took, or that was saved off
+  the grid, at its first gap; nothing backfills. `pack` only places an old ordered layout
+  and the Starting Set. `HomeArrangement.resolve` then chooses one scroll or two pages
+  from the room a window has (pages at least a 375pt phone wide, and four rows), and
+  `paginate` cuts the layout's rows into pages, empty rows included, a two-row widget
+  that would take a page's last row starting the next page whole. On the
+  Duo each page keeps to its own screen, both as wide as the narrower one, the hinge
+  standing in for their inner margins; Home reads the hinge even opened flat
+  (`GeometryProxy.hinge`, which counts the inactive region), so the pages don't move
+  as the phone folds. Current Read at 3x2 is the Library's Continue hero, drawn as
+  tall as its card and dots, and the rows under it move up by what that saves.
+- **Each widget loads alone.** `WidgetLoader` shows the replica's value at once,
+  replaces it as the server answers, and keeps it if the answer fails; the reads
+  the replica doesn't hold keep their last answer in memory for the session,
+  which sign-out clears, and a fetch still in flight at sign-out doesn't write its
+  answer back. `HomeModel` holds the working copy edits change and
+  writes it once, on Done.
+- **A widget fits its card.** Covers, fans, pies and bars take their size from what the card
+  leaves, and a line that is only a nicety goes when the card runs short (`ViewThatFits`): a card
+  taller than its cell spills over the cells around it. `HomeWidgetsFitTests` lays every widget
+  out at every size in the cells of the narrowest page Home draws (`homeMinPageWidth`, 375pt).
+- **Edit mode's gestures share the touch.** A widget is lifted by UIKit's long press
+  (`LiftGesture`), which claims a touch only once the finger is held still, so a swipe that starts
+  on a widget scrolls and a quick tap opens its sizes; SwiftUI's long press sequenced before a drag
+  held every touch. A lifted widget lands only on empty cells, the ones whose top left is nearest its own
+  (`dropTarget`), and nothing reflows while it is held, so there is nothing to swap back and forth.
+  Edit mode adds two empty rows under the last widget to drop into.
+- **Where a tap goes** is a table on `HomeWidgetView`: a header opens the screen
+  its widget summarises, and Library and Search hand the tab a sort or a focus
+  request through `Presentation`. The sort lasts for that visit: leaving the
+  Library brings back the reader's own, and a sort they change meanwhile saves
+  only that field. A tab asked for this way opens on its root, not on whatever it
+  had pushed. The Requests widget's + Request a book button, and its empty state
+  for a reader who can start requests, push Requests the same way, with the
+  Request a book sheet up once the list has loaded.
+
+DEBUG builds add `omnibus://debug/screen/home`, `home/edit` and `home/add`, and
+the `--uitest-home-fixtures`, `--uitest-home-corrupt`, `--uitest-book-requests` and
+`--uitest-home-camera` (offers Scanner on a simulator, which has no camera) launch arguments `omnibusUITests/HomeUITests` runs against.
+
 ## iPhone Duo
 
 The foldable has a compact outer display, a large inner one with a hinge down its
 middle, and a system that runs bars down the side of the screen in most poses. What
 the app needs to know of that is behind one seam, `Design/DuoLayout.swift`:
 `EnvironmentValues.sideBarEdge` (the edge the system runs its bars down, or nil) and
-`GeometryProxy.activeFold` (where a partly open hinge divides a view). Both wrap iOS
+`GeometryProxy.activeFold` (where a partly open hinge divides a view; `hinge` also
+finds it opened flat). Both wrap iOS
 27.1 SDK APIs behind `#if canImport(UIKit, _version: 9127.0.85)`, so an older SDK
 builds the app unchanged and every answer is "none".
 
@@ -411,7 +512,8 @@ builds the app unchanged and every answer is "none".
   they govern. The book page and both spreads pick one pane or two from the
   keyboard-down size (`PaneGeometryReader`): read live, a field's keyboard flipped an
   upright iPad to two panes, which rebuilt the field, dropped its focus and flipped it
-  back. The player's arrangement, `CoverGrid` and `onFoldSpanChange` still measure live.
+  back. On a Duo opened on its side the keyboard shortens even that size, so a size that
+  only got shorter keeps the last one (`PaneGeometry.settle`). The player's arrangement, `CoverGrid` and `onFoldSpanChange` still measure live.
 - **Full-screen surfaces.** The reader and the player, which no tab bar shows on,
   take the side column back: the system reports what really occludes it as
   `ReservedRegion`s of kind `.occlusion` (the status bar's housing, and the camera
@@ -488,6 +590,76 @@ worktree's own; the recipe is the
 [ios-validate skill](../.claude/skills/ios-validate/SKILL.md). The release guard
 covers this hook too.
 
+**Clubs are online-only.** Clubs (a row under You › Library while clubs are in
+beta, not a tab) and club pages (`Features/Clubs/`)
+read and write through `ClubsAPI`, straight to `APIClient` with no `Cache.live`
+and nothing in the outbox, so offline they show the empty state the moment the
+client's back-off throws `APIError.offline`. `ClubsAvailability` remembers the
+server's last answer: a 403 with the body `clubs_disabled` (the admin switch)
+hides the row and closes any club screen left open, any club read that answers
+brings it back, and an offline launch
+keeps the last answer so the offline state stays reachable.
+
+**An audience rides the highlight, not the outbox.** Who sees a highlight is
+part of it, like its colour: the reader's passage menu has a Seen by row
+(`AnnotationMenu`, EPUB only), and the choice travels in the queued
+`CreateHighlight` as `audience`, so one made offline shares when it lands (the
+server drops any club you've left by then). A highlight can go to several clubs
+at once: `SetAudience` carries a club id list and `toggling` is the one rule
+every picker follows — clubs combine, Only me and Everyone clear them. The
+default and the options come from `NoteAudienceChoice`, fed by `MyClubs`, the
+last `GET /api/clubs` answer held in memory only. Changing an existing highlight's
+audience — "Who can see it" on the book page, the club's Highlights tab or the
+passage menu, and the book page's select-several — goes straight to
+`PUT /api/highlights/{id}/audience` or the bulk route and is off while offline.
+Other readers' highlights are read online-only (`ClubNotesModel` for the club,
+`BookDetailModel.sharedNotes` for the book, and the EPUB reader below).
+Both tabs lay them out on the Book Map (see The book page above); the
+club's reads its columns from `ClubDetailModel`'s chapters and table of
+contents, and waits on them as the book page does.
+
+**The EPUB reader marks others' highlights.** `SharedHighlightsModel` asks
+`GET /api/books/{uuid}/shared-notes` for them with `through`, the CFI where the page on
+screen ends (`endCfi` on the relocate payload), when the book opens and again only once a page
+ends past the furthest one asked about, so nothing past the reader's screen or saved place
+reaches the phone. The server's answer always covers everything up to there and replaces the
+last. It is best effort like the club reads: straight through `APIClient`, one request at a
+time, kept in memory for the session, silent when it fails, and never asked for offline or
+when the account's "Others' highlights" setting is None. Book clubs filters by `audience` on
+the phone, so changing the setting asks nothing. The setting
+(`UserSummary.othersHighlights`) is the account's, not one of `ReaderSettings`; the reading
+sheet and User settings share its menu and its save (`savesOthersHighlights`).
+
+The marks are drawn by `Reader/Web/shared-highlights.js`, the one script the web and iOS
+readers share: a byte-for-byte copy of `frontend-js/src/vendor/reader/`'s, which a test in
+`tests/ios_glue/` compares. It checks each highlight's words against the page's, joins those
+that overlap, or touch within a paragraph, into dotted lines, draws them in an SVG layer of
+their own over the section (never as epub.js annotations, which would replace the reader's own
+highlight on the same range), and answers a tap with the line's notes grouped by passage.
+Change both copies together. The glue says when to draw: after a section renders and wherever
+`repaintAnnotations` re-measures. A quick tap on a line reaches `ReaderController` as
+`AnnotationTapData.line`, beside the reader's own highlight at that point when there is one,
+and `AnnotationMenu` lists it (`SharedLineList`, `SharedHighlightsList`) above the reader's
+own note, colours and actions; only the list scrolls (`PanelPlacement.listHeight`). The menu
+stands above or below the passage, or over the facing page of a spread when neither has room,
+as on an open Duo; it covers part of a passage only when that fills its page or runs across both.
+A hold never gets that far, so it selects text as it does anywhere.
+
+**Read status is predicted, then corrected.** A status comes from the book's reads,
+which the server keeps, so a choice or a delete made here is run through `ReadRules`
+(the server's `derive` and choice table, ported to Swift and tested against the same
+cases) to show its result at once, offline included, and the server's status and reads
+replace the prediction once the write lands. A prediction can be wrong: whether
+switching away from a read removes it or closes it as DNF depends on reading other
+devices may have added. Every status, position and session write carries the book's
+read handle (`ReadHandleStore`), so a read opened offline can be deleted offline by
+handle. A new handle is minted whenever the current read closes or is deleted, and
+before any write that may record a read while a listed read already carries the handle
+(another device finished the read it named), so every read the replica shows can be
+named by id or handle. Once a status or delete lands, the sweep refetches the book's
+status and reads, background drains included, and an open book page re-reads them. A
+status filter, like a shelf filter, needs the server: the mirror holds no statuses.
+
 **Offline writes** follow [rule 08](../.claude/rules/08-offline-writes.md): the
 `OpKind` outbox in `Offline/SyncEngine.swift` carries per-user content state
 only, never configuration and never commands. `OutboxScope` in `Offline/Cache.swift`
@@ -511,7 +683,7 @@ xcodebuild test -project omnibus-ios/omnibus.xcodeproj -scheme omnibus \
 — XCUITest's or a Swift Testing `#expect`'s — reaches neither xcodebuild's
 stdout nor the JUnit report (JUnit records a bare `Parallel test failed`), so a
 red iOS job tells you *which* test failed and nothing else. The message lives
-only inside the `.xcresult`, which both jobs upload on failure (`unit-xcresult`,
+only inside the `.xcresult`, which CI uploads for the failed suite (`unit-xcresult`,
 `ui-xcresult`); download it and read it back with `xcrun xcresulttool get
 test-results tests --path <suite>.xcresult`. The test host's own `print` output
 is in there too, under `xcrun xcresulttool get log --type action` — under

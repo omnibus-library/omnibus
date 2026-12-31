@@ -65,7 +65,7 @@ pub async fn undo(pool: &SqlitePool, log_id: i64) -> Result<(), CleanupApplyErro
     let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
     mark_undone_tx(&mut tx, log_id).await?;
     reopen_suggestion_tx(&mut tx, row.suggestion_id).await?;
-    let mut fts_rebuild_uuid: Option<String> = None;
+    let mut renamed: Option<RenameUndone> = None;
     match (kind, action) {
         (CleanupKind::Author, CleanupAction::Merge) => {
             undo_merge(&mut tx, MergeEntity::Author, &row.snapshot_json).await?
@@ -81,7 +81,7 @@ pub async fn undo(pool: &SqlitePool, log_id: i64) -> Result<(), CleanupApplyErro
             undo_delete_author(&mut tx, &row.snapshot_json).await?
         }
         (CleanupKind::BookTitle, CleanupAction::Rename) => {
-            fts_rebuild_uuid = undo_rename(&mut tx, &row.snapshot_json, row.applied_by).await?;
+            renamed = Some(undo_rename(&mut tx, &row.snapshot_json, row.applied_by).await?);
         }
         _ => return Err(CleanupApplyError::LogNotFound(log_id)),
     }
@@ -91,10 +91,19 @@ pub async fn undo(pool: &SqlitePool, log_id: i64) -> Result<(), CleanupApplyErro
     // post-commit FTS rebuild exactly (see `undo_rename`): a stale FTS row
     // self-heals on the next reindex or save and isn't worth failing an
     // otherwise-successful undo over.
-    if let Some(book_uuid) = fts_rebuild_uuid {
-        if let Err(e) = crate::metadata_overrides::rebuild_fts_for_book(pool, &book_uuid).await {
-            tracing::warn!(book_uuid, error = %e, "books_fts rebuild after title-rename undo failed");
+    if let Some(RenameUndone {
+        book_uuid,
+        needs_fts_rebuild,
+    }) = renamed
+    {
+        if needs_fts_rebuild {
+            if let Err(e) = crate::metadata_overrides::rebuild_fts_for_book(pool, &book_uuid).await
+            {
+                tracing::warn!(book_uuid, error = %e, "books_fts rebuild after title-rename undo failed");
+            }
         }
+        // The restore may have dropped or reset the uploaded-cover flag, changing the shown cover.
+        crate::metadata_overrides::refresh_accent_for_uuid(pool, &book_uuid).await;
     }
     Ok(())
 }
@@ -148,16 +157,22 @@ async fn mark_undone_tx(
     Ok(())
 }
 
+/// The book an undone rename touched, for the fixups [`undo`] runs after commit.
+struct RenameUndone {
+    book_uuid: String,
+    /// The restore arm needs the FTS rebuild; the delete arm restores FTS itself.
+    needs_fts_rebuild: bool,
+}
+
 /// Undo `apply_book_title_override`: restore the previous overrides blob, or
 /// delete the override row if there was none, in the caller's transaction so
-/// the claim in [`undo`] and this restore commit or roll back together. Returns
-/// `Some(book_uuid)` when the restore needs the post-commit FTS rebuild (the
-/// delete path restores FTS itself). Reuses the original `applied_by` as actor.
+/// the claim in [`undo`] and this restore commit or roll back together.
+/// Reuses the original `applied_by` as actor.
 async fn undo_rename(
     tx: &mut Transaction<'_, Sqlite>,
     snapshot_json: &str,
     applied_by: Option<i64>,
-) -> Result<Option<String>, CleanupApplyError> {
+) -> Result<RenameUndone, CleanupApplyError> {
     let snap: RenameSnapshot = serde_json::from_str(snapshot_json)?;
     match snap.previous_overrides {
         Some(json) => {
@@ -171,11 +186,17 @@ async fn undo_rename(
                 actor,
             )
             .await?;
-            Ok(Some(snap.book_uuid))
+            Ok(RenameUndone {
+                book_uuid: snap.book_uuid,
+                needs_fts_rebuild: true,
+            })
         }
         None => {
             crate::metadata_overrides::delete_one_in_tx(tx, &snap.book_uuid).await?;
-            Ok(None)
+            Ok(RenameUndone {
+                book_uuid: snap.book_uuid,
+                needs_fts_rebuild: false,
+            })
         }
     }
 }

@@ -9,7 +9,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
@@ -28,7 +27,6 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
@@ -47,7 +45,6 @@ import com.omnibus.omnibus.feature.bookdetail.bounds
 import com.omnibus.omnibus.feature.library.LibraryUIError
 import com.omnibus.omnibus.feature.shelves.ShelvesUIState
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
-import kotlin.math.abs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -78,6 +75,7 @@ class ShelvesScreenTest {
         )
 
         rule.onNodeWithTag(ShelvesScreenTestTags.TITLE).assertTextEquals("Shelves")
+        // Which parts the census reads is ShelvesIndexTest's (#257 TC-21); this proves the line is drawn from them.
         rule.onNodeWithTag(ShelvesScreenTestTags.CENSUS).assertTextEquals("3 shelves · 2 yours · 1 from 1 other reader")
         val title = rule.onNodeWithTag(ShelvesScreenTestTags.TITLE).bounds()
         val census = rule.onNodeWithTag(ShelvesScreenTestTags.CENSUS).bounds()
@@ -134,81 +132,12 @@ class ShelvesScreenTest {
     }
 
     @Test
-    fun issue257_tc21_censusWordingPluralsAndDroppedParts() {
-        val uiState = mutableStateOf(ShelvesUIState(viewerId = VIEWER_ID))
-        setShelves(uiState)
-
-        rule.runOnIdle { uiState.value = ShelvesUIState(previews = listOf(shelf(1L)), viewerId = VIEWER_ID) }
-        rule.waitForIdle()
-        rule.onNodeWithTag(ShelvesScreenTestTags.CENSUS).assertTextEquals("1 shelf · 1 yours")
-
-        rule.runOnIdle {
-            uiState.value = ShelvesUIState(previews = List(4) { shelf(it + 1L) }, viewerId = VIEWER_ID)
-        }
-        rule.waitForIdle()
-        rule.onNodeWithTag(ShelvesScreenTestTags.CENSUS).assertTextEquals("4 shelves · 4 yours")
-
-        rule.runOnIdle {
-            uiState.value = ShelvesUIState(
-                previews = List(3) { shelf(it + 1L, ownerId = MAYA_ID, ownerName = "maya") },
-                viewerId = VIEWER_ID,
-            )
-        }
-        rule.waitForIdle()
-        rule.onNodeWithTag(ShelvesScreenTestTags.CENSUS).assertTextEquals("3 shelves · 3 from 1 other reader")
-
-        rule.runOnIdle {
-            uiState.value = ShelvesUIState(
-                previews = listOf(
-                    shelf(1L),
-                    shelf(2L),
-                    shelf(3L, ownerId = MAYA_ID, ownerName = "maya"),
-                    shelf(4L, ownerId = BART_ID, ownerName = "bart"),
-                    shelf(5L, ownerId = BART_ID, ownerName = "bart"),
-                ),
-                viewerId = VIEWER_ID,
-            )
-        }
-        rule.waitForIdle()
-        rule.onNodeWithTag(ShelvesScreenTestTags.CENSUS).assertTextEquals("5 shelves · 2 yours · 3 from 2 other readers")
-    }
-
-    @Test
-    fun issue257_tc22_tilesFitTheWidthInEqualRows() {
-        setShelves(
-            mutableStateOf(
-                ShelvesUIState(
-                    previews = listOf(
-                        shelf(1L, name = "Short"),
-                        shelf(2L, name = "A somewhat longer shelf name"),
-                        shelf(3L, kind = ShelfKind.Smart, visibility = ShelfVisibility.Public),
-                        shelf(4L, kind = ShelfKind.Wishlist, bookCount = 0L),
-                        shelf(5L, name = "Fifth"),
-                    ),
-                    viewerId = VIEWER_ID,
-                ),
-            ),
-        )
-
-        // The lazy grid composes only the tiles on screen, so the checks read whichever tiles are composed.
-        val tiles = rule.onAllNodes(isShelfTile()).fetchSemanticsNodes().map { it.boundsInRoot }
-        val root = rule.onRoot().fetchSemanticsNode().boundsInRoot
-        assertTrue("at least one tile is on screen", tiles.isNotEmpty())
-        tiles.forEach { tile ->
-            assertTrue("a tile stays inside the window's width", tile.left >= root.left - 1f && tile.right <= root.right + 1f)
-        }
-        tiles.forEach { a ->
-            tiles.filter { abs(it.top - a.top) < 1f }.forEach { sameRow ->
-                assertTrue("tiles in one row share a height", abs(sameRow.height - a.height) < 1f)
-            }
-        }
-    }
-
-    @Test
-    fun issue257_tc23_loadingShowsTheLoadingView() {
+    fun issue257_tc23_loadingShowsTheLoadingViewUnderTheExpandedBar() {
         setShelves(mutableStateOf(ShelvesUIState(isInitialLoading = true)))
 
         rule.onNodeWithText("Loading shelves").assertIsDisplayed()
+        // #270 TC-20
+        assertExpandedBarShowsTitleAndBack()
     }
 
     @Test
@@ -220,6 +149,8 @@ class ShelvesScreenTest {
         )
 
         rule.onNodeWithText(CONNECT_ERROR).assertIsDisplayed()
+        // #270 TC-20
+        assertExpandedBarShowsTitleAndBack()
         rule.onNodeWithText(TRY_AGAIN).performClick()
         rule.waitForIdle()
 
@@ -231,6 +162,8 @@ class ShelvesScreenTest {
         setShelves(mutableStateOf(ShelvesUIState()))
 
         rule.onNodeWithText("No shelves yet").assertIsDisplayed()
+        // #270 TC-20
+        assertExpandedBarShowsTitleAndBack()
         // The back button is the screen's only action, so the empty view offers none.
         rule.onAllNodes(hasClickAction()).assertCountEquals(1)
         rule.onNodeWithTag(ShelvesScreenTestTags.BACK).assertExists()
@@ -320,30 +253,6 @@ class ShelvesScreenTest {
         assertTitleOnItsOwnRow()
     }
 
-    // TC-20
-    @Test
-    fun issue270_tc20_loadingShowsTheExpandedBar() {
-        setShelves(mutableStateOf(ShelvesUIState(isInitialLoading = true)))
-
-        assertExpandedBarShowsTitleAndBack()
-    }
-
-    // TC-20
-    @Test
-    fun issue270_tc20_errorShowsTheExpandedBar() {
-        setShelves(mutableStateOf(ShelvesUIState(error = CONNECT_UI_ERROR)))
-
-        assertExpandedBarShowsTitleAndBack()
-    }
-
-    // TC-20
-    @Test
-    fun issue270_tc20_emptyShowsTheExpandedBar() {
-        setShelves(mutableStateOf(ShelvesUIState()))
-
-        assertExpandedBarShowsTitleAndBack()
-    }
-
     // TC-22
     @Test
     fun issue270_tc22_titleIsOneHeading() {
@@ -427,11 +336,6 @@ class ShelvesScreenTest {
                 }
             }
         }
-    }
-
-    /** Matches a tile by its test tag, which every tile carries on its one merged node. */
-    private fun isShelfTile() = SemanticsMatcher("is a shelf tile") { node ->
-        node.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("shelf-tile-") == true
     }
 
     /** A shelf of the viewer's, unless [ownerId] names someone else. Every shelf has a cover-less ledge. */

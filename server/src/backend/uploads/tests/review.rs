@@ -918,6 +918,57 @@ async fn restore_overrides_puts_the_row_back_or_removes_one_that_did_not_exist()
     );
 }
 
+#[tokio::test]
+async fn restore_overrides_gives_back_the_prior_override_covers_color() {
+    let (app, state, pool) = fixture().await;
+    let _covers = CoversDirGuard::new("review_restore_color");
+    let _library = ebook_library(&pool).await;
+    let token = admin_token(&pool).await;
+    let epub = beta_epub();
+    let (ct, body) = multipart_typed(&[
+        Part::text("title", "Beta in the Series"),
+        Part::text("author", "Grace Hopper"),
+        Part::file("file", "beta.epub", "application/epub+zip", &epub),
+    ]);
+    let res = app
+        .oneshot(post_multipart("/api/uploads/ebooks", &token, &ct, body))
+        .await
+        .expect("request should succeed");
+    let book = committed_book(&pool, res).await;
+    let uuid = book.unique_identifier.clone().unwrap();
+    let admin = db::auth::get_user_by_username(&pool, "admin")
+        .await
+        .unwrap()
+        .expect("admin exists");
+
+    // A prior blue override cover, then the failed upload's red replacement.
+    let blue = db::test_support::solid_color_png(40, 80, 200, 64, 96);
+    let red = db::test_support::solid_color_png(200, 60, 50, 64, 96);
+    let prior = MetadataOverrides::default();
+    db::write_override_cover(&uuid, "image/png", &blue).unwrap();
+    db::upsert_metadata_overrides(&pool, &uuid, &prior, true, admin.id)
+        .await
+        .unwrap();
+    let snapshot = db::get_metadata_overrides(&pool, &uuid).await.unwrap();
+    let prior_cover = db::get_cover(&pool, book.id).await.unwrap();
+    db::write_override_cover(&uuid, "image/png", &red).unwrap();
+    db::upsert_metadata_overrides(&pool, &uuid, &prior, true, admin.id)
+        .await
+        .unwrap();
+    assert_eq!(
+        db::test_support::book_accent(&pool, book.id).await,
+        Some(db::test_support::accent_of(&red))
+    );
+
+    super::super::review::restore_overrides(&state, &uuid, admin.id, snapshot, prior_cover).await;
+
+    assert_eq!(
+        db::test_support::book_accent(&pool, book.id).await,
+        Some(db::test_support::accent_of(&blue)),
+        "the color follows the restored cover, not the failed upload's"
+    );
+}
+
 /// The attach can cross libraries: an audiobook uploaded under the audiobook
 /// root joins the EPUB's book under the ebook root, so the commit must
 /// resolve the uuid through the file's own root, not the book's.

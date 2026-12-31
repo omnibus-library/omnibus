@@ -398,6 +398,34 @@
         }
       }
     },
+    "/api/account/others-highlights": {
+      "post": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "Set whose highlights your reader marks",
+        "description": "Chooses whose shared highlights the EPUB reader marks on the page, on every device you\nsign in on: `none`, `clubs` for those shared with a book club you're in, or `everyone`\nfor those and ones shared with every reader. Read back as `others_highlights` on\n`GET /api/auth/me`. The reader applies it: `GET /api/books/{uuid}/shared-notes` returns\nthe same notes whatever it is, for the book page to list.",
+        "operationId": "post_others_highlights",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetOthersHighlights"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The preference is saved."
+          },
+          "422": {
+            "description": "`others_highlights` is missing or isn't one of the three values."
+          }
+        }
+      }
+    },
     "/api/account/profile": {
       "post": {
         "tags": [
@@ -499,7 +527,7 @@
             "description": "The filter is saved."
           },
           "422": {
-            "description": "The filter has more than 16 clauses or a clause no book could match; the body says which."
+            "description": "The filter has more than 16 clauses, a clause no book could match, or a `status` clause; the body says which."
           }
         }
       }
@@ -2144,6 +2172,49 @@
         }
       }
     },
+    "/api/auth/account": {
+      "delete": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Delete your account",
+        "description": "Deletes your account on this library right away and for good. It can't be undone, and the\nresponse signs you out. Send your password to confirm: a wrong one deletes nothing and\ncounts toward the same lockout as signing in.\n\nRemoved with it: your reading progress, stats and goals, bookmarks, highlights and notes\n(including ones shared with clubs), journal, reviews and their share links, shelves and\nwishlist, book requests, club memberships (a club you own passes to its earliest member),\navatar, preferences, sessions, API tokens, Kobo devices and KOReader sync key. Metadata\nedits and merges you made, books you added to other readers' shelves, physical copies and\nbooks you suggested to clubs stay, with your name taken off.\n\nSign in with your password to call it: an API token, HTTP Basic or an admin signed in as\nyou can't. It works whether or not registration is open.",
+        "operationId": "delete_account",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeleteAccountRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "The account is deleted and the session cookie is cleared."
+          },
+          "403": {
+            "description": "`password` is wrong, an admin is signed in as you, or the request is authenticated by an API token or HTTP Basic rather than a session. The body says which."
+          },
+          "409": {
+            "description": "You are the only administrator. Make another reader an admin first."
+          },
+          "429": {
+            "description": "Too many wrong passwords: the account is locked for the number of seconds in `Retry-After`, and nothing is checked until then.",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "description": "Seconds until the account unlocks."
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/auth/api-tokens": {
       "get": {
         "tags": [
@@ -2605,7 +2676,7 @@
           "Discovery"
         ],
         "summary": "List your progress through each author",
-        "description": "For each author whose books you have opened or marked: how many you have finished, how\nmany you are reading, and when you last read one. Authors you haven't started are left\nout.",
+        "description": "For each author whose books you have opened or marked: how many you have finished\n(rereads included), how many you are reading, how many you did not finish, and when you\nlast read one. Authors you haven't started are left\nout.",
         "operationId": "get_author_reading",
         "responses": {
           "200": {
@@ -3631,6 +3702,58 @@
         }
       }
     },
+    "/api/books/{uuid}/notes/quoted": {
+      "post": {
+        "tags": [
+          "Annotations"
+        ],
+        "summary": "Write a note on a quoted passage",
+        "description": "Makes a new highlight of yours with a note, on a passage named by quoting it: the\nserver finds the quote in the given spine document and anchors the note there. The\nquote must occur exactly once in that document. The note is marked as written by your\nassistant wherever it is shown. Sharing follows the same rules as\n`PUT /api/highlights/{id}/audience`.",
+        "operationId": "post_quoted_note",
+        "parameters": [
+          {
+            "name": "uuid",
+            "in": "path",
+            "description": "The book's uuid.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuotedNoteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "The new highlight.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Highlight"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The quote isn't in that spine document or appears more than once, the book isn't an EPUB, a field is too long, or the audience is refused."
+          },
+          "403": {
+            "description": "An admin has turned clubs off and the audience is a club; the body is `clubs_disabled`."
+          },
+          "404": {
+            "description": "No book has that uuid."
+          }
+        }
+      }
+    },
     "/api/books/{uuid}/requests": {
       "get": {
         "tags": [
@@ -3739,6 +3862,61 @@
         }
       }
     },
+    "/api/books/{uuid}/shared-notes": {
+      "get": {
+        "tags": [
+          "Annotations"
+        ],
+        "summary": "List the notes others shared on a book",
+        "description": "Other readers' highlights on the book shared with every reader, or with any club you're\nin, that you have read past, in book order, and a count of those still ahead of you.\nA club note's `clubs` lists only the clubs you're in.\nA note unlocks once your furthest place in the book, across formats and rounded\ndown, reaches it, or once you mark the book read. With no place known, every note\ncounts as ahead. Your own highlights aren't listed.\n\nAn EPUB reader passes `through`, the end of the page it is showing, to get the notes\nup to there as well, whatever the saved place. That holds for this answer only: it\nsaves no position and unlocks nothing anywhere else. A `through` the server can't\nplace in the file its notes are measured in changes nothing.",
+        "operationId": "get_book_shared_notes",
+        "parameters": [
+          {
+            "name": "uuid",
+            "in": "path",
+            "description": "The book's uuid.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "through",
+            "in": "query",
+            "description": "Where the page an EPUB reader is showing ends, as a CFI. Notes up to it are\nreturned too, whatever your saved place.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "file_id",
+            "in": "query",
+            "description": "The EPUB `through` is in, by its `id` in the book's `book_files`. Leave it out for\nthe one `GET /api/ebooks/{uuid}/file` serves by default. Notes are measured in that\ndefault file, so `through` is ignored for any other.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The notes you can read and how many are ahead.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SharedNotes"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No book has that uuid."
+          }
+        }
+      }
+    },
     "/api/books/{uuid}/sync-point": {
       "post": {
         "tags": [
@@ -3780,6 +3958,849 @@
           },
           "422": {
             "description": "An `epub` declaration lacks `ebook_fraction` or has one outside 0 to 1, or an `audio` declaration lacks `audio_seconds` or has a negative one."
+          }
+        }
+      }
+    },
+    "/api/club-invitations": {
+      "get": {
+        "tags": [
+          "Clubs"
+        ],
+        "summary": "List your invitations",
+        "description": "The club invitations waiting for your answer, newest first.",
+        "operationId": "my_invitations",
+        "responses": {
+          "200": {
+            "description": "Your pending invitations.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ClubInvitation"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "An admin has turned clubs off; the body is `clubs_disabled`."
+          }
+        }
+      }
+    },
+    "/api/club-invitations/{id}": {
+      "post": {
+        "tags": [
+          "Clubs"
+        ],
+        "summary": "Answer an invitation",
+        "description": "Accepting makes you a member, and members see how far you are in the club's\ncurrent book. Declining removes the invitation. Either way it is gone after.",
+        "operationId": "answer_invitation",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The club's id.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClubInvitationAnswer"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Your answer is saved."
+          },
+          "403": {
+            "description": "An admin has turned clubs off; the body is `clubs_disabled`."
+          },
+          "404": {
+            "description": "You have no invitation to that club."
+          }
+        }
+      }
+    },
+    "/api/clubs": {
+      "get": {
+        "tags": [
+          "Clubs"
+        ],
+        "summary": "List your clubs",
+        "description": "The clubs you belong to, by name.",
+        "operationId": "list_my_clubs",
+        "responses": {
+          "200": {
+            "description": "Your clubs.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ClubSummary"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "An admin has turned clubs off; the body is `clubs_disabled`."
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Clubs"
+        ],
+        "summary": "Create a club",
+        "description": "Creates a club you own and are the first member of. A club is private unless\n`visibility` says `open`.",
+        "operationId": "create_club",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateClubRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "The new club.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Club"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The name is blank or too long, or the description is too long."
+          },
+          "403": {
+            "description": "An admin has turned clubs off; the body is `clubs_disabled`."
+          }
+        }
+      }
+    },
+    "/api/clubs/browse": {
+      "get": {
+        "tags": [
+          "Clubs"
+        ],
+        "summary": "Browse open clubs",
+        "description": "Open clubs you aren't in, the busiest first. Private clubs are never listed.",
+        "operationId": "browse_clubs",
+        "responses": {
+          "200": {
+            "description": "Open clubs you could join.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ClubSummary"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "An admin has turned clubs off; the body is `clubs_disabled`."
+          }
+        }
+      }
+    },
+    "/api/clubs/{id}": {
+      "get": {
+        "tags": [
+          "Clubs"
+        ],
+        "summary": "Get a club",
+        "description": "One club with its members. Members and admins also see the invitations still\nwaiting for an answer. A reader invited to a private club, or anyone looking at\nan open club, sees it without them.",
+        "operationId": "get_club",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The club's id.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The club.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Club"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "An admin has turned clubs off; the body is `clubs_disabled`."
+          },
+          "404": {
+            "description": "No club has that id, or it is a private club you aren't in or invited to."
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Clubs"
+        ],
+        "summary": "Delete a club",
+        "description": "Deletes the club with its members and invitations. Only the club's owner or an\nadmin can.",
+        "operationId": "delete_club",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The club's id.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The club is deleted."
+          },
+          "403": {
+            "description": "You don't own the club, or clubs are off (the body is then `clubs_disabled`)."
+          },
+          "404": {
+            "description": "No club has that id, or it is a private club you aren't in or invited to."
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Clubs"
+        ],
+        "summary": "Update a club",
+        "description": "Changes the name, description or visibility you send and leaves the rest. Only\nthe club's owner or an admin can.",
+        "operationId": "update_club",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The club's id.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateClubRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The updated club.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Club"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The name is blank or too long, or the description is too long."
+          },
+          "403": {
+            "description": "You don't own the club, or clubs are off (the body is then `clubs_disabled`)."
+          },
+          "404": {
+            "description": "No club has that id, or it is a private club you aren't in or invited to."
+          }
+        }
+      }
+    },
+    "/api/clubs/{id}/books": {
+      "post": {
+        "tags": [
+          "Clubs"
+        ],
+        "summary": "Start a book",
+        "description": "Makes the book the club's current book and takes it off up next. The library must\nhold the book as a file, a physical copy or a wishlist entry. A club reads one book\nat a time, so finish the current one first. Only the club's owner or an admin can.",
+        "operationId": "start_book",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The club's id.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClubBookRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "It is the club's current book."
+          },
+          "400": {
+            "description": "The club already has a current book, or the uuid is too long."
+          },
+          "403": {
+            "description": "You don't own the club, or clubs are off (the body is then `clubs_disabled`)."
+          },
+          "404": {
+            "description": "No club has that id, it is private and you can't see it, or the library holds no such book."
+          }
+        }
+      }
+    },
+    "/api/clubs/{id}/books/finish": {
+      "post": {
+        "tags": [
+          "Clubs"
+        ],
+        "summary": "Finish the current book",
+        "description": "Moves the club's current book to its past books. The club has no current book until\nthe next is started. Only the club's owner or an admin can.",
+        "operationId": "finish_book",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The club's id.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The book is in the club's past books."
+          },
+          "403": {
+            "description": "You don't own the club, or clubs are off (the body is then `clubs_disabled`)."
+          },
+          "404": {
+            "description": "No club has that id, it is private and you can't see it, or it has no current book."
+          }
+        }
+      }
+    },
+    "/api/clubs/{id}/invitable": {
+      "get": {
+        "tags": [
+          "Clubs"
+        ],
+        "summary": "Find readers to invite",
+        "description": "Readers on the server who aren't in the club or invited to it, matching `q` on\ntheir name or username. Up to 20. Any member can search.",
+        "operationId": "invitable_users",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The club's id.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Part of a reader's name or username, ignoring case. Leave it out to list\neveryone.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Readers you could invite.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ClubPerson"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "You aren't a member, or clubs are off (the body is then `clubs_disabled`)."
+          },
+          "404": {
+            "description": "No club has that id, or it is a private club you aren't in or invited to."
+          }
+        }
+      }
+    },
+    "/api/clubs/{id}/invitations": {
+      "post": {
+        "tags": [
+          "Clubs"
+        ],
+        "summary": "Invite a reader",
+        "description": "Invites another reader on the server to the club. They join only if they accept.\nAny member can invite.",
+        "operationId": "invite",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The club's id.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClubUserRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "They are invited."
+          },
+          "400": {
+            "description": "They are already in the club or already invited."
+          },
+          "403": {
+            "description": "You aren't a member, or clubs are off (the body is then `clubs_disabled`)."
+          },
+          "404": {
+            "description": "No club has that id, it is private and you can't see it, or no reader has that id."
+          }
+        }
+      }
+    },
+    "/api/clubs/{id}/invitations/{user_id}": {
+      "delete": {
+        "tags": [
+          "Clubs"
+        ],
+        "summary": "Cancel an invitation",
+        "description": "Withdraws an invitation the reader hasn't answered. Whoever sent it, the club's\nowner or an admin can.",
+        "operationId": "cancel_invitation",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The club's id.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "user_id",
+            "in": "path",
+            "description": "The invited reader's user id.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The invitation is withdrawn."
+          },
+          "403": {
+            "description": "You didn't send it and don't own the club, or clubs are off (the body is then `clubs_disabled`)."
+          },
+          "404": {
+            "description": "No club has that id, it is private and you can't see it, or that reader has no invitation."
+          }
+        }
+      }
+    },
+    "/api/clubs/{id}/join": {
+      "post": {
+        "tags": [
+          "Clubs"
+        ],
+        "summary": "Join an open club",
+        "description": "Makes you a member of an open club. Members see how far you are in the club's\ncurrent book. Joining a club you're already in changes nothing.",
+        "operationId": "join_club",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The club's id.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "You are a member."
+          },
+          "400": {
+            "description": "The club is private: accept an invitation to it instead."
+          },
+          "403": {
+            "description": "An admin has turned clubs off; the body is `clubs_disabled`."
+          },
+          "404": {
+            "description": "No club has that id, or it is a private club you aren't in or invited to."
+          }
+        }
+      }
+    },
+    "/api/clubs/{id}/leave": {
+      "post": {
+        "tags": [
+          "Clubs"
+        ],
+        "summary": "Leave a club",
+        "description": "Takes you out of the club. What you shared with it stays, under your name. The\nowner can't leave until they hand the club to another member or delete it.",
+        "operationId": "leave_club",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The club's id.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "You are no longer a member."
+          },
+          "400": {
+            "description": "You own the club."
+          },
+          "403": {
+            "description": "An admin has turned clubs off; the body is `clubs_disabled`."
+          },
+          "404": {
+            "description": "No club has that id, you aren't in it, or it is private and you can't see it."
+          }
+        }
+      }
+    },
+    "/api/clubs/{id}/members/{user_id}": {
+      "delete": {
+        "tags": [
+          "Clubs"
+        ],
+        "summary": "Remove a member",
+        "description": "Takes another reader out of the club. Only the club's owner or an admin can, and\nthe owner can't be removed.",
+        "operationId": "remove_member",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The club's id.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "user_id",
+            "in": "path",
+            "description": "The member's user id.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "They are no longer a member."
+          },
+          "400": {
+            "description": "They own the club."
+          },
+          "403": {
+            "description": "You don't own the club, or clubs are off (the body is then `clubs_disabled`)."
+          },
+          "404": {
+            "description": "No club has that id, it is private and you can't see it, or they aren't a member."
+          }
+        }
+      }
+    },
+    "/api/clubs/{id}/notes": {
+      "get": {
+        "tags": [
+          "Clubs"
+        ],
+        "summary": "List a club's notes",
+        "description": "Other members' notes shared with the club, among any others, on its current book,\nunlocked the same way as on the book page, and a count of those still ahead of you.\nEach note's `clubs` lists only the clubs you're in. Notes shared with every reader\naren't listed here. Members only.",
+        "operationId": "get_club_notes",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The club's id.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The notes you can read and how many are ahead.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SharedNotes"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "You aren't a member, or clubs are off (the body is then `clubs_disabled`)."
+          },
+          "404": {
+            "description": "No club has that id, or it is a private club you aren't in or invited to."
+          }
+        }
+      }
+    },
+    "/api/clubs/{id}/owner": {
+      "put": {
+        "tags": [
+          "Clubs"
+        ],
+        "summary": "Hand over ownership",
+        "description": "Makes another member the club's owner. The former owner stays a member. Only the\nclub's owner or an admin can.",
+        "operationId": "transfer_ownership",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The club's id.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClubUserRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "They own the club."
+          },
+          "400": {
+            "description": "They aren't a member."
+          },
+          "403": {
+            "description": "You don't own the club, or clubs are off (the body is then `clubs_disabled`)."
+          },
+          "404": {
+            "description": "No club has that id, or it is a private club you aren't in or invited to."
+          }
+        }
+      }
+    },
+    "/api/clubs/{id}/suggestions": {
+      "post": {
+        "tags": [
+          "Clubs"
+        ],
+        "summary": "Suggest a book",
+        "description": "Adds a book the library holds to the end of the club's up-next list, under your\nname. A book is on the list at most once. Any member can suggest.",
+        "operationId": "suggest_book",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The club's id.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClubBookRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "The book is on up next."
+          },
+          "400": {
+            "description": "It is already on up next, the club is reading it now, or the uuid is too long."
+          },
+          "403": {
+            "description": "You aren't a member, or clubs are off (the body is then `clubs_disabled`)."
+          },
+          "404": {
+            "description": "No club has that id, it is private and you can't see it, or the library holds no such book."
+          }
+        }
+      }
+    },
+    "/api/clubs/{id}/suggestions/order": {
+      "put": {
+        "tags": [
+          "Clubs"
+        ],
+        "summary": "Reorder up next",
+        "description": "Puts the up-next list in the order given, which must name every book on it exactly\nonce. Only the club's owner or an admin can.",
+        "operationId": "reorder_suggestions",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The club's id.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReorderSuggestionsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Up next is in the new order."
+          },
+          "400": {
+            "description": "The order leaves out a book on up next, names one twice or names one not on it."
+          },
+          "403": {
+            "description": "You don't own the club, or clubs are off (the body is then `clubs_disabled`)."
+          },
+          "404": {
+            "description": "No club has that id, it is private and you can't see it, or a uuid matches no book."
+          }
+        }
+      }
+    },
+    "/api/clubs/{id}/suggestions/{uuid}": {
+      "delete": {
+        "tags": [
+          "Clubs"
+        ],
+        "summary": "Remove a suggestion",
+        "description": "Takes a book off up next. A member can remove their own suggestions; the club's\nowner or an admin can remove any.",
+        "operationId": "remove_suggestion",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The club's id.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "uuid",
+            "in": "path",
+            "description": "The book's uuid.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The book is off up next."
+          },
+          "403": {
+            "description": "Someone else suggested it and you don't own the club, or clubs are off (the body is then `clubs_disabled`)."
+          },
+          "404": {
+            "description": "No club has that id, it is private and you can't see it, or the book isn't on up next."
           }
         }
       }
@@ -5246,7 +6267,7 @@
           "Annotations"
         ],
         "summary": "Create a highlight",
-        "description": "Highlights a passage of a book. Mint a `client_id` on the device and the create is safe\nto repeat: sending the same `client_id` again returns the highlight the first create\nmade, unchanged.",
+        "description": "Highlights a passage of a book. Mint a `client_id` on the device and the create is safe\nto repeat: sending the same `client_id` again returns the highlight the first create\nmade, unchanged. An `audience` shares it as `PUT /api/highlights/{id}/audience` would,\nexcept that one the rules refuse saves it as yours alone instead of failing.",
         "operationId": "post_highlight",
         "requestBody": {
           "content": {
@@ -5270,13 +6291,47 @@
             }
           },
           "400": {
-            "description": "`book_uuid` or `epub_cfi_range` is blank, a field is too long, `client_id` is blank, or `client_created_at` is negative."
+            "description": "`book_uuid` or `epub_cfi_range` is blank, a field is too long, `client_id` is blank, `client_created_at` is negative, or a club `audience` names no club in `club_ids`, or more than 100."
           },
           "404": {
             "description": "No book has that `book_uuid`."
           },
           "410": {
             "description": "That `client_id` was deleted; a delete is final, so repeating the create can never succeed."
+          }
+        }
+      }
+    },
+    "/api/highlights/audience": {
+      "put": {
+        "tags": [
+          "Annotations"
+        ],
+        "summary": "Set who can see several highlights",
+        "description": "Gives up to 1,000 of your highlights one audience at once, under the same rules as\none: `private`, `club` with every club in `club_ids`, or `everyone`. Each highlight's\naudience is replaced, not added to. All or nothing: if any highlight isn't yours, or\nany club can't take any of them, none change.",
+        "operationId": "put_highlights_audience",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkSetAudience"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Every highlight has the audience."
+          },
+          "400": {
+            "description": "No ids or more than 1,000, a book isn't an EPUB, a club in `club_ids` isn't reading it or you aren't in it and not every highlight is already shared with it, or a club audience names no club or more than 100."
+          },
+          "403": {
+            "description": "An admin has turned clubs off and the audience is a club; the body is `clubs_disabled`."
+          },
+          "404": {
+            "description": "One of the ids is not a highlight of yours, or a club in `club_ids` is a private club you can't see."
           }
         }
       }
@@ -5350,6 +6405,51 @@
           },
           "404": {
             "description": "You have no highlight with that id."
+          }
+        }
+      }
+    },
+    "/api/highlights/{id}/audience": {
+      "put": {
+        "tags": [
+          "Annotations"
+        ],
+        "summary": "Set who can see a highlight",
+        "description": "Shares one of your highlights with one or more clubs or with every reader, or makes\nit yours alone again. The audience is exactly one of `private`, `club` with the clubs\nin `club_ids`, or `everyone`; `everyone` and `private` never combine with clubs, and\nany `club_ids` sent with them are dropped. Each call replaces the whole audience, so\nsend every club it should keep. Each club must be one you're in that is reading the\nbook or has read it, or one the highlight is already shared with: a note stays with\na club after you leave it. One club that fails refuses the whole request.\n\nWorks on any of your highlights, including ones a Kobo or KOReader made; your devices\nsee no change. Only highlights in EPUB books can be shared. A member of any of its\nclubs sees the note once they have read past it.",
+        "operationId": "put_highlight_audience",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The highlight's id, or the `client_id` it was created with.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetAudience"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "The audience is saved."
+          },
+          "400": {
+            "description": "The book isn't an EPUB, a club in `club_ids` isn't reading it or you aren't in it and the highlight isn't already shared with it, or a club audience names no club or more than 100."
+          },
+          "403": {
+            "description": "An admin has turned clubs off and the audience is a club; the body is `clubs_disabled`."
+          },
+          "404": {
+            "description": "You have no highlight with that id, or a club in `club_ids` is a private club you can't see."
           }
         }
       }
@@ -6260,7 +7360,7 @@
           "Progress"
         ],
         "summary": "Save a position",
-        "description": "Records where you are in a book in one format: `epub` with an `epub_cfi`, a\n`progress_percent` or both, or `audio` with `audio_position_seconds`. The latest\nposition wins, judged by `client_updated_at` (the server's clock when absent), so a\nwrite older than the stored position changes nothing. An `audio` position without\n`book_file_id` also loses to a stored one that names a file of a multi-file audiobook.\nFor an EPUB `epub_cfi` the server stores its own `progress_percent` for that position, where\nit has measured the book, in place of the one you sent. The response is the position the\nserver kept, yours or the stored one. A book you\nhaven't given a read status becomes `reading`; one you have keeps its status. Starting a book\nyou hadn't started this way brings back a series you hid from your home page.",
+        "description": "Records where you are in a book in one format: `epub` with an `epub_cfi`, a\n`progress_percent` or both, or `audio` with `audio_position_seconds`. The latest\nposition wins, judged by `client_updated_at` (the server's clock when absent), so a\nwrite older than the stored position changes nothing. An `audio` position without\n`book_file_id` also loses to a stored one that names a file of a multi-file audiobook.\nFor an EPUB `epub_cfi` the server stores its own `progress_percent` for that position, where\nit has measured the book, in place of the one you sent. The response is the position the\nserver kept, yours or the stored one. A position that moves on a book that is `unread` or\n`want_to_read` opens a read, so the book becomes `reading`; a finished or DNF book reopens\nonly on real reading (see `POST /api/progress/sessions`). `read_client_id` names a read this\nwrite opens. Starting a book you hadn't started this way brings back a series you hid from\nyour home page.",
         "operationId": "post_progress",
         "requestBody": {
           "content": {
@@ -6284,7 +7384,7 @@
             }
           },
           "400": {
-            "description": "The position doesn't fit its format: it is missing or blank, sets a field of the other format, has `progress_percent` outside 0 to 100, a `book_file_id` below 1 or a negative `client_updated_at`, or `book_uuid` is blank."
+            "description": "The position doesn't fit its format: it is missing or blank, sets a field of the other format, has `progress_percent` outside 0 to 100, a `book_file_id` below 1 or a negative `client_updated_at`, `book_uuid` is blank, or `read_client_id` is blank or over 64 characters."
           },
           "404": {
             "description": "No book has that `book_uuid`."
@@ -6360,7 +7460,7 @@
           "Progress"
         ],
         "summary": "Record reading sessions",
-        "description": "Stores a batch of up to 500 reading or listening sessions, each a stretch of time spent\nin one book. Sessions for a book the server doesn't know are dropped. Give each session a\n`client_id` and a batch is safe to send again: a repeated `client_id` isn't stored twice.\nThe batch is stored whole or not at all.",
+        "description": "Stores a batch of up to 500 reading or listening sessions, each a stretch of time spent\nin one book. Sessions for a book the server doesn't know are dropped. Give each session a\n`client_id` and a batch is safe to send again: a repeated `client_id` isn't stored twice.\nThe batch is stored whole or not at all. Real reading reopens a finished or DNF book: a\nsitting (sessions with no break over 15 minutes) of five minutes, which on a finished\nbook also needs the position to have moved since the finish, or a percentage point gained\nsince the book was last closed. A sitting of a minute or more marks reading in an open\nread. `read_client_id` names a read a session opens.",
         "operationId": "post_sessions",
         "requestBody": {
           "content": {
@@ -6387,7 +7487,7 @@
             }
           },
           "400": {
-            "description": "A session is invalid: `book_uuid` is blank, a time is negative, `ended_at` is before `started_at`, `progress_units` is negative, `client_id` or `time_zone` is blank or too long, or `utc_offset_minutes` is outside -720 to 840."
+            "description": "A session is invalid: `book_uuid` is blank, a time is negative, `ended_at` is before `started_at`, `progress_units` is negative, `client_id`, `time_zone` or `read_client_id` is blank or too long, or `utc_offset_minutes` is outside -720 to 840."
           },
           "422": {
             "description": "The batch holds more than 500 sessions."
@@ -6595,7 +7695,7 @@
           "Read status"
         ],
         "summary": "Set a book's read status",
-        "description": "Marks a book as unread, reading or finished for you, replacing its previous status.\nMoving a book you hadn't started to `reading` brings back a series you hid from your home\npage.",
+        "description": "Chooses a status for you on a book. Send `status` (older clients), `reading_status` or\nboth; `reading_status` wins. The status stored is worked out from your reads, so it can\ndiffer from the one you chose: `reading` on a finished book gives `rereading`;\n`finished`, `unread` or `want_to_read` remove an open read with no reading in it;\n`unread` and `want_to_read` close an open read as DNF; choosing `finished` again keeps\nthe earlier finish. Starting a book you hadn't started brings back a series you hid\nfrom your home page. The response is the status as stored.",
         "operationId": "put_read_status",
         "requestBody": {
           "content": {
@@ -6619,7 +7719,7 @@
             }
           },
           "400": {
-            "description": "`book_uuid` is blank or over 64 bytes."
+            "description": "`book_uuid` is blank or over 64 bytes, neither `status` nor `reading_status` is sent, `read_client_id` is blank or over 64 characters, or `at` is negative."
           },
           "404": {
             "description": "No book has that `book_uuid`."
@@ -6633,7 +7733,7 @@
           "Read status"
         ],
         "summary": "Get a book's read status",
-        "description": "Your read status for the book. Saving a position sets `reading` when you have no\nstatus. The body is `null` when you have neither set one nor saved a position, or no\nbook has the uuid; treat that as `unread`.",
+        "description": "Your read status for the book, with the date the reads line shows and how many reads\nyou have. A position that moves on a book you haven't started starts it. The body is\n`null` when you have neither set a status nor saved a position, or no book has the\nuuid; treat that as `unread`.",
         "operationId": "get_read_status",
         "parameters": [
           {
@@ -6663,6 +7763,141 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/read-status/{uuid}/reads": {
+      "get": {
+        "tags": [
+          "Read status"
+        ],
+        "summary": "List your reads of a book",
+        "description": "Every read you have of the book, newest first. Each is numbered from your oldest read,\nwhich is 1, and carries its start and end, how it ended, and the reading and listening\ntime recorded in it. Deleted reads are left out, and the numbers close up after one.",
+        "operationId": "get_reads",
+        "parameters": [
+          {
+            "name": "uuid",
+            "in": "path",
+            "description": "The book's uuid.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Your reads, newest first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ReadingAttempt"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No book has that uuid."
+          }
+        }
+      }
+    },
+    "/api/reads/client/{client_id}": {
+      "delete": {
+        "tags": [
+          "Read status"
+        ],
+        "summary": "Delete a read by its handle",
+        "description": "Deletes the read a device opened with this `read_client_id`, as `DELETE /api/reads/{id}`\ndoes, for a device that queued the delete before it learned the read's id. The handle\nis remembered even when no read has it yet, so a write that would open that read and\narrives later opens nothing. Answers 204 whether or not a read had the handle.",
+        "operationId": "delete_read_by_client_id",
+        "parameters": [
+          {
+            "name": "client_id",
+            "in": "path",
+            "description": "The `read_client_id` the device sent.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The read is gone, or no read had the handle."
+          },
+          "400": {
+            "description": "`client_id` is blank or over 64 characters."
+          }
+        }
+      }
+    },
+    "/api/reads/{id}": {
+      "delete": {
+        "tags": [
+          "Read status"
+        ],
+        "summary": "Delete a read",
+        "description": "Deletes one of your reads. Your status is worked out again from the reads left and\nthe `unread` or `want_to_read` you last chose; your positions don't move. A deleted\nfinished read no longer counts toward books finished, and its reading time still\ncounts. Answers 204 whether or not you had such a read.",
+        "operationId": "delete_read",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The read's id.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The read is gone, or never was yours."
+          }
+        }
+      }
+    },
+    "/api/reads/{id}/sessions": {
+      "get": {
+        "tags": [
+          "Read status"
+        ],
+        "summary": "List a read's sessions",
+        "description": "Every sitting in one of your reads, newest first, unpaged. A sitting is recorded time\non the book with no break over 15 minutes, and sittings under a minute are left out,\nas in the session log. A sitting belongs to the read whose start and end it falls\nbetween.",
+        "operationId": "get_read_sessions",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The read's id.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The read's sittings, newest first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SessionLogEntry"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "You have no read with that id, or it was deleted."
           }
         }
       }
@@ -6785,6 +8020,45 @@
         }
       }
     },
+    "/api/requests/summary": {
+      "get": {
+        "tags": [
+          "Requests"
+        ],
+        "summary": "Count requests by state",
+        "description": "How many requests are in each state: the signed-in reader's own, or every reader's with\n`scope=everyone`. Requests are public on the server, so any signed-in reader may ask for\neither. `cancelled` counts only requests cancelled in the last 30 days.",
+        "operationId": "request_summary",
+        "parameters": [
+          {
+            "name": "scope",
+            "in": "query",
+            "description": "`mine` (the default) or `everyone`.",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/RequestScope"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The counts.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestSummary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`scope` isn't `mine` or `everyone`."
+          },
+          "404": {
+            "description": "Book requests are off on this server."
+          }
+        }
+      }
+    },
     "/api/requests/{id}": {
       "get": {
         "tags": [
@@ -6831,7 +8105,7 @@
           "Requests"
         ],
         "summary": "Cancel a request",
-        "description": "The request reads `cancelled` at once. The download is told to stop a few seconds later\n(see `cancel_at`), so `DELETE /api/requests/{id}/cancel` can take the cancel back until\nthen. Only a request that is searching, waiting on a pick, picked or still downloading can\nbe cancelled. Only the reader who made the request, a reader who can pick versions, or an\nadmin, can do this.",
+        "description": "The request reads `cancelled` at once. The download is told to stop a few seconds later\n(see `cancel_at`), so `DELETE /api/requests/{id}/cancel` can take the cancel back until\nthen. Only a request that is searching, waiting on a pick, picked, still downloading or\nstuck can be cancelled. Only the reader who made the request, a reader who can pick\nversions, or an admin, can do this.",
         "operationId": "cancel_book_request",
         "parameters": [
           {
@@ -6866,7 +8140,7 @@
             "description": "Book requests are off on this server, or there is no such request."
           },
           "409": {
-            "description": "The request can't be cancelled now: it is stuck, already cancelled or fully downloaded."
+            "description": "The request is already cancelled or fully downloaded."
           }
         }
       },
@@ -6875,7 +8149,7 @@
           "Requests"
         ],
         "summary": "Undo a cancel",
-        "description": "Takes a cancel back while its grace lasts (until `cancel_at`), putting the request in the\nstate it was cancelled from; a request cancelled while looking searches again, which counts\nas a start. After the grace the download is stopped and cannot be undone, nor can a cancel\nonce you started another request for the same book. Only a reader who can pick versions, an\nadmin, or the reader who made the request while they can ask for books, can do this.",
+        "description": "Takes a cancel back while its grace lasts (until `cancel_at`), putting the request in the\nstate it was cancelled from; a request cancelled while looking searches again, which counts\nas a start. After the grace the download is stopped and cannot be undone, nor can a cancel\nonce you started another request for the same book. A request cancelled while stuck goes\nback to stuck whatever you have started since, and counts as no start. Only a reader who can\npick versions, an admin, or the reader who made the request while they can ask for books,\ncan do this.",
         "operationId": "undo_cancel_book_request",
         "parameters": [
           {
@@ -6910,10 +8184,10 @@
             "description": "Book requests are off on this server, or there is no such request."
           },
           "409": {
-            "description": "The request isn't cancelled, the undo grace has ended, or you have started another request for this book."
+            "description": "The request isn't cancelled, the undo grace has ended, or you have started another request for this book (a request cancelled while stuck is restored regardless)."
           },
           "429": {
-            "description": "You started too many requests lately, or have too many in progress to restore this one."
+            "description": "You started too many requests lately, or have too many in progress to restore this one (a request cancelled while stuck is restored regardless)."
           }
         }
       }
@@ -7114,7 +8388,7 @@
           "Requests"
         ],
         "summary": "Try a request again",
-        "description": "Searches again for a request that is `stuck` or still `looking`, and puts it back to\n`looking`; poll `GET /api/requests/{id}` as after a start. That counts as a start toward\nthe rate limit. A request stuck on a stopped download (`stopped_moving`) instead drops that\ndownload and goes back to `choose` among the other versions, with nothing searched and\nnothing counted. One stuck because its finished download could not be added to the library\n(`couldnt_add`) goes back to `on_its_way` and only the adding is tried again: the download\nis kept, nothing is searched or fetched, and nothing is counted. Only a reader who can pick\nversions, or an admin, can do this.",
+        "description": "Searches again for a request that is `stuck` or still `looking`, and puts it back to\n`looking`; poll `GET /api/requests/{id}` as after a start. That counts as a start toward\nthe rate limit. A request stuck on a stopped download (`stopped_moving`) instead drops that\ndownload and goes back to `choose` among the other versions, with nothing searched and\nnothing counted. One stuck because its finished download could not be added to the library\n(`couldnt_add`) goes back to `on_its_way` and only the adding is tried again: the download\nis kept, nothing is searched or fetched, and nothing is counted. A stuck request is refused\nonce its reader has asked for the same book again or has too many requests in progress.\nOnly a reader who can pick versions, or an admin, can do this.",
         "operationId": "retry_book_request",
         "parameters": [
           {
@@ -7149,10 +8423,10 @@
             "description": "Book requests are off on this server, or there is no such request."
           },
           "409": {
-            "description": "The request is past searching: it is waiting on a pick or was picked, or its download can't be added again because you asked for the same book since."
+            "description": "The request is past searching: it is waiting on a pick or was picked, or it is stuck and its reader asked for the same book since."
           },
           "429": {
-            "description": "You started too many requests lately, or have too many in progress."
+            "description": "You started too many requests lately, or the request's reader has too many in progress."
           }
         }
       }
@@ -7922,7 +9196,7 @@
           "Discovery"
         ],
         "summary": "List the series you are partway through",
-        "description": "The series you have started and not finished, for a home page: at least two books in the\nlibrary, at least one you are reading or have finished, and at least one not finished.\nSeries you hid are left out; starting a book of one you hadn't started brings it back.\nMost recently read first, then by name. Each carries its books and your state on them as\n`GET /api/series/{id}` does, plus the book to open next.",
+        "description": "The series you have started and not finished, for a home page: at least two books in the\nlibrary, at least one you are reading or have finished, and at least one not finished or\none being reread. A book you did not finish doesn't start a series. Series you hid are\nleft out; starting a book of one you hadn't started brings it back.\nMost recently read first, then by name. Each carries its books and your state on them as\n`GET /api/series/{id}` does, plus the book to open next.",
         "operationId": "get_series_in_progress",
         "responses": {
           "200": {
@@ -7947,7 +9221,7 @@
           "Discovery"
         ],
         "summary": "List your progress through each series",
-        "description": "For each series whose books you have opened or marked: how many you have finished, how\nmany you are reading, and when you last read one. Series you haven't started are left\nout.",
+        "description": "For each series whose books you have opened or marked: how many you have finished\n(rereads included), how many you are reading, how many you did not finish, and when you\nlast read one. Series you haven't started are left\nout.",
         "operationId": "get_series_reading",
         "responses": {
           "200": {
@@ -8118,6 +9392,57 @@
           },
           "422": {
             "description": "A library path is over 4096 bytes, or `scan_interval_hours` is below 1."
+          }
+        }
+      }
+    },
+    "/api/settings/clubs": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Check whether clubs are on",
+        "description": "Whether readers may use book clubs. Needs an admin account.",
+        "operationId": "get_clubs_setting",
+        "responses": {
+          "200": {
+            "description": "Whether clubs are on.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClubsStatus"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "You aren't an admin."
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Turn clubs on or off",
+        "description": "On is the default. Off hides clubs from every reader and every client and deletes\nnothing, so turning them back on restores every club as it was. Needs an admin\naccount.",
+        "operationId": "post_clubs_setting",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClubsStatus"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "The setting is saved."
+          },
+          "403": {
+            "description": "You aren't an admin."
           }
         }
       }
@@ -10232,7 +11557,8 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/AlignmentEbookChapter"
-            }
+            },
+            "description": "In reading order, so `percent` never falls from one chapter to the next."
           },
           "total_chars": {
             "type": "integer",
@@ -10909,9 +12235,14 @@
             "type": "integer",
             "format": "int64"
           },
+          "dnf": {
+            "type": "integer",
+            "description": "How many of the author's books you did not finish, counted as neither finished nor\nreading.",
+            "minimum": 0
+          },
           "finished": {
             "type": "integer",
-            "description": "How many of the author's books you have finished.",
+            "description": "How many of the author's books you have finished, the ones you are rereading\nincluded.",
             "minimum": 0
           },
           "last_read_at": {
@@ -10924,7 +12255,7 @@
           },
           "reading": {
             "type": "integer",
-            "description": "How many of the author's books you are reading now.",
+            "description": "How many of the author's books you are reading now. A book you are rereading counts\nas finished, not here.",
             "minimum": 0
           }
         }
@@ -11443,8 +12774,13 @@
             "format": "int64",
             "description": "Your latest position as a whole-book percent, rounded down. Absent without a\nposition."
           },
+          "reading_status": {
+            "$ref": "#/components/schemas/ReadingStatus",
+            "description": "The full status."
+          },
           "status": {
-            "$ref": "#/components/schemas/ReadStatus"
+            "$ref": "#/components/schemas/ReadStatus",
+            "description": "The status in the three values older clients know."
           }
         }
       },
@@ -11843,6 +13179,35 @@
           }
         }
       },
+      "BulkSetAudience": {
+        "type": "object",
+        "description": "The body of `PUT /api/highlights/audience`: one audience for several of your\nhighlights at once.",
+        "required": [
+          "highlight_ids",
+          "audience"
+        ],
+        "properties": {
+          "audience": {
+            "$ref": "#/components/schemas/NoteAudience"
+          },
+          "club_ids": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "description": "The clubs, when `audience` is `club`, under the same rules as\n`PUT /api/highlights/{id}/audience`."
+          },
+          "highlight_ids": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "description": "Your highlights' ids, up to 1,000."
+          }
+        }
+      },
       "CapturedError": {
         "type": "object",
         "description": "One error the server logged recently. The server keeps the last 200.",
@@ -11967,7 +13332,8 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ChapterListEntry"
-            }
+            },
+            "description": "In reading order: by spine document, in table-of-contents order inside one. A table\nof contents can list an entry out of that order, which `ordinal` keeps."
           },
           "has_text": {
             "type": "boolean"
@@ -12428,6 +13794,17 @@
               "color"
             ],
             "properties": {
+              "audience": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/SetAudience",
+                    "description": "Who can see it. Only you when left out. A highlight made offline keeps the\naudience chosen then; if you have left that club by the time it arrives, it is\nsaved as only yours. Look at the returned `audience` for what was stored."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "book_uuid": {
                 "type": "string"
               },
@@ -12524,6 +13901,393 @@
           }
         ],
         "description": "A create body plus the time the device made the item: the wrapped body's fields and\n`client_created_at`, side by side in one JSON object. Highlight, bookmark and journal\ncreates take this shape, so an offline client that sends a create later keeps the time\nof the gesture."
+      },
+      "Club": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ClubSummary"
+          },
+          {
+            "type": "object",
+            "required": [
+              "members",
+              "invitations",
+              "past_books",
+              "up_next"
+            ],
+            "properties": {
+              "invitations": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ClubPendingInvitation"
+                },
+                "description": "Empty unless you are a member or an admin."
+              },
+              "members": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ClubMember"
+                },
+                "description": "Every member, the owner first, then in the order they joined."
+              },
+              "past_books": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ClubBook"
+                },
+                "description": "The books the club has finished, the latest first."
+              },
+              "up_next": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ClubSuggestion"
+                },
+                "description": "The up-next list, in the owner's order."
+              }
+            }
+          }
+        ],
+        "description": "One club in full: what the Clubs page lists, its members, and, for its members\nand admins, the invitations still waiting for an answer."
+      },
+      "ClubBook": {
+        "type": "object",
+        "description": "A book a club is reading or has read.",
+        "required": [
+          "book",
+          "started_at"
+        ],
+        "properties": {
+          "book": {
+            "$ref": "#/components/schemas/EbookMetadata",
+            "description": "The book, without its description or `book_files`. A book with no files, which\nthe library knows from a physical copy or a wishlist, has empty `formats`."
+          },
+          "finished_at": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "When the club finished it, in Unix seconds. Null for the current book."
+          },
+          "started_at": {
+            "type": "integer",
+            "format": "int64",
+            "description": "When the club started it, in Unix seconds."
+          }
+        }
+      },
+      "ClubBookRequest": {
+        "type": "object",
+        "description": "Names one book: the one to start, or to suggest for up next.",
+        "required": [
+          "book_uuid"
+        ],
+        "properties": {
+          "book_uuid": {
+            "type": "string",
+            "description": "The book's uuid."
+          }
+        }
+      },
+      "ClubInvitation": {
+        "type": "object",
+        "description": "An invitation waiting for your answer.",
+        "required": [
+          "club",
+          "invited_at"
+        ],
+        "properties": {
+          "club": {
+            "$ref": "#/components/schemas/ClubSummary"
+          },
+          "invited_at": {
+            "type": "integer",
+            "format": "int64",
+            "description": "When you were invited, in Unix seconds."
+          },
+          "invited_by": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ClubPerson",
+                "description": "Who invited you. Null once that reader's account is gone."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "ClubInvitationAnswer": {
+        "type": "object",
+        "description": "Your answer to an invitation.",
+        "required": [
+          "accept"
+        ],
+        "properties": {
+          "accept": {
+            "type": "boolean",
+            "description": "True joins the club; false declines and removes the invitation."
+          }
+        }
+      },
+      "ClubMember": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ClubPerson"
+          },
+          {
+            "type": "object",
+            "required": [
+              "is_owner",
+              "joined_at"
+            ],
+            "properties": {
+              "is_owner": {
+                "type": "boolean"
+              },
+              "joined_at": {
+                "type": "integer",
+                "format": "int64",
+                "description": "When they joined, in Unix seconds."
+              }
+            }
+          }
+        ],
+        "description": "One member of a club."
+      },
+      "ClubMemberProgress": {
+        "type": "object",
+        "description": "One member's place in the club's current book.",
+        "required": [
+          "user_id",
+          "state"
+        ],
+        "properties": {
+          "last_read_at": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "When they last moved their place in this book, in Unix seconds. Null when no\nposition is known."
+          },
+          "percent": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "How far they are, as a whole-book percent from 0 to 100, from whichever format\nthey are furthest in, rounded down. Null when no position is known."
+          },
+          "state": {
+            "$ref": "#/components/schemas/ClubReadingState"
+          },
+          "user_id": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "ClubPendingInvitation": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ClubPerson"
+          },
+          {
+            "type": "object",
+            "required": [
+              "invited_at"
+            ],
+            "properties": {
+              "invited_at": {
+                "type": "integer",
+                "format": "int64",
+                "description": "When they were invited, in Unix seconds."
+              },
+              "invited_by": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "format": "int64",
+                "description": "Who invited them. Null once that reader's account is gone."
+              }
+            }
+          }
+        ],
+        "description": "A reader invited to a club who hasn't answered yet."
+      },
+      "ClubPerson": {
+        "type": "object",
+        "description": "A reader as clubs show one.",
+        "required": [
+          "user_id",
+          "name",
+          "has_avatar"
+        ],
+        "properties": {
+          "has_avatar": {
+            "type": "boolean",
+            "description": "Whether `GET /api/users/{user_id}/avatar` has an image to serve."
+          },
+          "name": {
+            "type": "string",
+            "description": "Their display name, or their username when they have none."
+          },
+          "user_id": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "ClubReadingState": {
+        "type": "string",
+        "description": "Where a member is in the club's current book.",
+        "enum": [
+          "reading",
+          "finished",
+          "not_tracked"
+        ]
+      },
+      "ClubRole": {
+        "type": "string",
+        "description": "Your relation to a club. `admin` means you are a server admin outside the club,\nwhich gives you its owner's powers; `none` means an open club you haven't joined.",
+        "enum": [
+          "owner",
+          "member",
+          "invitee",
+          "admin",
+          "none"
+        ]
+      },
+      "ClubSuggestion": {
+        "type": "object",
+        "description": "A book on a club's up-next list.",
+        "required": [
+          "book"
+        ],
+        "properties": {
+          "book": {
+            "$ref": "#/components/schemas/EbookMetadata",
+            "description": "The book, without its description or `book_files`."
+          },
+          "suggested_by": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ClubPerson",
+                "description": "Who suggested it. Null once that reader's account is gone."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "ClubSummary": {
+        "type": "object",
+        "description": "A club as the Clubs page lists it.",
+        "required": [
+          "id",
+          "name",
+          "description",
+          "visibility",
+          "owner",
+          "member_count",
+          "your_role",
+          "created_at",
+          "books_read",
+          "progress"
+        ],
+        "properties": {
+          "books_read": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many books the club has finished."
+          },
+          "created_at": {
+            "type": "integer",
+            "format": "int64",
+            "description": "When the club was made, in Unix seconds."
+          },
+          "current_book": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ClubBook",
+                "description": "The book the club is reading. Null between books. Its cover stands for the\nclub; a club has no picture of its own."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "description": {
+            "type": "string",
+            "description": "Empty when the club has none."
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "member_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
+          },
+          "owner": {
+            "$ref": "#/components/schemas/ClubPerson"
+          },
+          "progress": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClubMemberProgress"
+            },
+            "description": "Where each member is in the current book. Empty unless you are a member and\nthe club has a current book."
+          },
+          "visibility": {
+            "$ref": "#/components/schemas/ClubVisibility"
+          },
+          "your_role": {
+            "$ref": "#/components/schemas/ClubRole",
+            "description": "Your relation to the club."
+          }
+        }
+      },
+      "ClubUserRequest": {
+        "type": "object",
+        "description": "Names one reader: who to invite, or who takes over the club.",
+        "required": [
+          "user_id"
+        ],
+        "properties": {
+          "user_id": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "ClubVisibility": {
+        "type": "string",
+        "description": "Who can find a club. `open` clubs are listed to everyone and joined directly;\n`private` clubs are seen only by their members, the readers invited to them and\nadmins.",
+        "enum": [
+          "open",
+          "private"
+        ]
+      },
+      "ClubsStatus": {
+        "type": "object",
+        "description": "Whether book clubs are on. `GET /api/settings/clubs` returns it and\n`POST /api/settings/clubs` takes it.",
+        "required": [
+          "enabled"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          }
+        }
       },
       "CompositionDimension": {
         "type": "object",
@@ -12936,6 +14700,30 @@
           }
         }
       },
+      "CreateClubRequest": {
+        "type": "object",
+        "description": "The body of `POST /api/clubs`.",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Up to 1000 characters."
+          },
+          "name": {
+            "type": "string",
+            "description": "Up to 80 characters, not blank."
+          },
+          "visibility": {
+            "$ref": "#/components/schemas/ClubVisibility",
+            "description": "Private when left out."
+          }
+        }
+      },
       "CreateHighlight": {
         "type": "object",
         "description": "A new highlight, as `POST /api/highlights` takes it.",
@@ -12945,6 +14733,17 @@
           "color"
         ],
         "properties": {
+          "audience": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SetAudience",
+                "description": "Who can see it. Only you when left out. A highlight made offline keeps the\naudience chosen then; if you have left that club by the time it arrives, it is\nsaved as only yours. Look at the returned `audience` for what was stored."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "book_uuid": {
             "type": "string"
           },
@@ -13409,6 +15208,19 @@
           }
         }
       },
+      "DeleteAccountRequest": {
+        "type": "object",
+        "description": "The password `DELETE /api/auth/account` takes.",
+        "required": [
+          "password"
+        ],
+        "properties": {
+          "password": {
+            "type": "string",
+            "description": "Your password now, to prove it is you."
+          }
+        }
+      },
       "DeleteBookFilesRequest": {
         "type": "object",
         "description": "The files and physical copies `POST /api/books/{uuid}/delete-files` deletes, by `id`.\nEither list may be empty or left out. The book itself goes once no file or copy is\nleft, so two empty lists delete a book that has neither.",
@@ -13500,6 +15312,57 @@
             "format": "int64"
           },
           "name": {
+            "type": "string"
+          }
+        }
+      },
+      "DnfRead": {
+        "type": "object",
+        "description": "A read in the period that you did not finish, newest first in `StatsSummary.dnf_reads`.\nShow it as \"DNF at N%\" with `furthest_percent`, or \"DNF\" when that is null.",
+        "required": [
+          "book_uuid",
+          "title",
+          "ended_at"
+        ],
+        "properties": {
+          "author": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The book's first author. Null when it has none."
+          },
+          "book_uuid": {
+            "type": "string"
+          },
+          "cover_url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`/api/covers/{uuid}` when the book has a cover. Null when it has none."
+          },
+          "ended_at": {
+            "type": "integer",
+            "format": "int64",
+            "description": "When the read ended, in Unix seconds."
+          },
+          "ended_at_iso": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The same moment as `ended_at`, as an ISO 8601 string in UTC."
+          },
+          "furthest_percent": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "The furthest whole-book percent reached during the read, rounded down. Null when\nthe read recorded no position."
+          },
+          "title": {
             "type": "string"
           }
         }
@@ -14120,14 +15983,15 @@
       },
       "FilterField": {
         "type": "string",
-        "description": "The book attribute a `FilterClause` matches. The values of a `shelf` clause are shelf\nids written as decimal strings.",
+        "description": "The book attribute a `FilterClause` matches. The values of a `shelf` clause are shelf\nids written as decimal strings. The values of a `status` clause are reading statuses\n(`unread`, `want_to_read`, `reading`, `rereading`, `finished`, `dnf`), matched against\nthe asking reader's own status; `unread` includes books they never touched. Stats\nexclusions take no `status` clause.",
         "enum": [
           "tag",
           "genre",
           "author",
           "series",
           "format",
-          "shelf"
+          "shelf",
+          "status"
         ]
       },
       "FilterMode": {
@@ -14140,7 +16004,7 @@
       },
       "FinishedBook": {
         "type": "object",
-        "description": "A book finished in the period. A book counts as finished when its read status is set\nto `finished`, or a journal entry on it says 100 percent.",
+        "description": "A book finished in the period: one finished read, or a journal entry on a book that says\n100 percent. A book finished twice is listed twice.",
         "required": [
           "book_uuid",
           "title",
@@ -14167,7 +16031,7 @@
           "finished_at": {
             "type": "integer",
             "format": "int64",
-            "description": "When the book was finished, in Unix seconds. The latest time, if it was finished\nmore than once."
+            "description": "When the book was finished, in Unix seconds: the end of the finished read."
           },
           "finished_at_iso": {
             "type": [
@@ -14362,8 +16226,16 @@
           "created_at"
         ],
         "properties": {
+          "audience": {
+            "$ref": "#/components/schemas/NoteAudience",
+            "description": "Who can see it besides you. Highlights start as `private`."
+          },
           "book_uuid": {
             "type": "string"
+          },
+          "by_assistant": {
+            "type": "boolean",
+            "description": "Whether your assistant wrote it for you."
           },
           "chapter_title": {
             "type": [
@@ -14378,6 +16250,13 @@
               "null"
             ],
             "description": "The id the creating device gave the highlight. Null when the device sent none, and\nfor highlights made by old versions of Omnibus."
+          },
+          "clubs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NoteClub"
+            },
+            "description": "The clubs it is shared with, by name, when `audience` is `club`; empty\notherwise."
           },
           "color": {
             "$ref": "#/components/schemas/HighlightColor"
@@ -15406,6 +17285,32 @@
           }
         }
       },
+      "NoteAudience": {
+        "type": "string",
+        "description": "Who can see a highlight: only you, one or more clubs you're in, or every reader\non the server. `everyone` and `private` never combine with clubs.",
+        "enum": [
+          "private",
+          "club",
+          "everyone"
+        ]
+      },
+      "NoteClub": {
+        "type": "object",
+        "description": "A club a note is shared with.",
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
       "NotificationConnection": {
         "type": "object",
         "description": "A saved notification connection.",
@@ -15698,6 +17603,15 @@
             "description": "The username, when `auth` is `basic`."
           }
         }
+      },
+      "OthersHighlights": {
+        "type": "string",
+        "description": "Whose shared highlights the EPUB reader marks on the page. It never changes what\nthe book page or a club's page lists.",
+        "enum": [
+          "none",
+          "clubs",
+          "everyone"
+        ]
       },
       "PagesReadDetail": {
         "type": "object",
@@ -16342,6 +18256,13 @@
             ],
             "format": "int64",
             "description": "How far through the whole book, from 0 to 100. Unlike a CFI, it means the same thing\non every device. A Kobo sends only this, so for `epub` it can stand in for\n`epub_cfi`. Must be absent for `audio`."
+          },
+          "read_client_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The device's handle for the read this position may open, up to 64 characters.\nStored only on a read this write opens; see `read_client_id` on\n`PUT /api/read-status`."
           }
         }
       },
@@ -16657,6 +18578,53 @@
           }
         }
       },
+      "QuotedNoteRequest": {
+        "type": "object",
+        "description": "The body of `POST /api/books/{uuid}/notes/quoted`: a note on a passage named by\nquoting it, which the server finds in the chapter.",
+        "required": [
+          "spine_index",
+          "quote",
+          "note",
+          "audience"
+        ],
+        "properties": {
+          "audience": {
+            "$ref": "#/components/schemas/NoteAudience"
+          },
+          "club_ids": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "description": "The clubs, when `audience` is `club`, under the same rules as\n`PUT /api/highlights/{id}/audience`."
+          },
+          "color": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/HighlightColor",
+                "description": "Amber when left out."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "note": {
+            "type": "string",
+            "description": "The note, as Markdown, up to 4,096 characters."
+          },
+          "quote": {
+            "type": "string",
+            "description": "The passage, exactly as the book has it, up to 2,000 characters. Runs of\nwhitespace match any run. It must occur exactly once in that spine document."
+          },
+          "spine_index": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The spine document to search, as `GET /api/ebooks/{uuid}/chapters` numbers them."
+          }
+        }
+      },
       "RankedEntity": {
         "type": "object",
         "description": "An author or tag, with the seconds spent in its books during the period.",
@@ -16735,9 +18703,32 @@
           }
         }
       },
+      "ReadOrigin": {
+        "type": "string",
+        "description": "What recorded a read.",
+        "enum": [
+          "manual",
+          "web",
+          "ios",
+          "kobo",
+          "koreader",
+          "kosync",
+          "migration",
+          "merge"
+        ]
+      },
+      "ReadOutcome": {
+        "type": "string",
+        "description": "How a read ended, or that it hasn't.",
+        "enum": [
+          "open",
+          "finished",
+          "dnf"
+        ]
+      },
       "ReadStatus": {
         "type": "string",
-        "description": "Where one user is with a book: not started, reading, or finished.",
+        "description": "Where one user is with a book, in the three values older clients know. Newer\nclients read `reading_status` instead.",
         "enum": [
           "unread",
           "reading",
@@ -16756,16 +18747,65 @@
           "book_uuid": {
             "type": "string"
           },
+          "chosen": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ReadingStatus",
+                "description": "The `unread` or `want_to_read` you last chose. It is the status once no read is\nopen, unless a read closed after you chose it. Absent when you never chose one."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "chosen_at": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "When you chose `chosen`, in Unix seconds."
+          },
           "finished_at": {
             "type": [
               "integer",
               "null"
             ],
             "format": "int64",
-            "description": "When the book became finished, in Unix seconds. Setting `finished` on a book that is\nalready finished keeps the original time. Absent unless `status` is `finished`."
+            "description": "When the latest finished read ended, in Unix seconds. Absent unless the status is\n`finished`, or when that time isn't known."
+          },
+          "has_finished_read": {
+            "type": "boolean",
+            "description": "Whether any of your reads finished, whatever the status is now."
+          },
+          "read_count": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many reads the book has: open, finished and DNF."
+          },
+          "reading_status": {
+            "$ref": "#/components/schemas/ReadingStatus",
+            "description": "The full status, worked out from your reads."
+          },
+          "started_at": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "When the open read started, in Unix seconds. Absent unless the status is\n`reading` or `rereading`, or when that time isn't known."
           },
           "status": {
-            "$ref": "#/components/schemas/ReadStatus"
+            "$ref": "#/components/schemas/ReadStatus",
+            "description": "The status in the three values older clients know: Want to read is `unread`,\nRereading and DNF are `reading`."
+          },
+          "stopped_at": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "When the latest DNF read ended, in Unix seconds. Absent unless the status is\n`dnf`, or when that time isn't known."
           },
           "updated_at": {
             "type": "integer",
@@ -16778,6 +18818,85 @@
               "null"
             ],
             "description": "The same moment as `updated_at`, as an ISO 8601 string in UTC."
+          }
+        }
+      },
+      "ReadingAttempt": {
+        "type": "object",
+        "description": "One of your reads of a book, from `GET /api/read-status/{uuid}/reads`.",
+        "required": [
+          "id",
+          "number",
+          "outcome",
+          "seconds",
+          "origin"
+        ],
+        "properties": {
+          "client_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The handle the device that opened the read gave it, if any."
+          },
+          "ended_at": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "When the read ended, in Unix seconds. Absent while it is open, or when it isn't\nknown."
+          },
+          "ended_at_iso": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The same moment as `ended_at`, as an ISO 8601 string in UTC."
+          },
+          "furthest_percent": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "The furthest whole-book percent reached during the read, from 0 to 100. Absent\nwhen no position was recorded in it."
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The read's id, which `DELETE /api/reads/{id}` and `GET /api/reads/{id}/sessions`\ntake."
+          },
+          "number": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The read's place among your reads of the book, 1 for the oldest. Reads are ordered\nby start, or by end when the start isn't known. Numbers close up after a delete."
+          },
+          "origin": {
+            "$ref": "#/components/schemas/ReadOrigin"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/ReadOutcome"
+          },
+          "seconds": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Seconds of reading and listening recorded in the read's sessions."
+          },
+          "started_at": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "When the read started, in Unix seconds. Absent when it isn't known."
+          },
+          "started_at_iso": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The same moment as `started_at`, as an ISO 8601 string in UTC."
           }
         }
       },
@@ -16840,6 +18959,18 @@
             "description": "The goal's year, from 1900 to 2999. Defaults to this year."
           }
         }
+      },
+      "ReadingStatus": {
+        "type": "string",
+        "description": "Where one user is with a book.",
+        "enum": [
+          "unread",
+          "want_to_read",
+          "reading",
+          "rereading",
+          "finished",
+          "dnf"
+        ]
       },
       "RegisterRequest": {
         "type": "object",
@@ -16907,6 +19038,22 @@
           }
         }
       },
+      "ReorderSuggestionsRequest": {
+        "type": "object",
+        "description": "The body of `PUT /api/clubs/{id}/suggestions/order`.",
+        "required": [
+          "book_uuids"
+        ],
+        "properties": {
+          "book_uuids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Every book on the up-next list, by uuid, in the new order."
+          }
+        }
+      },
       "RequestKind": {
         "type": "string",
         "description": "Which format a request fetches.",
@@ -16949,6 +19096,14 @@
           }
         }
       },
+      "RequestScope": {
+        "type": "string",
+        "description": "Whose requests `GET /api/requests/summary` counts.",
+        "enum": [
+          "mine",
+          "everyone"
+        ]
+      },
       "RequestState": {
         "type": "string",
         "description": "Where a request stands.",
@@ -16961,6 +19116,49 @@
           "stuck",
           "cancelled"
         ]
+      },
+      "RequestSummary": {
+        "type": "object",
+        "description": "How many requests are in each state. `cancelled` counts only those cancelled in the last\n30 days; every other state counts every request in it.",
+        "required": [
+          "looking",
+          "choose",
+          "chosen",
+          "on_its_way",
+          "ready",
+          "stuck",
+          "cancelled"
+        ],
+        "properties": {
+          "cancelled": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "choose": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "chosen": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "looking": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "on_its_way": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "ready": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "stuck": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
       },
       "RequestVersion": {
         "type": "object",
@@ -17921,7 +20119,7 @@
               },
               "next_book_uuid": {
                 "type": "string",
-                "description": "The uuid of the book to open next: the one you are reading that you read last,\nelse the first unread one in reading order."
+                "description": "The uuid of the book to open next: the one you are reading that you read last, or\nwhen that is a reread, the book after it whatever its status; else the first book in\nreading order you haven't started, finished or given up on. Want to read counts as\nnot started."
               }
             }
           }
@@ -17937,9 +20135,14 @@
           "reading"
         ],
         "properties": {
+          "dnf": {
+            "type": "integer",
+            "description": "How many of the series' books you did not finish, counted as neither finished nor\nreading.",
+            "minimum": 0
+          },
           "finished": {
             "type": "integer",
-            "description": "How many of the series' books you have finished.",
+            "description": "How many of the series' books you have finished, the ones you are rereading\nincluded.",
             "minimum": 0
           },
           "last_read_at": {
@@ -17952,7 +20155,7 @@
           },
           "reading": {
             "type": "integer",
-            "description": "How many of the series' books you are reading now.",
+            "description": "How many of the series' books you are reading now. A book you are rereading counts\nas finished, not here.",
             "minimum": 0
           },
           "series_id": {
@@ -18168,6 +20371,13 @@
             "format": "int64",
             "description": "Seconds spent reading or listening in the session. Must not be negative."
           },
+          "read_client_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The device's handle for the read this session may open, up to 64 characters.\nStored only on a read this session opens; see `read_client_id` on\n`PUT /api/read-status`."
+          },
           "started_at": {
             "type": "integer",
             "format": "int64",
@@ -18252,6 +20462,26 @@
           }
         }
       },
+      "SetAudience": {
+        "type": "object",
+        "description": "An audience to give a highlight.",
+        "required": [
+          "audience"
+        ],
+        "properties": {
+          "audience": {
+            "$ref": "#/components/schemas/NoteAudience"
+          },
+          "club_ids": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "description": "The clubs, when `audience` is `club`: at least one and at most 100, each one\nyou're in that is reading the book now or has read it. A club the highlight is\nalready shared with stays allowed after you leave it. Repeats count once.\nIgnored, and dropped, for `private` and `everyone`, which never combine with\nclubs."
+          }
+        }
+      },
       "SetBookDetailScrollStops": {
         "type": "object",
         "description": "Whether a book's detail page stops at each section as you scroll.",
@@ -18329,6 +20559,18 @@
           }
         }
       },
+      "SetOthersHighlights": {
+        "type": "object",
+        "description": "Whose shared highlights the EPUB reader marks on the page.",
+        "required": [
+          "others_highlights"
+        ],
+        "properties": {
+          "others_highlights": {
+            "$ref": "#/components/schemas/OthersHighlights"
+          }
+        }
+      },
       "SetPasswordRequest": {
         "type": "object",
         "description": "The new password `POST /api/admin/users/{id}/password` sets.",
@@ -18356,17 +20598,50 @@
       },
       "SetReadStatus": {
         "type": "object",
-        "description": "The read status `PUT /api/read-status` sets for you on a book.",
+        "description": "The read status `PUT /api/read-status` sets for you on a book. Send `status`,\n`reading_status` or both; `reading_status` wins.",
         "required": [
-          "book_uuid",
-          "status"
+          "book_uuid"
         ],
         "properties": {
+          "at": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "When the reader made the choice, in Unix seconds; a time in the future counts as\nnow. Left out, the server uses the time the request arrives. A finish made offline\nsends it so the read keeps its real end time."
+          },
           "book_uuid": {
             "type": "string"
           },
+          "read_client_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The device's handle for the read this choice opens, up to 64 characters, so a\nlater `DELETE /api/reads/client/{client_id}` can name it before the device knows\nits id. Stored only on a read this write opens. A handle already used, or\ndeleted, opens no read; the rest of the choice still applies."
+          },
+          "reading_status": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ReadingStatus",
+                "description": "The status to choose. The stored status may differ: choosing `reading` on a\nfinished book gives `rereading`, and `rereading` on a book never finished gives\n`reading`."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "status": {
-            "$ref": "#/components/schemas/ReadStatus"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ReadStatus",
+                "description": "The status in the three values older clients know. Ignored when `reading_status`\nis sent."
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -18420,6 +20695,126 @@
             "format": "int32",
             "description": "Hours between automatic rescans of both libraries, at least 1. When absent, the\nserver rescans only at startup or when `POST /api/scan-library` asks it to.",
             "minimum": 0
+          }
+        }
+      },
+      "SharedNote": {
+        "type": "object",
+        "description": "Another reader's highlight shared with you, unlocked because you have read past it.",
+        "required": [
+          "id",
+          "book_uuid",
+          "author",
+          "by_assistant",
+          "audience",
+          "clubs",
+          "color",
+          "book_position_bp",
+          "created_at"
+        ],
+        "properties": {
+          "audience": {
+            "$ref": "#/components/schemas/NoteAudience"
+          },
+          "author": {
+            "$ref": "#/components/schemas/ClubPerson"
+          },
+          "book_position_bp": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Where the passage ends, in hundredths of a percent of the whole book (0 to\n10,000), rounded up. Notes are listed in this order."
+          },
+          "book_uuid": {
+            "type": "string"
+          },
+          "by_assistant": {
+            "type": "boolean",
+            "description": "Whether the author's assistant wrote it for them."
+          },
+          "chapter_title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The chapter it is in, from the book's table of contents."
+          },
+          "clubs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NoteClub"
+            },
+            "description": "The clubs it is shared with that you are in, by name; empty unless `audience`\nis `club`. Clubs of the author's you aren't in are never listed."
+          },
+          "color": {
+            "$ref": "#/components/schemas/HighlightColor"
+          },
+          "created_at": {
+            "type": "integer",
+            "format": "int64",
+            "description": "When the highlight was made, in Unix seconds."
+          },
+          "epub_cfi_range": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The passage's stored EPUB CFI, usually a range, in the file its author read. It\nplaces the highlight in an EPUB reader; check that the text there matches `text`\nfirst, since another file of the book can hold other words. Null when none was\nrecorded."
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The highlight's id."
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The author's note on it, as Markdown. Null when they wrote none."
+          },
+          "note_html": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`note` rendered to HTML, with unsafe markup removed."
+          },
+          "spine_index": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "The spine document it is in, as `GET /api/ebooks/{uuid}/chapters` numbers them."
+          },
+          "text": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The highlighted passage."
+          }
+        }
+      },
+      "SharedNotes": {
+        "type": "object",
+        "description": "The shared notes you can read, and how many more are ahead of you.",
+        "required": [
+          "notes",
+          "locked_count"
+        ],
+        "properties": {
+          "locked_count": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Notes shared with you that lie past both. Nothing else about them is given. Your place unknown counts every note as ahead."
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SharedNote"
+            },
+            "description": "Notes you have read past, or that `through` reaches, in book order."
           }
         }
       },
@@ -18583,7 +20978,7 @@
       },
       "ShelfRule": {
         "type": "object",
-        "description": "One smart shelf condition. What `value` holds, and which `op` values work, depend on\n`field`:\n\n- `tag`, `genre`, `author`, `series`: a name, matched ignoring case, with `is`,\n  `is_not`, `contains` or `starts_with`.\n- `format`: a format name such as `epub`, with `includes`, `contains` or\n  `starts_with`.\n- `rating`: a star rating from 0.5 to 5, with `is` or `gte`.\n- `year`: a year, with `is` or `gte`.\n- `status`: `unread`, `reading` or `finished`, with `is`.\n- `date_added`, `date_updated`: a window such as `30d`, `2w`, `3m` or `1y` with\n  `in_last`, a `START..END` range of `YYYY-MM-DD` dates with `between`, or one\n  `YYYY-MM-DD` date with `before` or `after`.\n\n`value` may be up to 512 characters.",
+        "description": "One smart shelf condition. What `value` holds, and which `op` values work, depend on\n`field`:\n\n- `tag`, `genre`, `author`, `series`: a name, matched ignoring case, with `is`,\n  `is_not`, `contains` or `starts_with`.\n- `format`: a format name such as `epub`, with `includes`, `contains` or\n  `starts_with`.\n- `rating`: a star rating from 0.5 to 5, with `is` or `gte`.\n- `year`: a year, with `is` or `gte`.\n- `status`: `unread`, `want_to_read`, `reading`, `rereading`, `finished` or `dnf`,\n  with `is` or `is_not`. `unread` matches books the owner never touched, and never\n  Want to read or DNF ones; `is_not finished` keeps Rereading books.\n- `date_added`, `date_updated`: a window such as `30d`, `2w`, `3m` or `1y` with\n  `in_last`, a `START..END` range of `YYYY-MM-DD` dates with `between`, or one\n  `YYYY-MM-DD` date with `before` or `after`.\n\n`value` may be up to 512 characters.",
         "required": [
           "field",
           "op",
@@ -18860,7 +21255,7 @@
       },
       "StatsSummary": {
         "type": "object",
-        "description": "One reader's stats for one period, as `GET /api/stats` returns them. Days are cut on\nthe request's `utc_offset_minutes`. A book counts as finished when its read status is\nset to `finished` or a journal entry on it says 100 percent. It counts once if both\nhappen, and only while the book is still in the library. Every finished-book figure\nuses this rule. `pages_read` measures ground covered instead.",
+        "description": "One reader's stats for one period, as `GET /api/stats` returns them. Days are cut on\nthe request's `utc_offset_minutes`. Each finished read counts as a completion at its\nend, so a book reread counts again; a journal entry saying 100 percent counts once for\na book with no finished read in the period. A DNF read is never a completion, though\nits reading time counts. Only books still in the library count. Every finished-book\nfigure uses this rule. `pages_read` measures ground covered instead.",
         "required": [
           "range",
           "reading_seconds",
@@ -18945,6 +21340,13 @@
               "$ref": "#/components/schemas/WeekdayBucket"
             },
             "description": "Seconds read and listened in the period by weekday, for all 7, Monday first, zeros\nincluded. It counts the same sessions as `hour_of_day`, so the two add up to the same\ntotal."
+          },
+          "dnf_reads": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DnfRead"
+            },
+            "description": "Reads in the period you did not finish, by when they ended, newest first, up to 100.\nNone of them count in `books_finished`."
           },
           "finished_books": {
             "type": "array",
@@ -19536,6 +21938,35 @@
           }
         }
       },
+      "UpdateClubRequest": {
+        "type": "object",
+        "description": "The body of `PATCH /api/clubs/{id}`: only the fields sent change.",
+        "properties": {
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "An empty string clears it."
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "visibility": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ClubVisibility"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
       "UpdateCopyNoteRequest": {
         "type": "object",
         "description": "A new note for a physical copy, up to 4096 characters. Null, left out or blank clears\nthe note.",
@@ -19885,6 +22316,10 @@
               "null"
             ],
             "description": "The address Send to Kindle emails books to. Null when the user hasn't set one."
+          },
+          "others_highlights": {
+            "$ref": "#/components/schemas/OthersHighlights",
+            "description": "Whose shared highlights the EPUB reader marks on the page: `none`, `clubs` or\n`everyone`, the default. The reader applies it; no route filters by it."
           },
           "share_stats": {
             "type": "boolean",
@@ -20299,6 +22734,10 @@
     {
       "name": "Shelves",
       "description": "Shelves you fill by hand, and smart shelves that fill themselves from a rule."
+    },
+    {
+      "name": "Clubs",
+      "description": "Book clubs: small groups reading one book together, their members and invitations."
     },
     {
       "name": "Physical books",

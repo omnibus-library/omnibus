@@ -67,6 +67,7 @@ struct FilterOption: Hashable, Sendable, Identifiable {
                 let label = switch field {
                 case .format: value.uppercased()
                 case .shelf: "unavailable shelf"
+                case .status: ReadingStatus(rawValue: value)?.label ?? value
                 default: value
                 }
                 return FilterOption(value: value, label: label, count: nil)
@@ -85,6 +86,11 @@ struct FilterOption: Hashable, Sendable, Identifiable {
             return picked.filter { $0.caseInsensitiveCompare(value) != .orderedSame }
         }
         return picked.count < FilterClause.maxValues ? picked + [value] : picked
+    }
+
+    /// The six reading statuses, in the status menu's order.
+    static let statuses: [FilterOption] = ReadingStatus.allCases.map {
+        FilterOption(value: $0.rawValue, label: $0.label, count: nil)
     }
 
     /// Every format the category strip knows.
@@ -140,7 +146,7 @@ struct FilterClauseSheet: View {
             .background(ScreenBackground())
             .navigationTitle(field.label)
             .navigationBarTitleDisplayMode(.inline)
-            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always))
+            .modifier(SearchableValues(query: $query, enabled: field != .status))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
@@ -195,6 +201,10 @@ struct FilterClauseSheet: View {
             picked = FilterOption.toggling(option.value, in: picked)
         } label: {
             HStack(spacing: Spacing.md) {
+                if let status = ReadingStatus(rawValue: option.value), field == .status {
+                    StatusGlyph(status: status)
+                        .foregroundStyle(palette.ink1Color)
+                }
                 Text(option.label)
                     .font(.ui(15, weight: .medium))
                     .foregroundStyle(palette.ink0Color)
@@ -218,7 +228,10 @@ struct FilterClauseSheet: View {
         }
         .buttonStyle(.plain)
         .disabled(!isPicked && isFull)
-        .accessibilityLabel(option.label)
+        .accessibilityLabel(
+            field == .status ? ReadingStatus(rawValue: option.value)?.accessibilityLabel ?? option.label
+                : option.label
+        )
         .accessibilityAddTraits(isPicked ? .isSelected : [])
     }
 
@@ -236,6 +249,8 @@ struct FilterClauseSheet: View {
             switch field {
             case .format:
                 options = FilterOption.formats
+            case .status:
+                options = FilterOption.statuses
             case .shelf:
                 for try await read in UserDataService.shelves() {
                     options = FilterOption.shelves(read.value, viewerId: viewerId)
@@ -259,6 +274,20 @@ struct FilterClauseSheet: View {
             }
         } catch {
             loadFailed = options == nil
+        }
+    }
+}
+
+/// The values' search field, left off for a field whose six values need no searching.
+private struct SearchableValues: ViewModifier {
+    @Binding var query: String
+    let enabled: Bool
+
+    func body(content: Content) -> some View {
+        if enabled {
+            content.searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always))
+        } else {
+            content
         }
     }
 }

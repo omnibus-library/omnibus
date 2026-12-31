@@ -30,6 +30,7 @@ mod import;
 mod list;
 mod new_book;
 mod retry;
+mod summary;
 mod swap;
 
 /// A reader allowed to ask for books and pick their versions: id and bearer token.
@@ -105,7 +106,7 @@ async fn prowlarr_with_dracula() -> MockServer {
     }]);
     Mock::given(method("GET"))
         .and(path("/api/v1/search"))
-        .and(query_param("query", "Dracula Bram Stoker"))
+        .and(query_param("query", "Dracula"))
         .respond_with(ResponseTemplate::new(200).set_body_json(release))
         .mount(&server)
         .await;
@@ -193,10 +194,11 @@ mod flag_and_permission_gate {
         [start_writes(), chooser_writes(), cancel_writes()].concat()
     }
 
-    fn reads() -> [Route; 4] {
+    fn reads() -> [Route; 5] {
         [
             ("GET", start_uri("any"), None),
             ("GET", "/api/requests".to_string(), None),
+            ("GET", "/api/requests/summary".to_string(), None),
             ("GET", "/api/requests/1".to_string(), None),
             ("GET", "/api/requests/1/cover".to_string(), None),
         ]

@@ -3,7 +3,6 @@ package com.omnibus.omnibus.feature.bookdetail.status
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.res.stringResource
-import com.omnibus.omnibus.R
 import com.omnibus.omnibus.feature.bookdetail.BookDetailMessage
 
 /**
@@ -16,14 +15,9 @@ internal fun ReadStatusSaveMessage(
     onShowMessage: (BookDetailMessage) -> Unit,
     onShown: () -> Unit,
 ) {
-    val offline = stringResource(R.string.book_detail_status_save_failed_offline)
-    val other = stringResource(R.string.book_detail_status_save_failed)
+    val text = failure?.let { stringResource(it.message) }
     LaunchedEffect(failure) {
-        val text = when (failure) {
-            null -> return@LaunchedEffect
-            ReadStatusSaveFailure.Offline -> offline
-            ReadStatusSaveFailure.Other -> other
-        }
+        if (text == null) return@LaunchedEffect
         onShowMessage(BookDetailMessage(text))
         onShown()
     }

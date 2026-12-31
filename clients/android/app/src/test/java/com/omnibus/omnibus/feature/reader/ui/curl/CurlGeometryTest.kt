@@ -1,5 +1,6 @@
 package com.omnibus.omnibus.feature.reader.ui.curl
 
+import com.omnibus.omnibus.testing.seeded
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.doubles.plusOrMinus
 import io.kotest.matchers.floats.plusOrMinus
@@ -39,7 +40,7 @@ class CurlGeometryTest : DescribeSpec({
 
     describe("the fold of a curl") {
         it("TC-309: keeps and lifts the whole page, with no overlap, for any fold point") {
-            checkAll(arbCurlRect(), cornerFractions(), foldOffsets(), foldOffsets()) { rect, fraction, offsetX, offsetY ->
+            checkAll(seeded(), arbCurlRect(), cornerFractions(), foldOffsets(), foldOffsets()) { rect, fraction, offsetX, offsetY ->
                 val geometry = CurlGeometry.of(sceneOf(rect, fraction, offsetX, offsetY))
 
                 val total = areaOf(geometry.kept) + areaOf(geometry.far)
@@ -49,7 +50,7 @@ class CurlGeometryTest : DescribeSpec({
         }
 
         it("TC-309: reflects the corner onto the fold point") {
-            checkAll(arbCurlRect(), cornerFractions(), foldOffsets(), foldOffsets()) { rect, fraction, offsetX, offsetY ->
+            checkAll(seeded(), arbCurlRect(), cornerFractions(), foldOffsets(), foldOffsets()) { rect, fraction, offsetX, offsetY ->
                 val scene = sceneOf(rect, fraction, offsetX, offsetY)
                 val geometry = CurlGeometry.of(scene)
                 val tolerance = 1e-3f * minOf(rect.width, rect.height)
@@ -62,7 +63,7 @@ class CurlGeometryTest : DescribeSpec({
         }
 
         it("TC-309: reflects every point of the page back to itself after two reflections") {
-            checkAll(arbCurlRect(), cornerFractions(), foldOffsets(), foldOffsets()) { rect, fraction, offsetX, offsetY ->
+            checkAll(seeded(), arbCurlRect(), cornerFractions(), foldOffsets(), foldOffsets()) { rect, fraction, offsetX, offsetY ->
                 val geometry = CurlGeometry.of(sceneOf(rect, fraction, offsetX, offsetY))
                 val tolerance = 1e-3f * minOf(rect.width, rect.height)
 
@@ -76,7 +77,7 @@ class CurlGeometryTest : DescribeSpec({
 
         context("when the fold point is close to the corner") {
             it("TC-309: is flat at 0.99 px") {
-                checkAll(arbCurlRect()) { rect ->
+                checkAll(seeded(), arbCurlRect()) { rect ->
                     val corner = Vec(rect.right, rect.top)
 
                     CurlGeometry.of(CurlScene(rect, rect, corner, Vec(corner.x - 0.99f, corner.y))).isFlat shouldBe true
@@ -84,7 +85,7 @@ class CurlGeometryTest : DescribeSpec({
             }
 
             it("TC-309: is not flat at 1.01 px") {
-                checkAll(arbCurlRect()) { rect ->
+                checkAll(seeded(), arbCurlRect()) { rect ->
                     val corner = Vec(rect.right, rect.top)
 
                     CurlGeometry.of(CurlScene(rect, rect, corner, Vec(corner.x - 1.01f, corner.y))).isFlat shouldBe false

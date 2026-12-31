@@ -7,4 +7,5 @@ internal object BookDetailsTestTags {
 
     fun row(row: DetailRow) = "book-detail-details-row-${row.name}"
     fun value(row: DetailRow) = "book-detail-details-value-${row.name}"
+    fun toggle(row: DetailRow) = "book-detail-details-toggle-${row.name}"
 }

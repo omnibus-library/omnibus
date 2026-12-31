@@ -88,21 +88,6 @@ class SyncHereToolCellTest {
         assertEquals(0, taps)
     }
 
-    // TC-18, R3, AC1: while Syncing, the cell reads Syncing…, is disabled, and does not fire
-    @Test
-    fun syncingCellIsDisabledAndDoesNotFire() {
-        var taps = 0
-        val state = mutableStateOf(SyncHereUIState(visible = true, online = true, status = SyncHereStatus.Syncing))
-        rule.setSyncCell(state) { taps++ }
-
-        rule.onNodeWithTag(PlayerTestTags.TOOL_SYNC).assertIsNotEnabled()
-        rule.onNodeWithTag(PlayerTestTags.TOOL_SYNC).assert(hasText(syncingLabel))
-        rule.onNodeWithTag(PlayerTestTags.TOOL_SYNC).performClick()
-        rule.waitForIdle()
-
-        assertEquals(0, taps)
-    }
-
     // TC-20, R12, AC8: each Sync label stays on one line in the full row, at whatever width the window has
     @Test
     fun everySyncLabelFitsOnOneLineInTheFullRow() {

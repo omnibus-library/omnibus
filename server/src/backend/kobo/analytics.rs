@@ -10,7 +10,7 @@ use axum::{
     Json,
 };
 use omnibus_db as db;
-use omnibus_shared::{ProgressFormat, RatingUpdate, SessionReport};
+use omnibus_shared::{ProgressFormat, RatingUpdate, ReadOrigin, SessionReport};
 use serde::Deserialize;
 
 use super::extractor::KoboAuthUser;
@@ -154,13 +154,15 @@ async fn ingest_session(
         // A Kobo reports neither an offset nor a zone with its analytics
         // events, so the reader's own calendar is the only one available.
         time_zone: None,
+        read_client_id: None,
     };
     // Same validator the web/mobile session-report path runs — rejects a
     // pre-epoch device clock (`started_at < 0`) or an oversized `SecondsRead`
     // before the row reaches `reading_sessions`, where it would skew
     // aggregates indefinitely (see the validator's own doc comment).
     report.validate()?;
-    match db::progress::record_session(state.pool(), user_id, &report).await {
+    match db::progress::record_session_from(state.pool(), user_id, &report, ReadOrigin::Kobo).await
+    {
         Ok(_recorded) => Ok(()),
         Err(e) => Err(e.to_string()),
     }

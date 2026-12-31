@@ -10,8 +10,9 @@ use super::{book_id_by_uuid, seed_user};
 use crate::pool::init_db;
 use crate::sync::{sync_audiobooks, AudiobookSyncPlan};
 use crate::test_support::{
-    count_rows as count, indexed_audiobook, seed_synced_audiobook as seed_audiobook,
-    seed_synced_ebook as seed_ebook,
+    accent_of, book_accent, count_rows as count, indexed_audiobook,
+    seed_synced_audiobook as seed_audiobook, seed_synced_ebook as seed_ebook, solid_color_png,
+    CoversTempDir,
 };
 
 #[tokio::test]
@@ -403,6 +404,27 @@ async fn merge_books_adopts_source_cover_when_target_has_none() {
         .await
         .unwrap();
     assert_eq!(has_cover, 1);
+}
+
+#[tokio::test]
+async fn merge_books_takes_the_color_of_an_adopted_cover() {
+    let _covers = CoversTempDir::new("merge_adopt_accent");
+    let pool = init_db("sqlite::memory:").await.unwrap();
+    let target = seed_ebook(&pool, "A/Dracula.epub", "Dracula", "Bram Stoker").await;
+    let source = seed_audiobook(&pool, "B/Drakula.m4b", "Drakula", "Bram Stoker").await;
+    let source_id = book_id_by_uuid(&pool, &source).await;
+    sqlx::query("UPDATE books SET has_cover = 1 WHERE id = ?")
+        .bind(source_id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let red = solid_color_png(200, 60, 50, 64, 96);
+    crate::covers::write_cover_file(&source, "image/png", &red).unwrap();
+
+    merge_books(&pool, &source, &target, None).await.unwrap();
+
+    let target_id = book_id_by_uuid(&pool, &target).await;
+    assert_eq!(book_accent(&pool, target_id).await, Some(accent_of(&red)));
 }
 
 /// Merging a file-bearing book into a fileless check-in/wishlist target must

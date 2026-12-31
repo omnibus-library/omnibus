@@ -147,7 +147,7 @@ internal fun ChipEditSheetContent(
             placeholder = stringResource(if (isGenres) R.string.book_detail_chipedit_field_genres else R.string.book_detail_chipedit_field_tags),
             enabled = state.isOnline && !full,
             autoFocus = autoFocus,
-            onValueChange = { onEntryChange(it.take(MAX_CHIP_LENGTH)) },
+            onValueChange = onEntryChange,
             onDone = { if (typed.isNotEmpty()) onAdd(typed) },
             modifier = Modifier.padding(top = 14.dp),
         )
@@ -286,7 +286,7 @@ private fun CloseGlyph(color: Color) {
     }
 }
 
-/** The sheet's one-line field, styled like the app's other fields and capped at [MAX_CHIP_LENGTH]. */
+/** The sheet's one-line field, styled like the app's other fields. The editor caps what it holds. */
 @Composable
 private fun EntryField(
     text: String,

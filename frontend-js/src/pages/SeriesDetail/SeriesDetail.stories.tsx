@@ -192,6 +192,83 @@ export const Reading: Story = {
   },
 };
 
+export const TallyCountsADnfBook: Story = {
+  beforeEach({ msw }) {
+    msw.use(
+      ...serving({
+        ...SERIES,
+        books: BOOKS.slice(0, 3),
+        book_count: 3,
+        reading: [
+          aWireBookReading({
+            book_uuid: uuidOf(1),
+            status: "finished",
+            reading_status: "finished",
+            percent: 100,
+          }),
+          aWireBookReading({
+            book_uuid: uuidOf(2),
+            status: "unread",
+            reading_status: "dnf",
+            percent: 34,
+          }),
+        ],
+      }),
+    );
+  },
+  play: async ({ canvas }) => {
+    const strip = await canvas.findByTestId("series-reading");
+
+    await expect(strip).toHaveTextContent(
+      "1 finished0 reading1 DNF1 did not finish1 unread",
+    );
+    // Seen as "1 DNF", said in words.
+    await expect(within(strip).getByText("1 did not finish")).toHaveClass(
+      "sr-only",
+    );
+    await expect(
+      within(strip).getByText("DNF").closest("[aria-hidden]"),
+    ).toHaveAttribute("aria-hidden", "true");
+  },
+};
+
+export const RereadingPointsOnToTheNextBook: Story = {
+  beforeEach({ msw }) {
+    msw.use(
+      ...serving({
+        ...SERIES,
+        reading: [
+          aWireBookReading({
+            book_uuid: uuidOf(1),
+            status: "reading",
+            reading_status: "rereading",
+            percent: 12,
+            last_read_at: nowSecs() - DAY,
+          }),
+          ...[2, 3].map((n) =>
+            aWireBookReading({
+              book_uuid: uuidOf(n),
+              status: "finished",
+              reading_status: "finished",
+              percent: 100,
+              format: null,
+            }),
+          ),
+        ],
+      }),
+    );
+  },
+  play: async ({ canvas }) => {
+    const next = within(await canvas.findByTestId("series-next"));
+
+    await expect(
+      next.getByRole("link", { name: "Dune book 2" }),
+    ).toBeInTheDocument();
+    await expect(next.getByText("Up next · Book 2")).toBeInTheDocument();
+    await expect(canvas.queryByTestId("series-current")).toBeNull();
+  },
+};
+
 export const Fresh: Story = {
   play: async ({ canvas }) => {
     const next = within(await canvas.findByTestId("series-next"));

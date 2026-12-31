@@ -38,13 +38,14 @@ const refuse = (route: string, text: string) =>
     () => new HttpResponse(text, { status: 422 }),
   );
 
-export const ShowsTheFiveGroups: Story = {
+export const ShowsTheSixGroups: Story = {
   play: async ({ canvas }) => {
     for (const id of [
       "preferences-appearance",
       "preferences-library",
       "preferences-stats",
       "preferences-book-page",
+      "preferences-reader",
       "preferences-privacy",
     ]) {
       await expect(await canvas.findByTestId(id)).toBeVisible();
@@ -105,6 +106,52 @@ export const SavesShareStatsOff: Story = {
       ),
     );
     await expect(toggle).not.toBeChecked();
+  },
+};
+
+/** The Others' highlights choice. */
+const othersHighlights = (
+  canvas: Parameters<NonNullable<Story["play"]>>[0]["canvas"],
+) => within(canvas.getByRole("group", { name: "Others’ highlights" }));
+
+export const SavesWhoseHighlightsAreMarked: Story = {
+  play: async ({ canvas, userEvent }) => {
+    await canvas.findByTestId("preferences-reader");
+    const choice = othersHighlights(canvas);
+    await expect(
+      choice.getByRole("button", { name: "Everyone" }),
+    ).toHaveAttribute("aria-pressed", "true");
+    for (const name of ["None", "Book clubs"]) {
+      await userEvent.click(choice.getByRole("button", { name }));
+      await waitFor(() =>
+        expect(
+          canvas.getByTestId("others-highlights-status"),
+        ).toHaveTextContent("Saved"),
+      );
+      await expect(choice.getByRole("button", { name })).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
+    }
+  },
+};
+
+export const PutsBackARefusedChoiceOfWhose: Story = {
+  beforeEach({ msw }) {
+    msw.use(refuse("others-highlights", "not allowed"));
+  },
+  play: async ({ canvas, userEvent }) => {
+    await canvas.findByTestId("preferences-reader");
+    const choice = othersHighlights(canvas);
+    await userEvent.click(choice.getByRole("button", { name: "None" }));
+    await waitFor(() =>
+      expect(canvas.getByTestId("others-highlights-status")).toHaveTextContent(
+        "Couldn’t save: not allowed",
+      ),
+    );
+    await expect(
+      choice.getByRole("button", { name: "Everyone" }),
+    ).toHaveAttribute("aria-pressed", "true");
   },
 };
 

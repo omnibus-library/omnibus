@@ -99,8 +99,9 @@ pub(super) async fn get_authors(_user: AuthUser, State(state): State<AppState>) 
 
 /// List your progress through each author
 ///
-/// For each author whose books you have opened or marked: how many you have finished, how
-/// many you are reading, and when you last read one. Authors you haven't started are left
+/// For each author whose books you have opened or marked: how many you have finished
+/// (rereads included), how many you are reading, how many you did not finish, and when you
+/// last read one. Authors you haven't started are left
 /// out.
 #[utoipa::path(
     get,

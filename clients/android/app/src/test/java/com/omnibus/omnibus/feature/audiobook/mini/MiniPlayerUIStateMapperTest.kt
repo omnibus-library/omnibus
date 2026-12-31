@@ -5,15 +5,14 @@ import com.omnibus.omnibus.data.audiobook.playback.chapters
 import com.omnibus.omnibus.data.audiobook.playback.playbackState
 import com.omnibus.omnibus.data.audiobook.playback.randomPlaybackState
 import com.omnibus.omnibus.data.audiobook.playback.randomPlayingBook
-import com.omnibus.omnibus.testing.TEST_SEED
 import com.omnibus.omnibus.testing.randomString
+import com.omnibus.omnibus.testing.seeded
 import com.omnibus.omnibus.ui.components.CoverIdentity
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.property.Arb
 import io.kotest.property.Exhaustive
-import io.kotest.property.PropTestConfig
 import io.kotest.property.arbitrary.double
 import io.kotest.property.checkAll
 import io.kotest.property.exhaustive.of
@@ -135,7 +134,7 @@ class MiniPlayerUIStateMapperTest : DescribeSpec({
     describe("the percent listened") {
         // #286 TC-5 (R12)
         it("#286 TC-5: rounds the whole-book fraction down, so 99.99% shows 99") {
-            checkAll(PropTestConfig(seed = TEST_SEED), Arb.double(60.0, 100_000.0, includeNaNs = false)) { duration ->
+            checkAll(seeded(), Arb.double(60.0, 100_000.0, includeNaNs = false)) { duration ->
                 val state = loadedState().copy(positionSeconds = duration * 0.9999, durationSeconds = duration)
 
                 miniPlayerUIState(state, stopping = null).percentListened shouldBe 99
@@ -144,7 +143,7 @@ class MiniPlayerUIStateMapperTest : DescribeSpec({
 
         // #286 TC-5 (R12)
         it("#286 TC-5: is 0 at the start of the book") {
-            checkAll(PropTestConfig(seed = TEST_SEED), Arb.double(60.0, 100_000.0, includeNaNs = false)) { duration ->
+            checkAll(seeded(), Arb.double(60.0, 100_000.0, includeNaNs = false)) { duration ->
                 val state = loadedState().copy(positionSeconds = 0.0, durationSeconds = duration)
 
                 miniPlayerUIState(state, stopping = null).percentListened shouldBe 0
@@ -154,7 +153,7 @@ class MiniPlayerUIStateMapperTest : DescribeSpec({
         // #286 TC-5 (R12)
         it("#286 TC-5: is 100 at the end of the book, exactly or past it") {
             checkAll(
-                PropTestConfig(seed = TEST_SEED),
+                seeded(),
                 Arb.double(60.0, 100_000.0, includeNaNs = false),
                 Arb.double(1.0, 2.0, includeNaNs = false),
             ) { duration, factor ->
@@ -166,7 +165,7 @@ class MiniPlayerUIStateMapperTest : DescribeSpec({
 
         // #286 TC-5 (R12)
         it("#286 TC-5: is 0 for a negative position") {
-            checkAll(PropTestConfig(seed = TEST_SEED), Arb.double(60.0, 100_000.0, includeNaNs = false)) { duration ->
+            checkAll(seeded(), Arb.double(60.0, 100_000.0, includeNaNs = false)) { duration ->
                 val state = loadedState().copy(positionSeconds = -duration, durationSeconds = duration)
 
                 miniPlayerUIState(state, stopping = null).percentListened shouldBe 0

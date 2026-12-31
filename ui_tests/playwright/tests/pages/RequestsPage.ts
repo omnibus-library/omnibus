@@ -23,12 +23,13 @@ export class RequestsPage extends BasePage {
   /** Who asked for the selected book's request, and when. */
   readonly paneRequester: Locator;
   readonly paneCancelButton: Locator;
+  /** The Undo on the toast a cancel raises. */
+  readonly undoButton: Locator;
   readonly looking: Locator;
   readonly versions: Locator;
   /** The Choose buttons on the versions, none for a reader who can't pick versions. */
-  readonly chooseButtons: Locator;
   /** The line a reader who can't pick versions sees in place of the Choose buttons. */
-  readonly waitingForChooser: Locator;
+  readonly waitingForAdmin: Locator;
   readonly bestMatchBadges: Locator;
   readonly chosen: Locator;
   /** The download's percent, once the client has reported. */
@@ -56,11 +57,11 @@ export class RequestsPage extends BasePage {
     this.paneState = this.paneLane.getByTestId("request-state");
     this.paneRequester = this.paneLane.getByTestId("request-requester");
     this.paneCancelButton = this.paneLane.getByTestId("request-cancel");
+    this.undoButton = page.getByRole("button", { name: "Undo" });
     this.looking = this.paneLane.getByTestId("request-looking");
     this.versions = this.paneLane.getByTestId("request-version");
-    this.chooseButtons = this.versions.getByTestId("request-choose");
-    this.waitingForChooser = this.paneLane.getByTestId(
-      "request-waiting-for-chooser",
+    this.waitingForAdmin = this.paneLane.getByTestId(
+      "request-waiting-for-admin",
     );
     this.bestMatchBadges = this.paneLane.getByTestId("request-best-match");
     this.chosen = this.paneLane.getByTestId("request-chosen");

@@ -108,6 +108,11 @@ const SETTINGS_INDEX: readonly SettingsEntry[] = [
     PROFILE,
   ),
   entry(
+    "Delete account",
+    ["delete account", "remove account", "close account"],
+    PROFILE,
+  ),
+  entry(
     "Theme",
     ["dark mode", "light mode", "sepia", "black", "appearance"],
     PREFERENCES,
@@ -121,6 +126,11 @@ const SETTINGS_INDEX: readonly SettingsEntry[] = [
   entry(
     "Book page scroll stops",
     ["scroll", "book details", "layout"],
+    PREFERENCES,
+  ),
+  entry(
+    "Others’ highlights",
+    ["reader", "shared highlights", "book clubs", "dotted line"],
     PREFERENCES,
   ),
   entry(
@@ -182,6 +192,7 @@ const SETTINGS_INDEX: readonly SettingsEntry[] = [
     ["public url", "address", "domain", "links"],
     GENERAL,
   ),
+  entry("Book clubs", ["clubs", "reading group", "club"], SHARING),
   entry(
     "Public reviews",
     ["share", "sharing", "review links", "public link"],

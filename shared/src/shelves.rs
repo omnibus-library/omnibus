@@ -73,8 +73,9 @@ pub enum RuleField {
     Author,
     Series,
     Rating,
-    /// The shelf owner's read status: `unread`, `reading` or `finished`. A book the
-    /// owner never marked counts as `unread`.
+    /// The shelf owner's reading status: `unread`, `want_to_read`, `reading`,
+    /// `rereading`, `finished` or `dnf`. A book the owner never touched counts as
+    /// `unread`.
     Status,
     Format,
     Year,
@@ -168,7 +169,7 @@ impl RuleField {
         let ok: &[RuleOp] = match self {
             Tag | Genre | Author | Series => &[Is, IsNot, Contains, StartsWith],
             Rating => &[Is, Gte],
-            Status => &[Is],
+            Status => &[Is, IsNot],
             Format => &[Includes, Contains, StartsWith],
             Year => &[Is, Gte],
             DateAdded | DateUpdated => &[InLast, Between, Before, After],
@@ -198,7 +199,9 @@ impl RuleField {
 ///   `starts_with`.
 /// - `rating`: a star rating from 0.5 to 5, with `is` or `gte`.
 /// - `year`: a year, with `is` or `gte`.
-/// - `status`: `unread`, `reading` or `finished`, with `is`.
+/// - `status`: `unread`, `want_to_read`, `reading`, `rereading`, `finished` or `dnf`,
+///   with `is` or `is_not`. `unread` matches books the owner never touched, and never
+///   Want to read or DNF ones; `is_not finished` keeps Rereading books.
 /// - `date_added`, `date_updated`: a window such as `30d`, `2w`, `3m` or `1y` with
 ///   `in_last`, a `START..END` range of `YYYY-MM-DD` dates with `between`, or one
 ///   `YYYY-MM-DD` date with `before` or `after`.
@@ -214,7 +217,7 @@ pub struct ShelfRule {
 }
 
 impl ShelfRule {
-    /// Reject an op the field doesn't accept or an empty value.
+    /// Reject an op the field doesn't accept, an empty value or an unknown status.
     pub fn validate(&self) -> Result<(), String> {
         if !self.field.accepts(self.op) {
             return Err(format!(
@@ -230,6 +233,12 @@ impl ShelfRule {
             return Err(format!(
                 "condition value must be ≤ {SHELF_RULE_VALUE_MAX_LEN} characters"
             ));
+        }
+        // Caught at save, not when the shelf is next read and its SQL fails to build.
+        if self.field == RuleField::Status
+            && crate::ReadingStatus::from_str(self.value.trim()).is_none()
+        {
+            return Err(format!("unknown reading status {:?}", self.value.trim()));
         }
         Ok(())
     }

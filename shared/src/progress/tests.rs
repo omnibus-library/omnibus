@@ -35,6 +35,7 @@ fn progress_update_rejects_cross_format_audio_field_on_epub() {
         kobo_location: None,
         book_file_id: None,
         client_updated_at: None,
+        read_client_id: None,
     };
     let err = u
         .validate()
@@ -53,6 +54,7 @@ fn progress_update_rejects_cross_format_cfi_on_audio() {
         kobo_location: None,
         book_file_id: None,
         client_updated_at: None,
+        read_client_id: None,
     };
     let err = u
         .validate()
@@ -71,6 +73,7 @@ fn progress_update_rejects_overlong_epub_cfi() {
         kobo_location: None,
         book_file_id: None,
         client_updated_at: None,
+        read_client_id: None,
     };
     let err = u
         .validate()
@@ -91,6 +94,7 @@ fn progress_update_accepts_epub_cfi_at_cap() {
         kobo_location: None,
         book_file_id: None,
         client_updated_at: None,
+        read_client_id: None,
     };
     assert!(u.validate().is_ok());
 }
@@ -106,6 +110,7 @@ fn progress_update_rejects_negative_client_updated_at() {
         kobo_location: None,
         book_file_id: None,
         client_updated_at: Some(-1),
+        read_client_id: None,
     };
     let err = u
         .validate()
@@ -124,6 +129,7 @@ fn progress_update_accepts_missing_client_updated_at() {
         kobo_location: None,
         book_file_id: None,
         client_updated_at: None,
+        read_client_id: None,
     };
     assert!(u.validate().is_ok(), "older clients must still validate");
 }
@@ -141,6 +147,7 @@ fn progress_update_accepts_percent_without_a_cfi_for_epub() {
         kobo_location: Some(r#"{"Type":"KoboSpan","Value":"kobo.9.1"}"#.into()),
         client_updated_at: None,
         book_file_id: None,
+        read_client_id: None,
     };
     assert!(u.validate().is_ok(), "percent alone must satisfy epub");
 }
@@ -156,6 +163,7 @@ fn progress_update_rejects_epub_with_neither_cfi_nor_percent() {
         kobo_location: None,
         client_updated_at: None,
         book_file_id: None,
+        read_client_id: None,
     };
     let err = u
         .validate()
@@ -176,6 +184,7 @@ fn progress_update_rejects_a_blank_cfi_with_no_percent() {
         kobo_location: None,
         client_updated_at: None,
         book_file_id: None,
+        read_client_id: None,
     };
     assert!(
         u.validate().is_err(),
@@ -197,6 +206,7 @@ fn progress_update_rejects_a_blank_cfi_even_alongside_a_percent() {
         kobo_location: None,
         client_updated_at: None,
         book_file_id: None,
+        read_client_id: None,
     };
     let err = u.validate().expect_err("blank cfi must be rejected");
     assert!(err.contains("epub_cfi"), "got: {err}");
@@ -214,6 +224,7 @@ fn progress_update_rejects_out_of_range_percent() {
             kobo_location: None,
             client_updated_at: None,
             book_file_id: None,
+            read_client_id: None,
         };
         let err = u.validate().expect_err("out-of-range percent must reject");
         assert!(err.contains("progress_percent"), "pct={pct} got: {err}");
@@ -232,6 +243,7 @@ fn progress_update_accepts_percent_at_both_bounds() {
             kobo_location: None,
             client_updated_at: None,
             book_file_id: None,
+            read_client_id: None,
         };
         assert!(u.validate().is_ok(), "pct={pct} must be accepted");
     }
@@ -249,6 +261,7 @@ fn progress_update_rejects_kobo_fields_on_audio() {
         kobo_location: None,
         client_updated_at: None,
         book_file_id: None,
+        read_client_id: None,
     };
     let with_pct = ProgressUpdate {
         progress_percent: Some(50),
@@ -295,6 +308,7 @@ fn progress_update_rejects_non_positive_book_file_id() {
             client_updated_at: None,
             progress_percent: None,
             kobo_location: None,
+            read_client_id: None,
         };
         let err = u
             .validate()
@@ -314,6 +328,7 @@ fn progress_update_accepts_a_book_file_id() {
         client_updated_at: None,
         progress_percent: None,
         kobo_location: None,
+        read_client_id: None,
     };
     assert!(u.validate().is_ok());
 }
@@ -330,6 +345,7 @@ fn session_report_rejects_inverted_time_range() {
         client_id: None,
         utc_offset_minutes: None,
         time_zone: None,
+        read_client_id: None,
     };
     let err = r.validate().expect_err("ended < started must be rejected");
     assert!(err.contains("ended_at"), "got: {err}");
@@ -347,6 +363,7 @@ fn session_report_rejects_negative_progress_units() {
         client_id: None,
         utc_offset_minutes: None,
         time_zone: None,
+        read_client_id: None,
     };
     let err = r
         .validate()
@@ -366,6 +383,7 @@ fn session_report_rejects_blank_client_id() {
         client_id: Some("   ".into()),
         utc_offset_minutes: None,
         time_zone: None,
+        read_client_id: None,
     };
     let err = r.validate().expect_err("a blank handle must be rejected");
     assert!(err.contains("client_id"), "got: {err}");
@@ -383,6 +401,7 @@ fn session_report_rejects_overlong_client_id() {
         client_id: Some("a".repeat(SessionReport::CLIENT_ID_MAX_LEN + 1)),
         utc_offset_minutes: None,
         time_zone: None,
+        read_client_id: None,
     };
     let err = r
         .validate()
@@ -404,6 +423,7 @@ fn session_report_accepts_a_client_id_at_the_cap() {
         client_id: Some("é".repeat(SessionReport::CLIENT_ID_MAX_LEN)),
         utc_offset_minutes: None,
         time_zone: None,
+        read_client_id: None,
     };
     assert!(r.validate().is_ok());
 }
@@ -421,6 +441,7 @@ fn session_report_accepts_a_missing_client_id() {
         client_id: None,
         utc_offset_minutes: None,
         time_zone: None,
+        read_client_id: None,
     };
     assert!(r.validate().is_ok());
 }
@@ -453,6 +474,7 @@ fn session_report_rejects_an_out_of_range_utc_offset() {
         client_id: None,
         utc_offset_minutes: Some(SessionReport::UTC_OFFSET_MAX_MINUTES + 1),
         time_zone: None,
+        read_client_id: None,
     };
     let err = r
         .validate()
@@ -478,6 +500,7 @@ fn session_report_accepts_the_real_span_of_utc_offsets() {
             client_id: None,
             utc_offset_minutes: Some(offset),
             time_zone: None,
+            read_client_id: None,
         };
         assert!(r.validate().is_ok(), "offset {offset} must be accepted");
     }

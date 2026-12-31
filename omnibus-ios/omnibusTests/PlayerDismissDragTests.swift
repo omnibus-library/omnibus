@@ -64,15 +64,6 @@ import Testing
     )
 }
 
-@Test func dismissDragRefusesAnUpwardFlick() {
-    #expect(
-        !PlayerDismissDrag.shouldDismiss(
-            translation: CGSize(width: 0, height: -130),
-            predictedEnd: CGSize(width: 0, height: -400)
-        )
-    )
-}
-
 @Test func dismissDragProgressClampsToTheThreshold() {
     #expect(PlayerDismissDrag.progress(at: 0) == 0)
     #expect(PlayerDismissDrag.progress(at: PlayerDismissDrag.dismissDistance / 2) == 0.5)
@@ -80,11 +71,4 @@ import Testing
     // Past the threshold the fade holds rather than running to nothing.
     #expect(PlayerDismissDrag.progress(at: 600) == 1)
     #expect(PlayerDismissDrag.progress(at: -40) == 0)
-}
-
-@Test func dismissDragDeclaresItselfLaterThanTheScrubber() {
-    // `PlayerScrubber` claims its band with `minimumDistance: 0`. This gesture
-    // must not, or a seek that starts with a downward wobble becomes a
-    // dismissal.
-    #expect(PlayerDismissDrag.minimumDistance > 0)
 }

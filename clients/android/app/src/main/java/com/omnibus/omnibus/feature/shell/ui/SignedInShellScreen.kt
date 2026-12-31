@@ -12,6 +12,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
@@ -31,11 +32,16 @@ import com.omnibus.omnibus.feature.audiobook.mini.shellHidesMiniPlayer
 import com.omnibus.omnibus.feature.bookdetail.BookDetailDestination
 import com.omnibus.omnibus.feature.bookdetail.PlaceholderTitles
 import com.omnibus.omnibus.feature.bookdetail.dispatch
+import com.omnibus.omnibus.feature.bookdetail.reviews.all.HouseholdReviewsRoute
+import com.omnibus.omnibus.feature.bookdetail.reviews.all.HouseholdReviewsScreen
 import com.omnibus.omnibus.feature.bookdetail.stub.BookDetailPlaceholderRoute
 import com.omnibus.omnibus.feature.bookdetail.stub.BookDetailPlaceholderScreen
 import com.omnibus.omnibus.feature.bookdetail.transition.ProvideBookCoverTransition
 import com.omnibus.omnibus.feature.bookdetail.ui.BookDetailRoute
 import com.omnibus.omnibus.feature.bookdetail.ui.BookDetailScreen
+import com.omnibus.omnibus.data.library.LibrarySortPreference
+import com.omnibus.omnibus.feature.home.HomeIntents
+import com.omnibus.omnibus.feature.home.HomeScreen
 import com.omnibus.omnibus.feature.libraries.manage.LibraryDetailRoute
 import com.omnibus.omnibus.feature.libraries.manage.LibraryDetailScreen
 import com.omnibus.omnibus.feature.libraries.manage.ManageLibrariesRoute
@@ -57,6 +63,7 @@ import com.omnibus.omnibus.feature.shelves.detail.ShelfDetailRoute
 import com.omnibus.omnibus.feature.shelves.detail.ui.ShelfDetailScreen
 import com.omnibus.omnibus.feature.shelves.ui.ShelvesRoute
 import com.omnibus.omnibus.feature.shelves.ui.ShelvesScreen
+import com.omnibus.omnibus.feature.shell.HomeRoot
 import com.omnibus.omnibus.feature.shell.LibraryRoot
 import com.omnibus.omnibus.feature.shell.SearchRoot
 import com.omnibus.omnibus.feature.shell.ShellNavigationLayout
@@ -85,6 +92,9 @@ data object SignedInShellRoute : NavKey
  * @param onOpenPlayer opens the player on the root stack, over the shell and its tab bar, at the given file and position
  *   (or the saved ones when they are null). Book Detail reaches it through `BookDetailDestination.Player`; the Continue
  *   card through the Library.
+ * @param notice a finished sentence the tab the shell opens on tells the reader once, such as that an account was deleted.
+ *   That is Home.
+ * @param onNoticeShown called once that tab has shown [notice], so the caller clears it.
  */
 @Composable
 fun SignedInShellScreen(
@@ -97,6 +107,9 @@ fun SignedInShellScreen(
     onSwitchLibrary: (libraryId: String) -> Unit = {},
     onAddLibrary: () -> Unit = {},
     onRemoveActiveLibrary: (libraryId: String) -> Unit = {}, // #374
+    onDeleteActiveAccount: (libraryId: String) -> Unit = {},
+    notice: String? = null,
+    onNoticeShown: () -> Unit = {},
 ) {
     val navigator = rememberShellNavigator()
     val activity = LocalActivity.current
@@ -113,6 +126,9 @@ fun SignedInShellScreen(
         onSwitchLibrary = onSwitchLibrary,
         onAddLibrary = onAddLibrary,
         onRemoveActiveLibrary = onRemoveActiveLibrary, // #374
+        onDeleteActiveAccount = onDeleteActiveAccount,
+        notice = notice,
+        onNoticeShown = onNoticeShown,
         modifier = modifier,
     )
 }
@@ -121,7 +137,7 @@ fun SignedInShellScreen(
 @Composable
 internal fun rememberShellNavigator(): ShellNavigator {
     val stacks = ShellTab.entries.associateWith { rememberNavBackStack(it.root) }
-    val selectedTab = rememberSaveable { mutableStateOf(ShellTab.Start) }
+    val selectedTab = rememberSaveable { mutableStateOf(ShellTab.Bar.first()) }
     return remember(stacks) { ShellNavigator(stacks, selectedTab) }
 }
 
@@ -137,9 +153,12 @@ private fun SignedInShellContent(
     onSwitchLibrary: (libraryId: String) -> Unit,
     onAddLibrary: () -> Unit,
     onRemoveActiveLibrary: (libraryId: String) -> Unit, // #374
+    onDeleteActiveAccount: (libraryId: String) -> Unit,
+    notice: String?,
+    onNoticeShown: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val tabBarItems = ShellTab.entries.map {
+    val tabBarItems = ShellTab.Bar.map {
         OmnibusTabBarItem(stringResource(it.label), it.icon, it.selectedIcon)
     }
     val uriHandler = LocalUriHandler.current
@@ -148,6 +167,14 @@ private fun SignedInShellContent(
         settings = stringResource(R.string.book_detail_placeholder_settings),
     )
     val addBooksTitle = stringResource(R.string.shelf_detail_add_books)
+    // Clubs, Wishlist and Series have no list screen here yet, so Home's links to them open the stand-in the other unbuilt destinations use.
+    val clubsTitle = stringResource(R.string.home_widget_clubs)
+    val wishlistTitle = stringResource(R.string.home_widget_wishlist)
+    val seriesTitle = stringResource(R.string.home_widget_series)
+    // The sort a Library widget asked the Library tab to open in, held until the Library applies it once.
+    var requestedSort by remember { mutableStateOf<LibrarySortPreference?>(null) }
+    // Home's Search shortcut asks the Search tab to focus its field, once.
+    var focusSearch by remember { mutableStateOf(false) }
     // [asking] is the entry's own key: the tab is resolved when the link is tapped, not when the entry composed.
     val openDestination: (BookDetailDestination, NavKey) -> Unit = { destination, asking ->
         destination.dispatch(
@@ -167,8 +194,8 @@ private fun SignedInShellContent(
     }
 
     val navigationLayout = rememberShellNavigationLayout()
-    val selectedIndex = ShellTab.entries.indexOf(navigator.selected)
-    val onSelect: (Int) -> Unit = { navigator.select(ShellTab.entries[it]) }
+    val selectedIndex = ShellTab.Bar.indexOf(navigator.selected)
+    val onSelect: (Int) -> Unit = { navigator.select(ShellTab.Bar[it]) }
     // The mini player is hidden on Book Detail (P-MINI-1).
     val showsMiniPlayer = !shellHidesMiniPlayer(navigator.backStack.lastOrNull())
     // The shell owns the mini player's state above the layout switch, so the bar and the rail share one instance (#286 R17).
@@ -219,6 +246,38 @@ private fun SignedInShellContent(
                         rememberViewModelStoreNavEntryDecorator(),
                     ),
                     entryProvider = entryProvider {
+                        entry<HomeRoot> {
+                            ShellPaddedEntry {
+                                HomeScreen(
+                                    HomeIntents(
+                                        onOpenReader = { onOpenReader(it, null) },
+                                        onOpenPlayer = { uuid, fileId -> onOpenPlayer(uuid, fileId, null) },
+                                        onOpenBook = { navigator.navigateTo(BookDetailRoute(it), ShellTab.Home) },
+                                        onOpenLibrary = { navigator.openAtRoot(ShellTab.Library) },
+                                        onOpenLibrarySorted = {
+                                            requestedSort = it
+                                            navigator.openAtRoot(ShellTab.Library)
+                                        },
+                                        onOpenRequests = { navigator.navigateTo(RequestsRoute, ShellTab.Home) },
+                                        onOpenRequest = { navigator.navigateTo(BookRequestRoute(it), ShellTab.Home) },
+                                        onOpenClubs = { navigator.navigateTo(BookDetailPlaceholderRoute(clubsTitle), ShellTab.Home) },
+                                        onOpenStats = { navigator.navigateTo(StatsRoot, ShellTab.Home) },
+                                        onOpenShelves = { navigator.navigateTo(ShelvesRoute, ShellTab.Home) },
+                                        onOpenShelf = { navigator.navigateTo(ShelfDetailRoute(it), ShellTab.Home) },
+                                        onOpenWishlist = { navigator.navigateTo(BookDetailPlaceholderRoute(wishlistTitle), ShellTab.Home) },
+                                        onOpenSeriesList = { navigator.navigateTo(BookDetailPlaceholderRoute(seriesTitle), ShellTab.Home) },
+                                        onOpenSeries = { id, name -> navigator.navigateTo(SeriesDetailsRoute(id, name), ShellTab.Home) },
+                                        onOpenSearch = {
+                                            focusSearch = true
+                                            navigator.openAtRoot(ShellTab.Search)
+                                        },
+                                        onOpenScanner = onOpenScanner,
+                                    ),
+                                    notice = notice,
+                                    onNoticeShown = onNoticeShown,
+                                )
+                            }
+                        }
                         // The Library fills the window and reads the insets itself, so it takes no wrapper.
                         entry<LibraryRoot> {
                             LibraryScreen(
@@ -229,6 +288,10 @@ private fun SignedInShellContent(
                                 onOpenShelves = { navigator.navigateTo(ShelvesRoute, ShellTab.Library) },
                                 onOpenShelf = { navigator.navigateTo(ShelfDetailRoute(it), ShellTab.Library) },
                                 onOpenScanner = onOpenScanner,
+                                notice = notice,
+                                onNoticeShown = onNoticeShown,
+                                requestedSort = requestedSort,
+                                onRequestedSortApplied = { requestedSort = null },
                             )
                         }
                         entry<BookDetailRoute> { key ->
@@ -285,11 +348,21 @@ private fun SignedInShellContent(
                                 )
                             }
                         }
+                        entry<HouseholdReviewsRoute> { key ->
+                            ShellUnderStatusBarEntry {
+                                HouseholdReviewsScreen(
+                                    uuid = key.uuid,
+                                    onBack = { navigator.back(navigator.ownerOf(key)) },
+                                )
+                            }
+                        }
                         entry<SearchRoot> {
                             ShellPaddedEntry {
                                 SearchScreen(
                                     resetKey = navigator.reselections(ShellTab.Search),
                                     onOpen = { openFromSearch(it, SearchRoot) },
+                                    focusField = focusSearch,
+                                    onFieldFocused = { focusSearch = false },
                                 )
                             }
                         }
@@ -313,13 +386,16 @@ private fun SignedInShellContent(
                         }
                         entry<StatsRoot> {
                             ShellPaddedEntry {
-                                StatsScreen(onOpenBook = { navigator.navigateTo(BookDetailRoute(it), ShellTab.Stats) })
+                                StatsScreen(
+                                    onOpenBook = { navigator.navigateTo(BookDetailRoute(it), navigator.ownerOf(StatsRoot)) },
+                                )
                             }
                         }
                         entry<YouRoot> {
                             ShellPaddedEntry {
                                 YouScreen(
                                     onOpenRequests = { navigator.navigateTo(RequestsRoute, ShellTab.You) },
+                                    onOpenStats = { navigator.navigateTo(StatsRoot, ShellTab.You) },
                                     onOpenManageLibraries = { navigator.navigateTo(ManageLibrariesRoute, ShellTab.You) },
                                     onSwitchTo = onSwitchLibrary,
                                     onAddLibrary = onAddLibrary,
@@ -351,6 +427,7 @@ private fun SignedInShellContent(
                                     libraryId = key.libraryId,
                                     onBack = { navigator.back(navigator.ownerOf(key)) },
                                     onRemoveActiveLibrary = onRemoveActiveLibrary, // #374
+                                    onDeleteActiveAccount = onDeleteActiveAccount,
                                 )
                             }
                         }

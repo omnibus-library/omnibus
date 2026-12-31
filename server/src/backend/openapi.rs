@@ -7,7 +7,7 @@
 //! `just openapi-gen` writes the result, and a test fails while the committed file is
 //! stale. Kobo and OPDS are left out: their clients fix those formats.
 
-use omnibus_shared::{SortDir, SortKey, SpoilerFilter};
+use omnibus_shared::{RequestScope, SortDir, SortKey, SpoilerFilter};
 use utoipa::{
     openapi::{
         security::{ApiKey, ApiKeyValue, HttpAuthScheme, HttpBuilder, SecurityScheme},
@@ -29,7 +29,7 @@ use utoipa::{
     )),
     modifiers(&SecuritySchemes),
     // Types that only query parameters reference, which utoipa doesn't collect itself.
-    components(schemas(SortDir, SortKey, SpoilerFilter)),
+    components(schemas(RequestScope, SortDir, SortKey, SpoilerFilter)),
     security(("bearer" = []), ("session_cookie" = [])),
     tags(
         (name = "Auth", description = "Sign in and out, sessions, and API tokens."),
@@ -47,6 +47,7 @@ use utoipa::{
         (name = "Read status", description = "Whether you have read a book, and when."),
         (name = "Stats", description = "Reading statistics and goals: yours, and those other readers share."),
         (name = "Shelves", description = "Shelves you fill by hand, and smart shelves that fill themselves from a rule."),
+        (name = "Clubs", description = "Book clubs: small groups reading one book together, their members and invitations."),
         (name = "Physical books", description = "The physical collection: ISBN check-in, copies, and the wishlist."),
         (name = "Requests", description = "Asking for a digital format of a book, and choosing which version found to fetch."),
         (name = "Discovery", description = "Authors, series, tags and genres."),

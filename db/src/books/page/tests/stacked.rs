@@ -507,3 +507,50 @@ async fn list_books_page_stacked_surfaces_a_db_error_when_the_pool_is_closed() {
 
     assert!(matches!(result, Err(crate::books::BooksError::Db(_))));
 }
+
+#[tokio::test]
+async fn member_states_treat_rereading_as_finished_and_dnf_as_neither() {
+    let pool = init_db("sqlite::memory:").await.unwrap();
+    let lib = insert_lib(&pool, "/lib").await;
+    let one = series_book(&pool, lib, "Saga One", Some("Saga"), Some(1.0)).await;
+    let two = series_book(&pool, lib, "Saga Two", Some("Saga"), Some(2.0)).await;
+    let (one_uuid, two_uuid) = (uuid_of(&pool, one).await, uuid_of(&pool, two).await);
+    let viewer = seed_user(&pool, "viewer").await;
+    for (uuid, status) in [(&one_uuid, "rereading"), (&two_uuid, "dnf")] {
+        sqlx::query("INSERT INTO book_read_status (user_id, book_uuid, status) VALUES (?, ?, ?)")
+            .bind(viewer)
+            .bind(uuid)
+            .bind(status)
+            .execute(&pool)
+            .await
+            .unwrap();
+    }
+
+    let page = list_books_page_stacked(
+        &pool,
+        &["/lib"],
+        SortKey::Title,
+        SortDir::Asc,
+        &ViewFilters::default(),
+        Viewer {
+            user_id: viewer,
+            ..Viewer::default()
+        },
+        &[],
+        None,
+        50,
+        Projection::Full,
+    )
+    .await
+    .unwrap();
+
+    let flags = |uuid: &str| {
+        page.stacks[0]
+            .states
+            .iter()
+            .find(|s| s.uuid == uuid)
+            .map_or((false, false), |s| (s.started, s.finished))
+    };
+    assert_eq!(flags(&one_uuid), (true, true));
+    assert_eq!(flags(&two_uuid), (false, false));
+}

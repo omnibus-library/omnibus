@@ -3,6 +3,7 @@ package com.omnibus.omnibus.data.reader
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Bitmap
+import android.net.Uri
 import android.webkit.ConsoleMessage
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
@@ -17,8 +18,8 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
-import org.junit.Before
 import org.junit.Test
 
 class ReaderAssetLoaderTest {
@@ -28,17 +29,19 @@ class ReaderAssetLoaderTest {
     private val consoleErrors = mutableListOf<String>()
     private val requestedBooks = mutableListOf<String>()
     private val bookResult: BookFileResult = BookFileResult.Opened(ByteArrayInputStream("epub-bytes".toByteArray()), 10)
-    private lateinit var webView: WebView
-
-    @SuppressLint("SetJavaScriptEnabled")
-    @Before
-    fun loadReaderPage() {
-        val source = BookFileSource { uuid ->
+    private val loader = ReaderAssetLoaderFactory(
+        context,
+        Dispatchers.Unconfined,
+        BookFileSource { uuid ->
             requestedBooks += uuid
             bookResult
-        }
-        val loader = ReaderAssetLoaderFactory(context, Dispatchers.Unconfined, source)
-            .create {}
+        },
+    ).create {}
+    private var webView: WebView? = null
+
+    /** Loads reader.html through the loader in a real WebView; only the page-load test needs one. */
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun loadReaderPage() {
         val pageFinished = CountDownLatch(1)
         instrumentation.runOnMainSync {
             webView = WebView(context).apply {
@@ -71,11 +74,13 @@ class ReaderAssetLoaderTest {
 
     @After
     fun destroyWebView() {
-        instrumentation.runOnMainSync { webView.destroy() }
+        instrumentation.runOnMainSync { webView?.destroy() }
     }
 
     @Test
     fun tc214_readerPageLoadsItsScriptsAndDefinesOmnibusReader() {
+        loadReaderPage()
+
         assertEquals("\"function\"", evaluate("typeof window.OmnibusReader.init"))
         assertEquals("\"function\"", evaluate("typeof window.JSZip"))
         assertEquals("\"function\"", evaluate("typeof window.ePub"))
@@ -84,58 +89,39 @@ class ReaderAssetLoaderTest {
 
     @Test
     fun tc216_anUnknownReaderFileIsAnswered404NotLeftToTheNetwork() {
-        val status = evaluate(
-            "fetch('/reader/missing.js').then(function (r) { window.__status = r.status; })" +
-                ".catch(function () { window.__status = -1; }); 0",
-        )
-        assertEquals("0", status)
-        waitFor("window.__status !== undefined")
-        assertEquals("404", evaluate("String(window.__status)").trim('"'))
+        val response = loader.shouldInterceptRequest(Uri.parse("${ReaderAssets.ORIGIN}/reader/missing.js"))
+
+        assertNotNull("the loader should answer rather than fall through to the network", response)
+        assertEquals(404, response!!.statusCode)
     }
 
     @Test
     fun tc217_bookPathServesTheBookBytesAsEpub() {
-        val body = fetchStatusAndBody("/book/abc-123.epub")
+        val response = loader.shouldInterceptRequest(Uri.parse(ReaderAssets.bookUrl("abc-123")))
 
-        assertEquals("200:epub-bytes", body)
+        assertEquals(200, response?.statusCode)
+        assertEquals("epub-bytes", response?.data?.bufferedReader()?.readText())
         assertEquals(listOf("abc-123"), requestedBooks)
     }
 
     @Test
     fun tc219_bookPathRefusesAnythingThatIsNotAUuidDotEpub() {
-        assertEquals("404:", fetchStatusAndBody("/book/..%2Fsecret"))
-        assertEquals(emptyList<String>(), requestedBooks)
-    }
+        val response = loader.shouldInterceptRequest(Uri.parse("${ReaderAssets.ORIGIN}/book/..%2Fsecret"))
 
-    private fun fetchStatusAndBody(path: String): String {
-        evaluate(
-            "window.__result = undefined;" +
-                "fetch('$path').then(function (r) { return r.text().then(function (t) {" +
-                "window.__result = r.status + ':' + t; }); })" +
-                ".catch(function () { window.__result = 'failed'; }); 0",
-        )
-        waitFor("window.__result !== undefined")
-        return evaluate("window.__result").trim('"')
+        assertEquals(404, response?.statusCode)
+        assertEquals(emptyList<String>(), requestedBooks)
     }
 
     private fun evaluate(script: String): String {
         val result = arrayOfNulls<String>(1)
         val done = CountDownLatch(1)
         instrumentation.runOnMainSync {
-            webView.evaluateJavascript(script) {
+            checkNotNull(webView).evaluateJavascript(script) {
                 result[0] = it
                 done.countDown()
             }
         }
         assertTrue("script did not return: $script", done.await(10, TimeUnit.SECONDS))
         return result[0].orEmpty()
-    }
-
-    private fun waitFor(condition: String) {
-        repeat(50) {
-            if (evaluate(condition) == "true") return
-            Thread.sleep(100)
-        }
-        error("Timed out waiting for $condition")
     }
 }

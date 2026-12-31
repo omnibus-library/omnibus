@@ -68,6 +68,7 @@ fun randomShelf(): Shelf = Shelf(
     accent = randomString().orNull(),
     bookCount = randomLong(0L..500L),
     ownerHasAvatar = randomBoolean(),
+    favorite = randomBoolean(),
 )
 
 fun randomShelfPreview(): ShelfPreview = ShelfPreview(randomShelf(), List(randomInt(0..4)) { randomString() })

@@ -6,7 +6,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasContentDescriptionExactly
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -47,6 +46,7 @@ class EditShelfDialogTest {
         rule.onNodeWithTag(EditShelfTestTags.SAVE).performClick()
 
         assertEquals(1, closed)
+        // A form that can save enables Save: a disabled button would swallow the tap.
         assertEquals(1, saved)
     }
 
@@ -70,13 +70,6 @@ class EditShelfDialogTest {
         rule.onNodeWithTag(EditShelfTestTags.OFFLINE).assertIsDisplayed()
         rule.onNodeWithText(string(R.string.shelf_edit_offline)).assertIsDisplayed()
         rule.onNodeWithTag(EditShelfTestTags.SAVE).assertIsNotEnabled()
-    }
-
-    @Test
-    fun issue232_tc34_saveIsEnabledWhenTheFormCanSave() {
-        setFullScreen(state = smartState())
-
-        rule.onNodeWithTag(EditShelfTestTags.SAVE).assertIsEnabled()
     }
 
     @Test

@@ -6,7 +6,7 @@
 use super::super::*;
 use crate::books::{get_book, list_books};
 use crate::pool::init_db;
-use crate::test_support::{indexed_audiobook, CoversTempDir};
+use crate::test_support::{book_accent, indexed_audiobook, CoversTempDir};
 
 #[tokio::test]
 async fn sync_audiobooks_round_trips_accent_color() {
@@ -85,6 +85,54 @@ async fn sync_audiobooks_updates_accent_color_on_changed() {
         books[0].accent.as_deref(),
         Some("oklch(0.700 0.100 180.0)"),
         "accent should be set after update"
+    );
+}
+
+#[tokio::test]
+async fn sync_audiobooks_keeps_an_override_covers_color_when_a_changed_file_is_rescanned() {
+    let _covers = CoversTempDir::new("ab_accent_override");
+    let pool = init_db("sqlite::memory:").await.unwrap();
+    let book = indexed_audiobook("Author/Book.m4b", "Book", Some("Author"));
+    sync_audiobooks(
+        &pool,
+        "/lib",
+        AudiobookSyncPlan {
+            new_books: vec![book],
+            ..Default::default()
+        },
+    )
+    .await
+    .unwrap();
+    let stored = list_books(&pool, "/lib").await.unwrap().remove(0);
+    sqlx::query("UPDATE books SET accent_color = 'oklch(0.600 0.150 30.0)' WHERE id = ?")
+        .bind(stored.id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    sqlx::query(
+        "INSERT INTO metadata_overrides (book_uuid, overrides, has_cover_override) VALUES (?, '{}', 1)",
+    )
+    .bind(stored.unique_identifier.as_deref().unwrap())
+    .execute(&pool)
+    .await
+    .unwrap();
+
+    let mut rescanned = indexed_audiobook("Author/Book.m4b", "Book", Some("Author"));
+    rescanned.accent = Some("oklch(0.700 0.100 180.0)".into());
+    sync_audiobooks(
+        &pool,
+        "/lib",
+        AudiobookSyncPlan {
+            changed_books: vec![rescanned],
+            ..Default::default()
+        },
+    )
+    .await
+    .unwrap();
+
+    assert_eq!(
+        book_accent(&pool, stored.id).await.as_deref(),
+        Some("oklch(0.600 0.150 30.0)")
     );
 }
 

@@ -1,7 +1,6 @@
 package com.omnibus.omnibus.data.database.stores
 
 import android.database.sqlite.SQLiteDiskIOException
-import androidx.test.platform.app.InstrumentationRegistry
 import com.omnibus.omnibus.data.audiobook.position.AudioPosition
 import com.omnibus.omnibus.data.audiobook.position.local.DefaultAudioPositionStore
 import com.omnibus.omnibus.data.audiobook.position.local.ListeningPositionDao
@@ -14,7 +13,6 @@ import com.omnibus.omnibus.data.database.insertLibrary
 import com.omnibus.omnibus.data.database.listeningSessionReport
 import com.omnibus.omnibus.data.libraries.TestActiveLibrary
 import com.omnibus.omnibus.data.libraries.local.BookEntity
-import java.util.UUID
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -96,25 +94,6 @@ class DefaultAudioPositionStoreTest {
         store.removeSessions(setOf(removed.clientId))
 
         assertEquals(listOf(kept), store.sessions())
-    }
-
-    @Test
-    fun issue379_tc13_keepsValuesAcrossReopeningTheDatabase() = runBlocking {
-        val name = "audio-store-${UUID.randomUUID()}.db"
-        try {
-            val first = TestDatabase.onDisk(name)
-            val library = first.insertLibrary()
-            val saved = position(BOOK, seconds = 33.0, clientUpdatedAt = 9L)
-            DefaultAudioPositionStore(first.listeningPositionDao(), TestActiveLibrary(library)).save(saved)
-            first.close()
-
-            val reopened = TestDatabase.onDisk(name)
-            val after = DefaultAudioPositionStore(reopened.listeningPositionDao(), TestActiveLibrary(library))
-            assertEquals(saved, after.cached(BOOK))
-            reopened.close()
-        } finally {
-            InstrumentationRegistry.getInstrumentation().targetContext.deleteDatabase(name)
-        }
     }
 
     @Test

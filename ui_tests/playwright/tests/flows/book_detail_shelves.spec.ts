@@ -1,5 +1,6 @@
 import { readStatus } from "../contracts/readStatus";
 import { shelves } from "../contracts/shelves";
+import { statusRule } from "../data/shelves";
 import { FIXTURE_BOOKS } from "../fixtures/epubs";
 import { expect, test } from "../fixtures/pageFixtures";
 import { failing } from "../utils/api";
@@ -11,6 +12,9 @@ import { fixturesDir, seedLibrary } from "../utils/seed";
 // so each test makes a shelf of its own and asserts about that shelf alone.
 
 const TARGET = FIXTURE_BOOKS.find((b) => b.slug === "standalone-forest")!;
+
+// Reserved for the "status is not" test, which writes its read status.
+const IS_NOT_BOOK = FIXTURE_BOOKS.find((b) => b.slug === "little-women")!;
 
 // Only read: the series test opens its Overview and writes nothing.
 const SERIES_BOOK = FIXTURE_BOOKS.find((b) => b.slug === "beta")!;
@@ -246,6 +250,44 @@ test.describe("book detail shelves", () => {
     await test.step("check the shelf is listed", async () => {
       await expect(onPage).toBeVisible();
       await expect(bookDetailPage.shelvesRow).not.toContainText(NO_SHELF_TEXT);
+    });
+  });
+
+  test("drop the book from a status is not finished shelf once it is finished", async ({
+    request,
+    bookDetailPage,
+    ownShelf,
+    presetReadStatus,
+    expectMutation,
+  }) => {
+    const uuid = await fetchBookUuidByTitle(request, IS_NOT_BOOK.title);
+    const shelf =
+      await test.step("make a smart shelf of books not finished", () =>
+        ownShelf("E2E Not Finished", {
+          kind: "smart",
+          match_mode: "all",
+          rules: [statusRule("is_not", "finished")],
+        }));
+    const onPage = bookDetailPage.shelfTile(shelf.id);
+
+    await test.step("start the book unread", async () => {
+      await presetReadStatus(uuid, "unread");
+    });
+
+    await test.step("open the book and check the shelf is listed", async () => {
+      await bookDetailPage.goto(uuid);
+      await expect(bookDetailPage.shelvesLoading).toHaveCount(0);
+      await expect(onPage).toBeVisible();
+    });
+
+    await test.step("mark the book finished", async () => {
+      await expectMutation(readStatus.set(uuid, "finished"), () =>
+        bookDetailPage.readStatus.mark("finished"),
+      );
+    });
+
+    await test.step("check the shelf is no longer listed", async () => {
+      await expect(onPage).toHaveCount(0);
     });
   });
 

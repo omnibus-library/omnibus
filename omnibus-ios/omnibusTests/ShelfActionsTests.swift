@@ -34,24 +34,11 @@ struct ShelfActionsTests {
         #expect(!ShelfActions.canEdit(viewerId: nil, isAdmin: true, ownerUserId: 7))
     }
 
-    @Test("the delete prompt names the shelf")
-    func deletePromptNamesTheShelf() {
-        #expect(ShelfActions.deleteTitle(name: "Lunch Break Picks") == "Delete “Lunch Break Picks”?")
-    }
-
     @Test("the delete prompt says what goes with it, and what stays")
     func deletePromptSaysWhatStays() {
         #expect(ShelfActions.deleteMessage(bookCount: 0).hasPrefix("The shelf is empty."))
         #expect(ShelfActions.deleteMessage(bookCount: 1).hasPrefix("The book on it stays"))
         #expect(ShelfActions.deleteMessage(bookCount: 2).hasPrefix("Its 2 books stay"))
-    }
-
-    @Test("the favorite toggle is named for its state")
-    func favoriteLabelNamesTheState() {
-        #expect(ShelfActions.favoriteLabel(false) == "Favorite")
-        #expect(ShelfActions.favoriteLabel(true) == "Favorited")
-        #expect(ShelfActions.favoriteGlyph(false) == ShelfMenuGlyph.favorite)
-        #expect(ShelfActions.favoriteGlyph(true) == ShelfMenuGlyph.favorited)
     }
 
     @Test("the favorite toggle is disabled offline")

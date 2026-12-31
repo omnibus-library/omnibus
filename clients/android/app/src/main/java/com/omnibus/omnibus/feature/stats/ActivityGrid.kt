@@ -35,7 +35,11 @@ data class ActivityColumn(val cells: List<ActivityCell>, val monthLabel: String?
  * @property columns Oldest first. The last cell of the last column is the activity's last day.
  * @property activeDays How many days in the chart have any activity.
  */
-data class ActivityGrid(val columns: List<ActivityColumn>, val activeDays: Int)
+data class ActivityGrid(val columns: List<ActivityColumn>, val activeDays: Int) {
+
+    /** Whether no day in the chart has any activity, which the card says in a line under the legend. */
+    val isEmpty: Boolean get() = activeDays == 0
+}
 
 /** The shade of a day with [seconds] of activity: how far it is towards [busiestDaySeconds], from [MIN_OPACITY] to 1. */
 internal fun activityOpacity(seconds: Long, busiestDaySeconds: Long): Float {

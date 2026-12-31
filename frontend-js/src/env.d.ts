@@ -20,6 +20,8 @@ interface Window {
 interface Window {
   JSZip?: unknown;
   ePub?: unknown;
+  /** Marks others' highlights for the glue (`shared-highlights.js`), which must load after it. */
+  OmnibusSharedHighlights?: unknown;
   OmnibusReader?: {
     init(
       elementId: string,
@@ -50,6 +52,17 @@ interface Window {
     setSpread(mode: string): void;
     addAnnotation(cfiRange: string, color: string): void;
     removeAnnotation(cfiRange: string): void;
+    setSharedHighlights(
+      highlights: {
+        id: number;
+        cfi: string;
+        createdAt: number;
+        text: string;
+        hasNote: boolean;
+      }[],
+    ): void;
+    clearSharedHighlights(): void;
+    openSharedHighlight(id: number | null): void;
     display(target: string): void;
     displayCfi(cfi: string): void;
     displayPercentage(pct: number): void;
@@ -84,6 +97,7 @@ interface Window {
   __omnibusOnStatus?: (json: string) => void;
   __omnibusOnSelection?: (json: string) => void;
   __omnibusOnSelectionCleared?: (json: string) => void;
+  __omnibusOnSharedHighlightTap?: (json: string) => void;
   __omnibusOnToc?: (json: string) => void;
   __omnibusOnSearchResults?: (json: string) => void;
   __omnibusOnToggleChrome?: (json: string) => void;

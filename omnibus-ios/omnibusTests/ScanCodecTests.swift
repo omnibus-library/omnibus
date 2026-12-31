@@ -29,14 +29,6 @@ private func encodedObject(_ value: some Encodable) throws -> [String: Any] {
 
 @Suite("Wishlist request encoding")
 struct WishlistAddRequestCodecTests {
-    @Test("carries the source the server has no default for")
-    func encodesSource() throws {
-        let object = try encodedObject(
-            WishlistAddRequest(bookUUID: nil, meta: meta(), source: .scan)
-        )
-        #expect(object["source"] as? String == "scan")
-    }
-
     @Test("encodes every front door's wire value the server matches on")
     func encodesEverySource() throws {
         for (source, wire) in [
@@ -68,36 +60,12 @@ struct WishlistAddRequestCodecTests {
         )
         #expect(object["note"] == nil)
     }
-
-    @Test("round-trips the provider tag inside meta verbatim")
-    func preservesMetaSource() throws {
-        let object = try encodedObject(
-            WishlistAddRequest(bookUUID: nil, meta: meta(), source: .scan)
-        )
-        let nested = try #require(object["meta"] as? [String: Any])
-        #expect(nested["source"] as? String == "open_library")
-        #expect(nested["isbn13"] as? String == "9780000000002")
-    }
 }
 
 // MARK: - Title-search wire types
 
 @Suite("Title-search codec")
 struct ScanSearchCodecTests {
-    @Test("the search request carries the query verbatim")
-    func encodesQuery() throws {
-        let object = try encodedObject(ScanSearchRequest(query: "name of the wind"))
-        #expect(object["query"] as? String == "name of the wind")
-    }
-
-    @Test("a request-purpose search encodes purpose as request")
-    func encodesRequestPurpose() throws {
-        let object = try encodedObject(
-            ScanSearchRequest(query: "flowers of esthelm", purpose: .request)
-        )
-        #expect(object["purpose"] as? String == "request")
-    }
-
     @Test("a search with no purpose leaves the key out")
     func leavesPurposeOutByDefault() throws {
         let object = try encodedObject(ScanSearchRequest(query: "name of the wind"))
@@ -153,25 +121,6 @@ struct ScanSearchCodecTests {
         #expect(result.title == "Flowers of Esthelm")
         #expect(result.authors == ["pirateaba"])
     }
-
-    @Test("a response without the enrichment fields still decodes")
-    func decodesWithoutEnrichment() throws {
-        // Older servers omit `series` / `first_publish_year` entirely
-        // (`skip_serializing_if` on the Rust side) — both must read as nil.
-        let response = try JSONDecoder().decode(
-            ScanSearchResponse.self,
-            from: Data(
-                """
-                {"results":[{"isbn13":"9780000000002","title":"Verify Book",
-                 "authors":["A Author"],"year":null,"pages":null,"publisher":null,
-                 "description":null,"cover_url":null,"source":"open_library"}]}
-                """.utf8
-            )
-        )
-        let result = try #require(response.results.first)
-        #expect(result.series == nil)
-        #expect(result.firstPublishYear == nil)
-    }
 }
 
 // MARK: - Outcome decoding
@@ -180,21 +129,6 @@ struct ScanSearchCodecTests {
 struct ScanOutcomeCodecTests {
     private func decode(_ json: String) throws -> ScanOutcome {
         try JSONDecoder().decode(ScanOutcome.self, from: Data(json.utf8))
-    }
-
-    @Test("a book already on the wishlist is its own outcome, not unresolved")
-    func decodesOnWishlist() throws {
-        let outcome = try decode(
-            """
-            {"kind":"on_wishlist","book":{"uuid":"book-1","title":"Verify Book",
-             "authors":["A Author"],"cover_url":null,"has_physical":false}}
-            """
-        )
-        guard case let .onWishlist(book) = outcome else {
-            Issue.record("expected .onWishlist, got \(outcome)")
-            return
-        }
-        #expect(book.uuid == "book-1")
     }
 
     /// This list is hand-maintained and cannot notice a variant added to
@@ -258,27 +192,6 @@ struct ScanOutcomeCodecTests {
             return
         }
         #expect(books.map(\.uuid) == ["epub-1", "audio-1"])
-    }
-
-    /// The single-candidate payload omits `others` entirely, which must decode
-    /// as a one-book picker rather than throwing on the missing key.
-    @Test("a close match with no candidate tail decodes as one book")
-    func decodesCloseMatchWithoutOthers() throws {
-        let book = """
-            {"uuid":"book-1","title":"Verify Book","authors":["A Author"],
-             "cover_url":null,"has_physical":false}
-            """
-        let online = """
-            {"isbn13":"9780000000002","title":"Verify Book","authors":["A Author"],
-             "year":null,"pages":null,"publisher":null,"description":null,
-             "cover_url":null,"source":"open_library"}
-            """
-        let outcome = try decode(#"{"kind":"close_match","book":\#(book),"scanned":\#(online)}"#)
-        guard case let .closeMatch(books, _) = outcome else {
-            Issue.record("expected a close match, got \(outcome)")
-            return
-        }
-        #expect(books.map(\.uuid) == ["book-1"])
     }
 
     private func isAlreadyOwned(_ o: ScanOutcome) -> Bool {

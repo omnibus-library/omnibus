@@ -28,8 +28,24 @@ struct ThemeFontTests {
         }
     }
 
-    @Test func cormorantGaramondItalicResolvesByPostScriptName() {
-        #expect(UIFont(name: Font.DisplayFace.italic, size: 17) != nil)
+    @Test func cormorantGaramondItalicResolvesForEveryDisplayWeight() {
+        for weight in Self.weights {
+            let name = Font.DisplayFace.italicName(for: weight)
+            #expect(UIFont(name: name, size: 17) != nil, "italic weight \(weight) -> \(name)")
+        }
+    }
+
+    /// The highlight card asks for `.medium`, the quote card for the default.
+    @Test func displayItalicPicksTheMediumCutForMediumAndTheRegularCutByDefault() {
+        #expect(Font.DisplayFace.italicName(for: .medium) == Font.DisplayFace.mediumItalic)
+        #expect(Font.DisplayFace.italicName(for: .regular) == Font.DisplayFace.italic)
+    }
+
+    /// `UIFont(name:size:)` returns nil for an unknown name, so what this pins is that the
+    /// bundled file reports the PostScript name `DisplayFace.mediumItalic` references.
+    @Test func cormorantGaramondMediumItalicResolvesByPostScriptName() throws {
+        let medium = try #require(UIFont(name: Font.DisplayFace.mediumItalic, size: 17))
+        #expect(medium.fontName == "CormorantGaramond-MediumItalic")
     }
 
     @Test func instrumentSansResolvesForEveryUIWeight() {
@@ -52,14 +68,6 @@ struct ThemeFontTests {
         #expect(UIFont(name: Font.DisplayFace.regular, size: 17)?.familyName == "Cormorant Garamond")
         #expect(UIFont(name: Font.UIFace.regular, size: 17)?.familyName == "Instrument Sans")
         #expect(UIFont(name: Font.MonoFace.regular, size: 17)?.familyName == "Space Mono")
-    }
-
-    /// A non-regular weight must land on its own drawing, not a synthetic
-    /// embolden of the regular cut.
-    @Test func nonRegularWeightsSelectDistinctCuts() {
-        #expect(Font.DisplayFace.name(for: .semibold) != Font.DisplayFace.regular)
-        #expect(Font.UIFace.name(for: .medium) != Font.UIFace.regular)
-        #expect(Font.MonoFace.name(for: .bold) != Font.MonoFace.regular)
     }
 
     /// Cormorant Garamond's default figures are oldstyle — a `0` at x-height

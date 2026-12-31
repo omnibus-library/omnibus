@@ -36,15 +36,6 @@ struct ReplicaInvalidationsTests {
         #expect(hub.generation(of: CacheKey.stats(.allTime)) == 1)
     }
 
-    @Test("a review write moves the summary Search's Recently finished rail reads")
-    func reviewAnnouncesTheStatsSummary() {
-        // Stars feed the summary's average and histogram.
-        let hub = ReplicaInvalidations()
-        hub.note(kind: OpKind.review("b-1"))
-        #expect(hub.generation(of: CacheKey.stats(.allTime)) == 1)
-        #expect(hub.generation(of: CacheKey.recentProgress) == 0)
-    }
-
     @Test("a shelf delete or membership write moves the Shelves rail")
     func shelfWriteAnnouncesTheShelvesRail() {
         let hub = ReplicaInvalidations()
@@ -88,19 +79,26 @@ struct ContinueRailMarkingTests {
         #expect(after.map(\.record.bookUUID) == ["b-2"])
     }
 
-    @Test("marking a book unread takes it off too — the server's rail omits both")
-    func unreadLeavesTheRail() {
-        let after = UserDataService.resumePoints([point("b-1"), point("b-2")], marking: "b-2", as: .unread)
-        #expect(after.map(\.record.bookUUID) == ["b-1"])
-    }
-
-    @Test("marking a book reading leaves the rail as it was")
+    @Test("marking a book reading or rereading leaves the rail as it was")
     func readingKeepsTheRail() {
         let rail = [point("b-1"), point("b-2")]
-        #expect(
-            UserDataService.resumePoints(rail, marking: "b-1", as: .reading).map(\.id)
-                == rail.map(\.id)
-        )
+        for status in [ReadingStatus.reading, .rereading] {
+            #expect(
+                UserDataService.resumePoints(rail, marking: "b-1", as: status).map(\.id)
+                    == rail.map(\.id)
+            )
+        }
+    }
+
+    @Test("a DNF, Want to read or Unread book leaves the rail")
+    func dnfLeavesTheRail() {
+        let rail = [point("b-1"), point("b-2")]
+        for status in [ReadingStatus.dnf, .wantToRead, .unread] {
+            #expect(
+                UserDataService.resumePoints(rail, marking: "b-1", as: status).map(\.record.bookUUID)
+                    == ["b-2"]
+            )
+        }
     }
 }
 

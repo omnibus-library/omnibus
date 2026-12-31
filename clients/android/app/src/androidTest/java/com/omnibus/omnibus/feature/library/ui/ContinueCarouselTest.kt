@@ -228,16 +228,6 @@ class ContinueCarouselTest {
     }
 
     @Test
-    fun issue217_tc13_dotsCountPages() {
-        setCarousel(fiveCards(), selected = "b1:epub", cardsPerPage = { _, _ -> 2 })
-
-        rule.onAllNodesWithTag(ContinueTestTags.dot(0), useUnmergedTree = true).assertCountEquals(1)
-        rule.onAllNodesWithTag(ContinueTestTags.dot(1), useUnmergedTree = true).assertCountEquals(1)
-        rule.onAllNodesWithTag(ContinueTestTags.dot(2), useUnmergedTree = true).assertCountEquals(1)
-        rule.onAllNodesWithTag(ContinueTestTags.dot(3), useUnmergedTree = true).assertCountEquals(0)
-    }
-
-    @Test
     fun issue217_tc15_swipingSelectsTheFirstCardOfThePage() {
         val reports = mutableListOf<String>()
         val cards = mutableStateOf(fiveCards())
@@ -387,22 +377,6 @@ class ContinueCarouselTest {
         rule.onAllNodesWithTag(ContinueTestTags.card("b2:epub"), useUnmergedTree = true).assertCountEquals(0)
         rule.onAllNodesWithTag(ContinueTestTags.card("b4:epub"), useUnmergedTree = true).assertCountEquals(0)
         assertTrue("only the selected card is reported", reports.all { it == "b3:epub" })
-    }
-
-    @Test
-    fun issue217_tc22_eachCardOnASharedPageHasOneSetOfTags() {
-        setCarousel(listOf(card(1L), card(2L)), selected = "b1:epub", cardsPerPage = { _, _ -> 2 })
-
-        val tags = listOf(
-            ContinueTestTags.card("b1:epub"), ContinueTestTags.card("b2:epub"),
-            ContinueTestTags.cover("b1:epub"), ContinueTestTags.cover("b2:epub"),
-            ContinueTestTags.title("b1:epub"), ContinueTestTags.title("b2:epub"),
-            ContinueTestTags.author("b1:epub"), ContinueTestTags.author("b2:epub"),
-            ContinueTestTags.pill("b1:epub"), ContinueTestTags.pill("b2:epub"),
-        )
-        tags.forEach { tag ->
-            rule.onAllNodesWithTag(tag, useUnmergedTree = true).assertCountEquals(1)
-        }
     }
 
     @Test

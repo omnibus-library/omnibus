@@ -1,7 +1,12 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useLocation } from "react-router";
 import { expect, waitFor, within } from "storybook/test";
-import { recentProgressHandler } from "../../testing/handlers";
+import { storyClient } from "../../testing/AppHarness";
+import {
+  clubsNavHandler,
+  failing,
+  recentProgressHandler,
+} from "../../testing/handlers";
 import { realPointer } from "../../testing/pointer";
 import { WIRE_ADA } from "../../testing/wire";
 import { TopNav } from "./TopNav";
@@ -50,6 +55,49 @@ export const SignedIn: Story = {
     await expect(
       canvas.queryByRole("link", { name: "Check in" }),
     ).not.toBeInTheDocument();
+  },
+};
+
+export const ClubsFollowsStats: Story = {
+  play: async ({ canvas }) => {
+    const nav = canvas.getByRole("navigation", { name: "Primary" });
+    const links = within(nav)
+      .getAllByRole("link")
+      .map((link) => link.textContent);
+    await expect(links.slice(-2)).toEqual(["Stats", "Clubs"]);
+    await expect(canvas.getByRole("link", { name: "Clubs" })).toHaveAttribute(
+      "href",
+      "/clubs",
+    );
+  },
+};
+
+export const ClubsHideWhenAnAdminTurnsThemOff: Story = {
+  beforeEach({ msw }) {
+    msw.use(clubsNavHandler(true));
+  },
+  play: async ({ canvas }) => {
+    await waitFor(() =>
+      expect(
+        canvas.queryByRole("link", { name: "Clubs" }),
+      ).not.toBeInTheDocument(),
+    );
+    await expect(canvas.getByRole("link", { name: "Stats" })).toBeVisible();
+  },
+};
+
+export const ClubsStayWhenTheReadFailsOtherwise: Story = {
+  beforeEach({ msw }) {
+    msw.use(failing("get", "/api/clubs", 500));
+  },
+  play: async ({ canvas }) => {
+    // Only the server's "clubs are off" hides the link; a failed read is not that.
+    await waitFor(() =>
+      expect(storyClient().getQueryState(["clubs", "mine"])?.status).toBe(
+        "error",
+      ),
+    );
+    await expect(canvas.getByRole("link", { name: "Clubs" })).toBeVisible();
   },
 };
 

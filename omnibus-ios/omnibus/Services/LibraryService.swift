@@ -62,8 +62,18 @@ struct LibrarySortPreference: Equatable, Sendable {
     }
 
     func save(to defaults: UserDefaults = .standard) {
-        defaults.set(sort.rawValue, forKey: Self.sortKey)
-        defaults.set(direction.rawValue, forKey: Self.directionKey)
+        Self.save(sort, to: defaults)
+        Self.save(direction, to: defaults)
+    }
+
+    /// Saves the sort alone, leaving the stored direction as it is.
+    static func save(_ sort: SortKey, to defaults: UserDefaults = .standard) {
+        defaults.set(sort.rawValue, forKey: sortKey)
+    }
+
+    /// Saves the direction alone, leaving the stored sort as it is.
+    static func save(_ direction: SortDirection, to defaults: UserDefaults = .standard) {
+        defaults.set(direction.rawValue, forKey: directionKey)
     }
 }
 
@@ -384,6 +394,11 @@ enum LibraryService {
         }
     }
 
+    /// The series the reader is partway through, most recently read first.
+    static func seriesInProgress() async throws -> [SeriesInProgress] {
+        try await APIClient.shared.get("/api/series/in-progress")
+    }
+
     static func series(id: Int64) -> AsyncThrowingStream<CacheRead<SeriesDetail>, Error> {
         Cache.live(CacheKey.seriesDetail(id)) {
             try await APIClient.shared.get("/api/series/\(id)")
@@ -562,6 +577,15 @@ enum LibraryService {
                 "/api/books/\(uuid)/alignment"
             )
             return alignment.ebook?.chapters ?? []
+        }
+    }
+
+    /// The chapters route's table of contents — an EPUB's, or a PDF's outline —
+    /// with how many spine documents the text has. It places highlights in a
+    /// book the alignment has no chapters for.
+    static func chapterList(uuid: String) -> AsyncThrowingStream<CacheRead<ChapterList>, Error> {
+        Cache.live(CacheKey.chapterList(uuid)) {
+            try await APIClient.shared.get("/api/ebooks/\(uuid)/chapters")
         }
     }
 

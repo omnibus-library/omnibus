@@ -2,6 +2,7 @@
 <resources>
     <!-- Removing a library from its detail screen (#373). -->
     <string name="libraries_remove_button">Remove library</string>
+    <string name="libraries_remove_hint">Removes this library and its downloads from this phone. Your account stays.</string>
     <string name="libraries_remove_confirm_title">Remove %1$s?</string>
     <string name="libraries_remove_confirm_body">You\'ll be signed out of %1$s, and its data on this device will be deleted.</string>
     <string name="libraries_remove_cancel">Cancel</string>

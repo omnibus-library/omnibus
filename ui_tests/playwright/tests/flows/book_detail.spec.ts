@@ -1,6 +1,7 @@
 import { highlights } from "../contracts/highlights";
 import { kindle } from "../contracts/kindle";
 import { readStatus } from "../contracts/readStatus";
+import { STATUS_MENU } from "../data/readStatus";
 import {
   AUDIOBOOK_BOOK_COUNT,
   AUDIOBOOK_BOOKS,
@@ -114,13 +115,14 @@ test.describe("book detail page", () => {
       await expect(bookDetailPage.suggestions.heading).toBeVisible();
     });
 
-    // Whether the passages list or the tab's empty note fills the Highlights &
-    // Journal tab depends on `journal.spec.ts`, so only the tab is checked.
+    // Whether the passages list or the tab's empty note fills the Highlights
+    // tab depends on the other specs, so only its section is checked.
     await test.step("check each tab's panel shows", async () => {
-      await bookDetailPage.openTab("Reviews");
+      await bookDetailPage.openTab("Reviews & Journal");
       await expect(bookDetailPage.reviews.starsGroup).toBeVisible();
-      await bookDetailPage.openTab("Highlights & Journal");
       await expect(bookDetailPage.journal.tab).toBeVisible();
+      await bookDetailPage.openTab("Highlights");
+      await expect(bookDetailPage.savedPassagesSection).toBeVisible();
       await bookDetailPage.openTab("Files & Details");
       await expect(bookDetailPage.formatSwitcher).toBeVisible();
     });
@@ -598,11 +600,16 @@ test.describe("book detail page", () => {
 
   // Read status outlives a test, so the ones that rely on it park it first.
   test.describe("read status", () => {
-    test("show the read status control with its three statuses", async ({
+    test("show the read status control with its six statuses", async ({
       bookDetailPage,
       request,
+      presetReadStatus,
     }) => {
       const uuid = await fetchBookUuidByTitle(request, READ_STATUS_BOOK.title);
+
+      await test.step("park the book rereading", async () => {
+        await presetReadStatus(uuid, "rereading");
+      });
 
       await test.step("open the book", async () => {
         await bookDetailPage.goto(uuid);
@@ -613,16 +620,74 @@ test.describe("book detail page", () => {
       await test.step("check the control shows", async () => {
         await expect(control.root).toBeVisible();
         await expect(control.pill).toBeEnabled();
+        await expect(control.pill).toHaveAccessibleName(
+          "Read status: Rereading",
+        );
       });
 
       await test.step("open its menu", async () => {
         await control.openMenu();
       });
 
-      await test.step("check the menu offers the three statuses", async () => {
-        await expect(control.option("unread")).toBeVisible();
-        await expect(control.option("reading")).toBeVisible();
-        await expect(control.option("finished")).toBeVisible();
+      await test.step("check the menu lists the six statuses in order", async () => {
+        await expect(control.options).toHaveText(
+          STATUS_MENU.map(([, label]) => label),
+        );
+        await expect(control.option("rereading")).toHaveAttribute(
+          "aria-checked",
+          "true",
+        );
+        await expect(control.option("dnf")).toHaveAccessibleName(
+          "Did not finish",
+        );
+      });
+    });
+
+    test("leave Rereading out of the menu for a book never finished", async ({
+      bookDetailPage,
+      request,
+      presetReadStatus,
+    }) => {
+      const control = bookDetailPage.readStatus;
+      const uuid = await fetchBookUuidByTitle(request, READ_STATUS_BOOK.title);
+
+      await test.step("park the book reading with no finished read", async () => {
+        await presetReadStatus(uuid, "reading");
+      });
+
+      await test.step("open the book and its status menu", async () => {
+        await bookDetailPage.goto(uuid);
+        await expect(control.pill).toHaveAccessibleName("Read status: Reading");
+        await control.openMenu();
+      });
+
+      await test.step("check Rereading is not listed", async () => {
+        await expect(control.options).toHaveCount(5);
+        await expect(control.option("rereading")).toHaveCount(0);
+      });
+    });
+
+    test("announce a DNF book as Did not finish", async ({
+      bookDetailPage,
+      request,
+      presetReadStatus,
+    }) => {
+      const control = bookDetailPage.readStatus;
+      const uuid = await fetchBookUuidByTitle(request, READ_STATUS_BOOK.title);
+
+      await test.step("park the book DNF", async () => {
+        await presetReadStatus(uuid, "dnf");
+      });
+
+      await test.step("open the book", async () => {
+        await bookDetailPage.goto(uuid);
+      });
+
+      await test.step("check the pill shows DNF and says Did not finish", async () => {
+        await expect(control.pill).toHaveAccessibleName(
+          "Read status: Did not finish",
+        );
+        await expect(control.pill).toHaveText("DNF");
       });
     });
 
@@ -844,7 +909,7 @@ test.describe("book detail page", () => {
 
       await test.step("open the book", async () => {
         await bookDetailPage.goto(uuid);
-        await bookDetailPage.openTab("Highlights & Journal");
+        await bookDetailPage.openTab("Highlights");
       });
 
       // The locator names the chapter's TOC title once the book's structure is
@@ -872,7 +937,7 @@ test.describe("book detail page", () => {
 
       await test.step("open the book", async () => {
         await bookDetailPage.goto(uuid);
-        await bookDetailPage.openTab("Highlights & Journal");
+        await bookDetailPage.openTab("Highlights");
       });
 
       await test.step("delete the passage", async () => {
@@ -900,7 +965,7 @@ test.describe("book detail page", () => {
 
       await test.step("open the book while deletes fail", async () => {
         await bookDetailPage.goto(uuid);
-        await bookDetailPage.openTab("Highlights & Journal");
+        await bookDetailPage.openTab("Highlights");
         await expect(card.root).toHaveCount(1);
         await bookDetailPage.forceServerError(highlights.delete());
       });
@@ -933,6 +998,148 @@ test.describe("book detail page", () => {
       });
     });
 
+    test("find a saved passage by its note", async ({
+      bookDetailPage,
+      request,
+      highlightOn,
+      highlightsRequests,
+    }) => {
+      const { highlightsToolbar, savedPassageCards } = bookDetailPage;
+      const uuid = await fetchBookUuidByTitle(request, PASSAGES_BOOK.title);
+
+      const noted =
+        await test.step("save two passages, one with a note", async () => {
+          const first = await highlightOn(uuid);
+          await highlightOn(uuid, { epub_cfi_range: "epubcfi(/6/6!/4/2)" });
+          const patched = await highlightsRequests.patchHighlightNote(
+            first.id,
+            "lanternfish remembered",
+          );
+          expect(patched.status(), "seed highlight note").toBe(204);
+          return first;
+        });
+
+      await test.step("open the book", async () => {
+        await bookDetailPage.goto(uuid);
+        await bookDetailPage.openTab("Highlights");
+        await expect(savedPassageCards).toHaveCount(2);
+      });
+
+      await test.step("search for a word in the note", async () => {
+        await highlightsToolbar.search("lanternfish");
+      });
+
+      // This fixture is one document with no chapters to place a match in, so the
+      // summary counts matches alone.
+      await test.step("check only the noted passage is listed", async () => {
+        await expect(savedPassageCards).toHaveCount(1);
+        await expect(
+          bookDetailPage.savedPassageCard(noted.text).root,
+        ).toHaveCount(1);
+        await expect(highlightsToolbar.summary).toHaveText("1 match");
+      });
+
+      await test.step("clear the search", async () => {
+        await highlightsToolbar.clearSearchButton.click();
+        await expect(savedPassageCards).toHaveCount(2);
+        await expect(highlightsToolbar.summary).toHaveText("");
+      });
+    });
+
+    test("show only one colour's saved passages", async ({
+      bookDetailPage,
+      request,
+      highlightOn,
+    }) => {
+      const { highlightsToolbar, savedPassageCards } = bookDetailPage;
+      const uuid = await fetchBookUuidByTitle(request, PASSAGES_BOOK.title);
+
+      const rose =
+        await test.step("save an amber and a rose passage", async () => {
+          await highlightOn(uuid);
+          return highlightOn(uuid, {
+            color: "rose",
+            epub_cfi_range: "epubcfi(/6/6!/4/2)",
+          });
+        });
+
+      await test.step("open the book", async () => {
+        await bookDetailPage.goto(uuid);
+        await bookDetailPage.openTab("Highlights");
+        await expect(savedPassageCards).toHaveCount(2);
+      });
+
+      await test.step("choose rose", async () => {
+        await highlightsToolbar.chooseColour("rose");
+        await expect(savedPassageCards).toHaveCount(1);
+        await expect(
+          bookDetailPage.savedPassageCard(rose.text).root,
+        ).toHaveCount(1);
+      });
+
+      await test.step("choose all colours again", async () => {
+        await highlightsToolbar.chooseColour("All");
+        await expect(savedPassageCards).toHaveCount(2);
+      });
+    });
+
+    test("recolour a saved passage", async ({
+      bookDetailPage,
+      request,
+      highlightOn,
+      expectMutation,
+    }) => {
+      const uuid = await fetchBookUuidByTitle(request, PASSAGES_BOOK.title);
+      const passage = await highlightOn(uuid);
+      const card = bookDetailPage.savedPassageCard(passage.text);
+
+      await test.step("open the book", async () => {
+        await bookDetailPage.goto(uuid);
+        await bookDetailPage.openTab("Highlights");
+        await expect(card.root).toHaveAttribute("data-color", "amber");
+      });
+
+      await test.step("recolour the passage to rose", async () => {
+        await expectMutation(highlights.updateColor(), () =>
+          card.recolor("rose"),
+        );
+      });
+
+      await test.step("check the card is rose", async () => {
+        await expect(card.root).toHaveAttribute("data-color", "rose");
+      });
+    });
+
+    test("keep a saved passage's colour when its recolour fails", async ({
+      bookDetailPage,
+      request,
+      highlightOn,
+      expectMutation,
+    }) => {
+      const uuid = await fetchBookUuidByTitle(request, PASSAGES_BOOK.title);
+      const passage = await highlightOn(uuid);
+      const card = bookDetailPage.savedPassageCard(passage.text);
+
+      await test.step("open the book while recolours fail", async () => {
+        await bookDetailPage.goto(uuid);
+        await bookDetailPage.openTab("Highlights");
+        await expect(card.root).toHaveAttribute("data-color", "amber");
+        await bookDetailPage.forceServerError(highlights.updateColor());
+      });
+
+      await test.step("recolour the passage to rose", async () => {
+        await expectMutation(failing(highlights.updateColor()), () =>
+          card.recolor("rose"),
+        );
+      });
+
+      // The card repaints only once the server has the colour, so it stays amber and says why.
+      await test.step("check the card is still amber", async () => {
+        await expect(card.recolorError).toBeVisible();
+        await expect(card.root).toHaveAttribute("data-color", "amber");
+      });
+    });
+
     // Opening an unread EPUB writes `reading`. That write is the reader's, so
     // this test leaves it unasserted.
     test("open the reader at a saved passage", async ({
@@ -948,7 +1155,7 @@ test.describe("book detail page", () => {
 
       await test.step("open the book", async () => {
         await bookDetailPage.goto(uuid);
-        await bookDetailPage.openTab("Highlights & Journal");
+        await bookDetailPage.openTab("Highlights");
       });
 
       // The link carries the percent-encoded position, so the reader opens at
@@ -977,7 +1184,7 @@ test.describe("book detail page", () => {
 
       await test.step("open the book", async () => {
         await bookDetailPage.goto(uuid);
-        await bookDetailPage.openTab("Highlights & Journal");
+        await bookDetailPage.openTab("Highlights");
       });
 
       await test.step("open the quote card editor", async () => {
@@ -1005,7 +1212,7 @@ test.describe("book detail page", () => {
 
       await test.step("open the quote card editor", async () => {
         await bookDetailPage.goto(uuid);
-        await bookDetailPage.openTab("Highlights & Journal");
+        await bookDetailPage.openTab("Highlights");
         await bookDetailPage.savedPassageCard(passage.text).openQuoteCard();
         await expect(quoteCardModal.root).toBeVisible();
       });
@@ -1090,7 +1297,7 @@ test.describe("book detail page", () => {
 
       await test.step("open the quote card editor", async () => {
         await bookDetailPage.goto(uuid);
-        await bookDetailPage.openTab("Highlights & Journal");
+        await bookDetailPage.openTab("Highlights");
         await card.openQuoteCard();
         await expect(quoteCardModal.root).toBeVisible();
       });
@@ -1122,7 +1329,7 @@ test.describe("book detail page", () => {
 
       await test.step("open the book", async () => {
         await bookDetailPage.goto(uuid);
-        await bookDetailPage.openTab("Highlights & Journal");
+        await bookDetailPage.openTab("Highlights");
       });
 
       // The tab lists them all rather than holding rows back, so all eight are

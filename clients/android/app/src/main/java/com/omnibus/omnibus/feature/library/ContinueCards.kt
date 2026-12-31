@@ -150,9 +150,13 @@ data class ContinueCard(
     val resumeFileId: Long?,
 )
 
+/** The resume points that get a card: server order, the first per card id, at most [MAX_CONTINUE_CARDS]. */
+fun continuePointsOf(points: List<ResumePoint>): List<ResumePoint> =
+    points.distinctBy { it.cardId }.take(MAX_CONTINUE_CARDS)
+
 /** Builds the carousel's cards from the server's resume points, keeping server order and the first card per id. */
 fun continueCardsOf(points: List<ResumePoint>, nowMillis: Long): List<ContinueCard> =
-    points.distinctBy { it.cardId }.take(MAX_CONTINUE_CARDS).map { point ->
+    continuePointsOf(points).map { point ->
         val medium = point.book.resumeMedium(point.record.format)
         ContinueCard(
             id = point.cardId,

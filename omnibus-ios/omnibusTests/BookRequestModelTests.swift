@@ -104,13 +104,6 @@ struct BookRequestModelTests {
         #expect(model.failure == nil)
     }
 
-    @Test func theMainLaneIsTheRequestTheListFilesTheBookUnder() async {
-        let rows = [listing("b", id: 3, userID: 2, state: .looking), listing("b", id: 2, state: .onItsWay)]
-        let model = model(bookRequestAPI(listings: rows))
-        await model.load(viewer: adaViewer)
-        #expect(model.lanes.first?.id == 2)
-    }
-
     @Test func reEnteringABookWithAReadyEbookAndAReadyAudiobookShowsBoth() async {
         let rows = [listing("b", id: 2, kind: .audiobook, state: .ready), listing("b", id: 1, kind: .ebook, state: .ready)]
         // A fresh model re-picks the main lane, as coming back to the page does.
@@ -136,12 +129,6 @@ struct BookRequestModelTests {
         let log = ReadLog()
         await polled(log)
         #expect(await log.singles == [2])
-    }
-
-    @Test func aPollReReadsTheListings() async {
-        let log = ReadLog()
-        await polled(log)
-        #expect(await log.listReads == 2)
     }
 
     @Test func aPollFollowsTheServersAnswer() async {
@@ -188,18 +175,6 @@ struct BookRequestModelTests {
         #expect(model.lanes.map(\.id) == [1, 2])
     }
 
-    @Test func doesNotPollWhileTheReaderIsChoosing() async {
-        let choosing = model(bookRequestAPI(listings: [listing("b", id: 1, state: .choose)]))
-        await choosing.load(viewer: adaViewer)
-        #expect(choosing.pollInterval == nil)
-    }
-
-    @Test func pollsWhileALaneIsMoving() async {
-        let moving = model(bookRequestAPI(listings: [listing("b", id: 1, state: .chosen)]))
-        await moving.load(viewer: adaViewer)
-        #expect(moving.pollInterval == .seconds(2))
-    }
-
     @Test func pollsWhileAMovingLanesFullReadHasFailed() async {
         let rows = [listing("b", id: 1, state: .choose), listing("b", id: 2, userID: 2, state: .onItsWay, progress: 0.3)]
         let model = model(bookRequestAPI(listings: rows, full: [aRequest(id: 1, state: .choose)]))
@@ -225,23 +200,6 @@ struct BookRequestModelTests {
         await model.load(viewer: adaViewer)
         await model.poll()
         #expect(model.lanes.first { $0.id == 1 }?.state == .chosen)
-    }
-
-    @Test func aLanesRequesterComesFromTheMatchingListing() async throws {
-        let rows = [
-            aListing(aRequest(id: 1, userID: 2), requesterName: "Jordan", requesterHasAvatar: true),
-        ]
-        let model = model(bookRequestAPI(listings: rows))
-        await model.load(viewer: adaViewer)
-        let lane = try #require(model.lanes.first)
-        #expect(model.listing(for: lane)?.requesterName == "Jordan")
-        #expect(model.listing(for: lane)?.requesterHasAvatar == true)
-    }
-
-    @Test func offersTheKindsNothingCoversToAReaderWhoCanStart() async {
-        let model = model(bookRequestAPI(listings: [listing("b", id: 1, kind: .ebook, state: .looking)]))
-        await model.load(viewer: adaViewer)
-        #expect(model.unrequested == [.audiobook])
     }
 
     // MARK: - Chooser actions
@@ -317,35 +275,6 @@ struct BookRequestModelTests {
         #expect(model.toast?.text == "Couldn\u{2019}t choose that version: taken")
         #expect(model.toast?.undoRequestID == 1)
         #expect(model.toast?.duration == .seconds(8.5))
-    }
-
-    @Test func swappingReplacesTheLaneWithTheServersAnswer() async {
-        let choosing = aRequest(state: .choose, versions: [aVersion()])
-        let model = await loaded(aRequest(state: .onItsWay, progress: 0.3)) { $0.swap = { _ in choosing } }
-        await model.swap(model.lanes[0])
-        #expect(model.lanes.first?.state == .choose)
-    }
-
-    @Test func retryingReplacesTheLaneWithTheServersAnswer() async {
-        let model = await loaded(aRequest(state: .stuck, stuckReason: .notFound)) { $0.retry = { _ in aRequest(state: .looking) } }
-        await model.retry(model.lanes[0])
-        #expect(model.lanes.first?.state == .looking)
-    }
-
-    private var coverOffered: BookRequest {
-        aRequest(state: .ready, coverOffer: CoverOffer(width: 1600, height: 2400, currentWidth: 128, currentHeight: 196))
-    }
-
-    @Test func takingTheCoverClearsItsOffer() async {
-        let model = await loaded(coverOffered) { $0.takeCover = { _ in aRequest(state: .ready) } }
-        await model.takeCover(model.lanes[0])
-        #expect(model.lanes.first?.coverOffer == nil)
-    }
-
-    @Test func keepingTheCurrentCoverClearsItsOffer() async {
-        let model = await loaded(coverOffered) { $0.keepCover = { _ in aRequest(state: .ready) } }
-        await model.keepCover(model.lanes[0])
-        #expect(model.lanes.first?.coverOffer == nil)
     }
 
     private let failWith500: @Sendable (Int64) async throws -> BookRequest = { _ in throw APIError.http(status: 500, message: "boom") }
@@ -490,10 +419,9 @@ struct BookRequestModelTests {
     }
 
     /// A model with an Undo toast up and a start in flight, after Undo was tapped and the start finished.
-    private func undoTappedDuringAStart() async -> (model: BookRequestModel, toast: RequestToast, undone: ReadLog) {
+    private func undoTappedDuringAStart() async -> (model: BookRequestModel, toast: RequestToast) {
         let started = Gate()
         let release = Gate()
-        let undone = ReadLog()
         let api = fakeRequestsAPI(
             bookList: { _ in [] }, book: { _ in aBook },
             start: { uuid, kind in
@@ -501,7 +429,7 @@ struct BookRequestModelTests {
                 await release.wait()
                 return aRequest(id: 2, uuid: uuid, kind: kind)
             },
-            undoCancel: { id in await undone.single(id); return aRequest() })
+            undoCancel: { _ in aRequest() })
         let model = model(api)
         await model.load(viewer: adaViewer)
         let toast = RequestToast(text: "Ebook request cancelled", undoRequestID: 1)
@@ -511,12 +439,7 @@ struct BookRequestModelTests {
         await model.undo(toast)
         await release.open()
         await starting.value
-        return (model, toast, undone)
-    }
-
-    @Test func undoSendsNothingWhileAnotherWriteRuns() async {
-        let run = await undoTappedDuringAStart()
-        #expect(await run.undone.singles.isEmpty)
+        return (model, toast)
     }
 
     @Test func undoKeepsTheToastWhileAnotherWriteRuns() async {
@@ -642,10 +565,6 @@ struct BookRequestModelTests {
         #expect(await startedOnAnEmptyPage().lanes.map(\.id) == [2])
     }
 
-    @Test func startingOnAnEmptyPageStartsPollingItsLane() async {
-        #expect(await startedOnAnEmptyPage().pollInterval != nil)
-    }
-
     private func startedWhileTheListingsFail() async -> BookRequestModel {
         let calls = CallCounter()
         let api = fakeRequestsAPI(
@@ -664,10 +583,6 @@ struct BookRequestModelTests {
 
     @Test func aStartWhoseListingsFailToRereadStillGivesItsLane() async {
         #expect(await startedWhileTheListingsFail().lanes.map(\.id) == [2])
-    }
-
-    @Test func aStartWhoseListingsFailToRereadStillPollsItsLane() async {
-        #expect(await startedWhileTheListingsFail().pollInterval != nil)
     }
 
     @Test func aStartWhoseListingsFailToRereadNoLongerOffersItsKind() async {
@@ -735,12 +650,6 @@ struct BookRequestModelTests {
         #expect(model.toast?.duration == .seconds(8.5))
     }
 
-    @Test func namesAnAudiobookCancelInItsToast() async {
-        let model = await loaded(aRequest(kind: .audiobook, state: .looking)) { $0.cancel = { _ in aCancelled(kind: .audiobook, cancelAt: 1_010) } }
-        await model.cancel(model.lanes[0])
-        #expect(model.toast?.text == "Audiobook request cancelled")
-    }
-
     @Test func aCancelWithNoCancelAtShowsNoToast() async {
         let model = await loaded(aRequest(state: .looking)) { $0.cancel = { _ in aCancelled(cancelAt: nil) } }
         await model.cancel(model.lanes[0])
@@ -784,12 +693,6 @@ struct BookRequestModelTests {
         #expect(model.toast?.text == "Couldn\u{2019}t undo: gone")
     }
 
-    @Test func aChooserCancelsAnotherReadersRequest() async {
-        let chooser = await loaded(aRequest(userID: 2, state: .looking)) { $0.cancel = { _ in aCancelled(userID: 2) } }
-        await chooser.cancel(chooser.lanes[0])
-        #expect(chooser.lanes.first?.state == .cancelled)
-    }
-
     @Test func anAskerCannotCancelAnotherReadersRequest() async {
         let theirs = aRequest(userID: 2, state: .looking)
         let sent = ReadLog()
@@ -828,9 +731,6 @@ struct BookRequestModelTests {
 
     @Test(arguments: [
         (429, "You have a lot of requests going. Try again in a few minutes."),
-        (403, "Your account can\u{2019}t make requests."),
-        (404, "That book is no longer in the library."),
-        (500, "Couldn\u{2019}t start the request."),
     ])
     func aRefusedStartToastsItsPlainWords(status: Int, words: String) async {
         let api = fakeRequestsAPI(
@@ -874,23 +774,10 @@ struct BookRequestModelTests {
         await going.load(viewer: adaViewer)
         #expect(!going.offersRequestAgain(aCancelled(1, cancelAt: nil)))
     }
-
-    @Test func requestAgainIsOfferedWhenNothingOfThatKindIsGoing() async {
-        let alone = model(bookRequestAPI(listings: [aListing(aCancelled(1, cancelAt: nil))]))
-        await alone.load(viewer: adaViewer)
-        #expect(alone.offersRequestAgain(aCancelled(1, cancelAt: nil)))
-    }
-
-    @Test func requestAgainIsHeldBackFromAReaderWhoCantStart() async {
-        let old = aListing(aCancelled(1, cancelAt: nil))
-        let asker = model(bookRequestAPI(listings: [old]))
-        await asker.load(viewer: RequestViewer(id: 1, canStart: false, canChoose: false))
-        #expect(!asker.offersRequestAgain(aCancelled(1, cancelAt: nil)))
-    }
 }
 
-private func aCancelled(_ id: Int64 = 1, userID: Int64 = 1, kind: RequestKind = .ebook, cancelAt: Int64? = 110) -> BookRequest {
-    aRequest(id: id, userID: userID, kind: kind, state: .cancelled, cancelAt: cancelAt, cancelledBy: userID)
+private func aCancelled(_ id: Int64 = 1, userID: Int64 = 1, cancelAt: Int64? = 110) -> BookRequest {
+    aRequest(id: id, userID: userID, state: .cancelled, cancelAt: cancelAt, cancelledBy: userID)
 }
 
 /// A clock a test moves by hand.

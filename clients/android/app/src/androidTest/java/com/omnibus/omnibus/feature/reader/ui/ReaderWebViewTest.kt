@@ -3,10 +3,8 @@ package com.omnibus.omnibus.feature.reader.ui
 import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
-import android.view.View
+import android.view.ViewConfiguration
 import android.view.Window
-import android.view.ViewGroup
-import android.webkit.WebView
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -123,32 +121,18 @@ class ReaderWebViewTest {
         rule.waitUntil(timeoutMillis = 15_000) { movements().size >= count }
     }
 
-    /** Performs [gesture] until the reader reports one more movement. */
-    private fun moveBy(gesture: () -> Unit) {
-        val target = movements().size + 1
-        repeatGesture(gesture) { movements().size >= target }
-    }
-
     /**
-     * Performs [gesture] until [reacted]. The first touch after a boot can land while the glue is
-     * still settling, a slow emulator makes that likely, and the page reports no signal to wait for.
+     * Performs [gesture] once on the drawn page, and waits for it to move the reader off the page showing. A movement
+     * to the same place doesn't count: a turn can be reported twice, and a late second report of the last turn would
+     * otherwise pass for this gesture's.
      */
-    private fun repeatGesture(gesture: () -> Unit, reacted: () -> Boolean) {
-        repeat(4) {
-            gesture()
-            val deadline = System.currentTimeMillis() + 5_000
-            while (!reacted() && System.currentTimeMillis() < deadline) Thread.sleep(100)
-            if (reacted()) return
+    private fun moveBy(gesture: () -> Unit) {
+        val from = movements().lastOrNull()
+        rule.awaitPageDrawn()
+        gesture()
+        rule.waitUntil("the gesture moves the page", 15_000) {
+            movements().lastOrNull().let { it != null && it != from }
         }
-        error("no reaction among " + synchronized(messages) { messages.map { it.javaClass.simpleName } })
-    }
-
-    private fun findWebView(view: View = rule.activity.window.decorView): WebView? {
-        if (view is WebView) return view
-        if (view is ViewGroup) {
-            for (i in 0 until view.childCount) findWebView(view.getChildAt(i))?.let { return it }
-        }
-        return null
     }
 
     @Test
@@ -181,7 +165,12 @@ class ReaderWebViewTest {
         awaitReady(controller)
         awaitMovementCount(1)
 
-        repeatGesture(gesture = { tap(0.5f) }) { synchronized(messages) { messages.any { it is ReaderEvent.ToggleChrome } } }
+        rule.awaitPageDrawn()
+        tap(0.5f)
+
+        rule.waitUntil("the tap toggles the chrome", 15_000) {
+            synchronized(messages) { messages.any { it is ReaderEvent.ToggleChrome } }
+        }
     }
 
     @Test
@@ -203,7 +192,7 @@ class ReaderWebViewTest {
         assertTrue("the reader should be past the first page", shownBefore.isNotEmpty())
 
         // `chrome://crash` kills the renderer process, which is what the platform reports as gone.
-        rule.runOnUiThread { findWebView()!!.loadUrl("chrome://crash") }
+        rule.runOnUiThread { rule.activity.window.decorView.findWebView()!!.loadUrl("chrome://crash") }
         rule.waitUntil(timeoutMillis = 30_000) { bookRequests > requestsBefore && controller.status == ReaderLoadStatus.Ready }
 
         assertEquals("the reboot must not lose the reader's place", lastPage, controller.restoreCfi)
@@ -223,20 +212,20 @@ class ReaderWebViewTest {
         rule.waitUntil(timeoutMillis = 30_000) { controller.status is ReaderLoadStatus.Failed }
         assertEquals(ReaderLoadStatus.Failed(ReaderLoadFailure.NotFound), controller.status)
         rule.onNodeWithText("Try again").assertExists()
-        assertNull("the failed page should not still be in the hierarchy", findWebView())
+        assertNull("the failed page should not still be in the hierarchy", rule.findWebView())
 
         bookResult = { BookFileResult.Opened(ByteArrayInputStream(epub), epub.size.toLong()) }
         rule.onNodeWithText("Try again").performClick()
 
         awaitReady(controller)
-        assertNotNull(findWebView())
+        assertNotNull(rule.findWebView())
     }
 
     @Test
     fun tc224_aDarkThemeHasItsGroundOnTheWebViewAndThePageBeforeAnythingIsBooted() {
         val controller = ReaderController()
         showReader(controller, ReaderSettings(theme = ReaderTheme.Black))
-        rule.waitUntil(timeoutMillis = 15_000) { findWebView() != null }
+        rule.waitUntil(timeoutMillis = 15_000) { rule.findWebView() != null }
 
         // Without a controller boot there is no OmnibusReader.init to paint the ground, so this is
         // the document-start script's doing.
@@ -257,7 +246,7 @@ class ReaderWebViewTest {
             }
         }
         awaitReady(controller)
-        val webView = findWebView()!!
+        val webView = rule.findWebView()!!
         rule.runOnUiThread { assertNotNull(webView.url) }
 
         rule.runOnUiThread { visible = false }
@@ -366,7 +355,8 @@ class ReaderWebViewTest {
         } as Window.Callback
         rule.runOnUiThread { window.callback = recording }
         try {
-            repeatGesture({ longPress(0.3f, 0.4f) }) { selections().any { it.text.isNotBlank() } }
+            rule.awaitPageDrawn()
+            longPress(0.3f, 0.4f)
         } finally {
             rule.runOnUiThread { window.callback = original }
         }
@@ -375,12 +365,19 @@ class ReaderWebViewTest {
         assertEquals("a long press should not start an action mode", 0, actionModes.get())
     }
 
-    /** Holds a finger on [xFraction], [yFraction] of the WebView for 700 ms, as a long press on a word does. */
+    /**
+     * Holds a finger on [xFraction], [yFraction] of the WebView, as a long press on a word does: until the page reports
+     * the selection its press made, and at least the platform's long-press timeout, so the WebView's own long press
+     * would have fired too. Then lifts it.
+     */
     private fun longPress(xFraction: Float, yFraction: Float) {
         val (x, y) = pointInWindow(xFraction, yFraction)
         val downTime = SystemClock.uptimeMillis()
+        val longPressTimeout = ViewConfiguration.getLongPressTimeout()
         inject(MotionEvent.ACTION_DOWN, downTime, downTime, x, y)
-        SystemClock.sleep(700)
+        rule.waitUntil("the press selects text", 15_000) {
+            selections().any { it.text.isNotBlank() } && SystemClock.uptimeMillis() - downTime >= longPressTimeout
+        }
         inject(MotionEvent.ACTION_UP, downTime, SystemClock.uptimeMillis(), x, y)
     }
 
@@ -409,6 +406,8 @@ class ReaderWebViewTest {
         for (step in 1..steps) {
             val x = startX + (endX - startX) * step / steps
             inject(MotionEvent.ACTION_MOVE, downTime, downTime + step * 15L, x, y)
+            // The finger's pace, not a wait for anything: the page times a swipe on its own clock, and moves sent
+            // together can be coalesced into one, which it reads as no drag.
             Thread.sleep(15)
         }
         inject(MotionEvent.ACTION_UP, downTime, downTime + (steps + 1) * 15L, endX, y)
@@ -418,7 +417,7 @@ class ReaderWebViewTest {
         val location = IntArray(2)
         lateinit var size: Pair<Int, Int>
         rule.runOnUiThread {
-            val view = findWebView()!!
+            val view = rule.activity.window.decorView.findWebView()!!
             view.getLocationOnScreen(location)
             size = view.width to view.height
         }
@@ -432,7 +431,7 @@ class ReaderWebViewTest {
         rule.runOnUiThread {
             // Screen coordinates to the WebView's own.
             val location = IntArray(2)
-            val view = findWebView()!!
+            val view = rule.activity.window.decorView.findWebView()!!
             view.getLocationOnScreen(location)
             event.offsetLocation(-location[0].toFloat(), -location[1].toFloat())
             delivered[0] = view.dispatchTouchEvent(event)
@@ -629,13 +628,7 @@ class ReaderWebViewTest {
             """.trimIndent(),
         ).trim('"').takeIf { it != "null" }.orEmpty()
 
-    private fun evaluate(script: String): String {
-        val result = arrayOfNulls<String>(1)
-        rule.runOnUiThread { findWebView()?.evaluateJavascript(script) { result[0] = it } }
-        val deadline = System.currentTimeMillis() + 10_000
-        while (result[0] == null && System.currentTimeMillis() < deadline) Thread.sleep(50)
-        return result[0].orEmpty()
-    }
+    private fun evaluate(script: String): String = rule.evaluate(script)
 
     private companion object {
         const val READER = "reader"

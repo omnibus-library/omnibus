@@ -45,52 +45,27 @@ class SeriesDetailsScreenTest {
     val rule = createComposeRule()
 
     @Test
-    fun issue349_tc20_showsTheSeriesNameAsAHeadingWhileLoading() {
-        setScreen(uiState = SeriesDetailsUIState(seriesId = 1L, name = "Lavondyss"))
-
-        rule.onNodeWithTag(SeriesDetailsTestTags.TITLE).assert(isHeading()).assertTextEquals("Lavondyss")
-    }
-
-    @Test
-    fun issue349_tc20_showsTheSeriesNameAsAHeadingWhenLoaded() {
-        setScreen(uiState = loaded(name = "Lavondyss", books = listOf(book("1", index = "1"))))
-
-        rule.onNodeWithTag(SeriesDetailsTestTags.TITLE).assert(isHeading()).assertTextEquals("Lavondyss")
-    }
-
-    @Test
-    fun issue349_tc20_backInvokesOnBack() {
+    fun issue349_tc20_backIsA48dpTargetThatInvokesOnBack() {
         var backed = false
         setScreen(
             uiState = SeriesDetailsUIState(seriesId = 1L, name = "Lavondyss"),
             onBack = { backed = true },
         )
 
+        rule.onNodeWithTag(SeriesDetailsTestTags.BACK).assertTouchHeightIsEqualTo(48.dp)
         rule.onNodeWithTag(SeriesDetailsTestTags.BACK).performClick()
 
-        assertTrue(backed)
+        assertTrue("back invokes onBack", backed)
     }
 
     @Test
-    fun issue349_tc20_backTouchTargetIs48dpTall() {
-        setScreen(uiState = SeriesDetailsUIState(seriesId = 1L, name = "Lavondyss"))
-
-        rule.onNodeWithTag(SeriesDetailsTestTags.BACK).assertTouchHeightIsEqualTo(48.dp)
-    }
-
-    @Test
-    fun issue349_tc21_countsTheBooksWithTheAuthorFirst() {
+    fun issue349_tc21_countsTheBooksWithTheAuthorFirstUnderTheHeading() {
         val books = List(3) { book("${it + 1}", index = "${it + 1}") }
-        setScreen(uiState = loaded(books = books))
+        setScreen(uiState = loaded(name = "Lavondyss", books = books))
 
+        // #349 TC-20: the series name is the page's heading once loaded.
+        rule.onNodeWithTag(SeriesDetailsTestTags.TITLE).assert(isHeading()).assertTextEquals("Lavondyss")
         rule.onNodeWithTag(SeriesDetailsTestTags.COUNT_LINE).assertTextEquals("Robert Holdstock · 3 books")
-    }
-
-    @Test
-    fun issue349_tc21_saysBookInTheSingular() {
-        setScreen(uiState = loaded(books = listOf(book("1", index = "1"))))
-
-        rule.onNodeWithTag(SeriesDetailsTestTags.COUNT_LINE).assertTextEquals("Robert Holdstock · 1 book")
     }
 
     @Test
@@ -98,13 +73,6 @@ class SeriesDetailsScreenTest {
         setScreen(uiState = loaded(books = listOf(book("1", index = "1", creators = emptyList()))))
 
         rule.onNodeWithTag(SeriesDetailsTestTags.COUNT_LINE).assertTextEquals("1 book")
-    }
-
-    @Test
-    fun issue349_tc21_hasNoCountLineWhileLoading() {
-        setScreen(uiState = SeriesDetailsUIState(seriesId = 1L, name = "Lavondyss"))
-
-        rule.onAllNodesWithTag(SeriesDetailsTestTags.COUNT_LINE).assertCountEquals(0)
     }
 
     @Test
@@ -120,72 +88,41 @@ class SeriesDetailsScreenTest {
     }
 
     @Test
-    fun issue349_tc23_aPlaceholderRowHasNoClickAction() {
-        setScreen(uiState = loaded(books = listOf(book("1", index = "1"), book("3", index = "3"))))
-
-        rule.onNodeWithTag(SeriesDetailsTestTags.missing(2)).assertHasNoClickAction()
-        rule.onNodeWithTag(SeriesDetailsTestTags.missing(2))
-            .assert(SemanticsMatcher.keyNotDefined(SemanticsActions.OnLongClick))
-    }
-
-    @Test
-    fun issue349_tc23_aRangeRowHasNoClickAction() {
-        setScreen(uiState = loaded(books = listOf(book("1", index = "1"), book("10", index = "10"))))
-
-        rule.onNodeWithTag(SeriesDetailsTestTags.missing(2)).assertHasNoClickAction()
-        rule.onNodeWithTag(SeriesDetailsTestTags.missing(2))
-            .assert(SemanticsMatcher.keyNotDefined(SemanticsActions.OnLongClick))
-    }
-
-    @Test
-    fun issue349_tc24_announcesABookWithNumberTitleAuthorsAndFormats() {
+    fun issue349_tc24_aBookRowIsA48dpTargetAnnouncingNumberTitleAuthorsAndFormats() {
         setScreen(uiState = loaded(books = listOf(book("2", index = "2", title = "Lavondyss", formats = listOf("epub", "m4b")))))
 
-        rule.onNodeWithTag(SeriesDetailsTestTags.book("2")).assert(
-            hasContentDescriptionExactly("Book 2, Lavondyss, Robert Holdstock, ebook, audio"),
-        )
+        val row = rule.onNodeWithTag(SeriesDetailsTestTags.book("2"))
+        row.assert(hasContentDescriptionExactly("Book 2, Lavondyss, Robert Holdstock, ebook, audio"))
+        row.assertHeightIsAtLeast(48.dp)
     }
 
     @Test
-    fun issue349_tc24_announcesABookWithoutANumberWithoutTheNumber() {
-        setScreen(uiState = loaded(books = listOf(book("2", index = null, title = "Lavondyss", formats = emptyList()))))
+    fun issue349_tc24_missingRowsAnnounceTheirNumbersAndTakeNoTaps() {
+        // 2 is a single missing number; 4 to 9 is long enough to collapse into one range row keyed by its first.
+        val books = listOf(book("1", index = "1"), book("3", index = "3"), book("10", index = "10"))
+        setScreen(uiState = loaded(books = books))
 
-        rule.onNodeWithTag(SeriesDetailsTestTags.book("2")).assert(
-            hasContentDescriptionExactly("Lavondyss, Robert Holdstock"),
-        )
+        val single = rule.onNodeWithTag(SeriesDetailsTestTags.missing(2))
+        val range = rule.onNodeWithTag(SeriesDetailsTestTags.missing(4))
+        single.assert(hasContentDescriptionExactly("Book 2, missing from this series"))
+        range.assert(hasContentDescriptionExactly("Books 4 to 9, missing from this series"))
+        // #349 TC-23: neither placeholder can be tapped or long-pressed.
+        listOf(single, range).forEach { row ->
+            row.assertHasNoClickAction()
+            row.assert(SemanticsMatcher.keyNotDefined(SemanticsActions.OnLongClick))
+        }
     }
 
     @Test
-    fun issue349_tc24_announcesASingleMissingNumber() {
-        setScreen(uiState = loaded(books = listOf(book("1", index = "1"), book("3", index = "3"))))
-
-        rule.onNodeWithTag(SeriesDetailsTestTags.missing(2)).assert(
-            hasContentDescriptionExactly("Book 2, missing from this series"),
-        )
-    }
-
-    @Test
-    fun issue349_tc24_announcesARunOfMissingNumbers() {
-        setScreen(uiState = loaded(books = listOf(book("1", index = "1"), book("10", index = "10"))))
-
-        rule.onNodeWithTag(SeriesDetailsTestTags.missing(2)).assert(
-            hasContentDescriptionExactly("Books 2 to 9, missing from this series"),
-        )
-    }
-
-    @Test
-    fun issue349_tc24_bookRowsAreAtLeast48dpTall() {
-        setScreen(uiState = loaded(books = listOf(book("1", index = "1"))))
-
-        rule.onNodeWithTag(SeriesDetailsTestTags.book("1")).assertHeightIsAtLeast(48.dp)
-    }
-
-    @Test
-    fun issue349_tc25_loadingShowsItsLabelAndNoAction() {
+    fun issue349_tc25_loadingShowsItsLabelUnderTheHeadingWithNoActionOrCountLine() {
         setScreen(uiState = SeriesDetailsUIState(seriesId = 1L, name = "Lavondyss"))
 
         rule.onNodeWithText("Loading").assertIsDisplayed()
         rule.onAllNodesWithText("Try again").assertCountEquals(0)
+        // #349 TC-20: the name is already the heading while loading.
+        rule.onNodeWithTag(SeriesDetailsTestTags.TITLE).assert(isHeading()).assertTextEquals("Lavondyss")
+        // #349 TC-21: no count line until the books arrive.
+        rule.onAllNodesWithTag(SeriesDetailsTestTags.COUNT_LINE).assertCountEquals(0)
     }
 
     @Test
@@ -198,48 +135,17 @@ class SeriesDetailsScreenTest {
     }
 
     @Test
-    fun issue349_tc25_notFoundShowsItsCopyAndNoAction() {
-        setScreen(uiState = SeriesDetailsUIState(seriesId = 1L, name = "Lavondyss", notFound = true))
-
-        rule.onNodeWithText("Series not found").assertIsDisplayed()
-        rule.onNodeWithText("This series isn't in your library any more.").assertIsDisplayed()
-        rule.onAllNodesWithText("Try again").assertCountEquals(0)
-    }
-
-    @Test
-    fun issue349_tc25_unreachableShowsItsCopy() {
-        setScreen(uiState = failed(SeriesLoadFailure.Unreachable))
-
-        rule.onNodeWithText("Can't reach your server").assertIsDisplayed()
-        rule.onNodeWithText("Check your connection, then try again.").assertIsDisplayed()
-        rule.onNodeWithText("Try again").assertIsDisplayed()
-    }
-
-    @Test
-    fun issue349_tc25_wentWrongShowsItsCopy() {
-        setScreen(uiState = failed(SeriesLoadFailure.WentWrong))
-
-        rule.onNodeWithText("Series isn't loading").assertIsDisplayed()
-        rule.onNodeWithText("Your server couldn't load this series. Try again in a moment.").assertIsDisplayed()
-        rule.onNodeWithText("Try again").assertIsDisplayed()
-    }
-
-    @Test
-    fun issue349_tc25_tryAgainInvokesOnRetry() {
+    fun issue349_tc25_unreachableShowsItsCopyAndA48dpTryAgainThatInvokesOnRetry() {
         var retried = false
         setScreen(uiState = failed(SeriesLoadFailure.Unreachable), onRetry = { retried = true })
 
+        rule.onNodeWithText("Can't reach your server").assertIsDisplayed()
+        rule.onNodeWithText("Check your connection, then try again.").assertIsDisplayed()
+        val height = rule.onNodeWithText("Try again").fetchSemanticsNode().touchBoundsInRoot.height
+        assertTrue("Try again is at least 48dp tall", height >= with(rule.density) { 48.dp.toPx() })
         rule.onNodeWithText("Try again").performClick()
 
-        assertTrue(retried)
-    }
-
-    @Test
-    fun issue349_tc25_tryAgainIsAtLeast48dpTall() {
-        setScreen(uiState = failed(SeriesLoadFailure.WentWrong))
-
-        val height = rule.onNodeWithText("Try again").fetchSemanticsNode().touchBoundsInRoot.height
-        assertTrue(height >= with(rule.density) { 48.dp.toPx() })
+        assertTrue("Try again invokes onRetry", retried)
     }
 
     @Test

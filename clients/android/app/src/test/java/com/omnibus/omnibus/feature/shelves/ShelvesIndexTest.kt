@@ -4,6 +4,7 @@ import com.omnibus.omnibus.data.library.ShelfKind
 import com.omnibus.omnibus.data.library.ShelfPreview
 import com.omnibus.omnibus.data.library.ShelfVisibility
 import com.omnibus.omnibus.data.library.randomShelf
+import com.omnibus.omnibus.testing.randomInt
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.shouldBe
@@ -149,6 +150,41 @@ class ShelvesIndexTest : DescribeSpec({
                 ),
             ) { case ->
                 shelvesCensus(case.previews, case.viewerId) shouldBe case.expected
+            }
+        }
+    }
+
+    describe("the census line's parts") {
+        context("when the viewer and other readers both own shelves") {
+            it("#257 TC-21: reads the total, then yours, then other readers'") {
+                val total = randomInt(2..50)
+                val yours = randomInt(1 until total)
+                val readers = randomInt(1..total - yours)
+
+                ShelvesCensus(total, yours, total - yours, readers).censusParts() shouldBe listOf(
+                    CensusPart.Total(total),
+                    CensusPart.Yours(yours),
+                    CensusPart.FromOthers(total - yours, readers),
+                )
+            }
+        }
+
+        context("when every shelf is the viewer's") {
+            it("#257 TC-21: drops the other readers' part") {
+                val total = randomInt(1..50)
+
+                ShelvesCensus(total, total, 0, 0).censusParts() shouldBe
+                    listOf(CensusPart.Total(total), CensusPart.Yours(total))
+            }
+        }
+
+        context("when no shelf is the viewer's") {
+            it("#257 TC-21: drops the yours part") {
+                val total = randomInt(1..50)
+                val readers = randomInt(1..total)
+
+                ShelvesCensus(total, 0, total, readers).censusParts() shouldBe
+                    listOf(CensusPart.Total(total), CensusPart.FromOthers(total, readers))
             }
         }
     }

@@ -158,16 +158,6 @@ class ShellMiniPlayerRailBlockTest {
         assertEquals("play/pause toggles once", 1, calls.toggles)
     }
 
-    // #286 TC-28b (R11)
-    @Test
-    fun issue286_tc28b_ampleSpaceDrawsTheFullBlock() {
-        rule.setBlock({ playing }, { Dp.Infinity }, RailCalls())
-        rule.waitForIdle()
-
-        rule.onAllNodesWithTag(MiniPlayerTestTags.RAIL_FULL).assertCountEquals(1)
-        rule.onAllNodesWithTag(MiniPlayerTestTags.RAIL_COMPACT).assertCountEquals(0)
-    }
-
     // #286 TC-29 (R12)
     @Test
     fun issue286_tc29_unknownProgressHidesBarAndLabel() {

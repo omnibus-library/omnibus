@@ -11,6 +11,7 @@ import {
   reviewHandlers,
   reviewShareHandlers,
 } from "../../testing/handlers";
+import { atWidth } from "../../testing/viewport";
 import {
   aWireBook,
   aWireReadStatus,
@@ -85,6 +86,39 @@ export const TheLinkToolSitsBesideThePencilAndTheTrashCan: Story = {
     await expect(
       within(mine).getByRole("button", { name: "Share review" }),
     ).toHaveAttribute("title", "Share review");
+  },
+};
+
+export const TheToolsSitOnTheHeadingRowAndTheCardStartsWithItsStars: Story = {
+  ...atWidth(1440),
+  play: async ({ canvas }) => {
+    const mine = await canvas.findByRole("region", { name: "Your review" });
+    const title = within(mine).getByRole("heading", { name: "Your review" });
+    const centre = (element: Element) => {
+      const box = element.getBoundingClientRect();
+      return box.top + box.height / 2;
+    };
+
+    for (const testId of ["review-share", "review-write", "review-delete"]) {
+      const tool = await within(mine).findByTestId(testId);
+      await expect(Math.abs(centre(tool) - centre(title))).toBeLessThanOrEqual(
+        4,
+      );
+      await expect(tool.getBoundingClientRect().left).toBeGreaterThanOrEqual(
+        title.getBoundingClientRect().right,
+      );
+    }
+    // The last tool closes the row, flush with the region's right edge.
+    const last = within(mine).getByTestId("review-delete");
+    await expect(
+      Math.abs(
+        last.getBoundingClientRect().right - mine.getBoundingClientRect().right,
+      ),
+    ).toBeLessThanOrEqual(1);
+    const card = mine.querySelector(".bd-review-mine");
+    await expect(
+      card?.firstElementChild?.querySelector('[data-testid="review-stars"]'),
+    ).toBeInTheDocument();
   },
 };
 

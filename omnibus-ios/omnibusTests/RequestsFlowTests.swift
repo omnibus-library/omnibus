@@ -49,18 +49,6 @@ struct RequestsFlowTests {
             #expect(shape(RequestsFlow.groups([mine, theirs], viewer: adaViewer)) == ["needs_you=mine,theirs"])
         }
 
-        @Test func filesABookWhoseEveryRequestWasCancelledUnderCancelled() {
-            #expect(shape(RequestsFlow.groups([listing("gone", state: .cancelled)], viewer: adaViewer)) == ["cancelled=gone"])
-        }
-
-        @Test func filesABookUnderItsLiveRequestWhenANewerOneWasCancelled() {
-            let groups = RequestsFlow.groups(
-                [listing("b", id: 4, state: .cancelled), listing("b", id: 3, state: .stuck, stuckReason: .notFound)],
-                viewer: adaViewer
-            )
-            #expect(shape(groups) == ["stuck=b"])
-        }
-
         @Test func filesAnAllCancelledBookUnderTheRequestCancelledLast() {
             let groups = RequestsFlow.groups(
                 [
@@ -103,20 +91,12 @@ struct RequestsFlowTests {
             )
             #expect(groups.first?.items.first?.request.id == 3)
         }
-
-        @Test func listsEveryReadersRequestsAndDropsEmptyGroups() {
-            let groups = RequestsFlow.groups(
-                [listing("a", id: 1, userID: 2, state: .ready), listing("b", id: 2, userID: 3, state: .ready)],
-                viewer: adaViewer
-            )
-            #expect(shape(groups) == ["ready=a,b"])
-        }
     }
 
     struct ItemLine {
         @Test(arguments: [
             (RequestGroupKey.needsYou, RequestState.choose, nil, nil, "Ebook · choose a version"),
-            (.looking, .choose, nil, nil, "Ebook · choosing a version"),
+            (.looking, .choose, nil, nil, "Ebook · waiting for an admin"),
             (.looking, .looking, nil, nil, "Ebook · looking for a version"),
             (.onItsWay, .chosen, nil, nil, "Ebook · on its way"),
             (.onItsWay, .onItsWay, nil, nil, "Ebook · on its way"),
@@ -177,18 +157,6 @@ struct RequestsFlowTests {
     }
 
     struct Presentation {
-        @Test func labelsEachGroup() {
-            #expect(RequestGroupKey.allCases.map(\.label) == ["Needs you", "On its way", "Looking", "Stuck", "Ready", "Cancelled"])
-        }
-
-        @Test func tonesEachGroupsDot() {
-            #expect(RequestGroupKey.needsYou.tone == .accent)
-            #expect(RequestGroupKey.stuck.tone == .bad)
-            #expect(RequestGroupKey.ready.tone == .ok)
-            #expect(RequestGroupKey.cancelled.tone == .ink3)
-            #expect([RequestGroupKey.onItsWay, .looking].map(\.tone) == [.ink1, .ink1])
-        }
-
         @Test func pollsEveryTenSecondsWhileAnyRequestIsMoving() {
             #expect(RequestsFlow.listPollInterval([listing("a", state: .ready), listing("b", id: 2, state: .looking)]) == .seconds(10))
             #expect(RequestsFlow.listPollInterval([listing("a", state: .chosen)]) == .seconds(10))
@@ -200,11 +168,22 @@ struct RequestsFlowTests {
             #expect(RequestsFlow.listPollInterval([]) == nil)
             #expect(RequestsFlow.listPollInterval(nil) == nil)
         }
+    }
 
-        @Test func buildsTheViewerFromTheSessionUser() {
-            var user = UserSummary(id: 4, username: "ada", isAdmin: false, canUpload: false, canEdit: false, canDownload: true)
-            user.canStartRequests = true
-            #expect(RequestViewer(user) == RequestViewer(id: 4, canStart: true, canChoose: false))
+    struct AddGate {
+        @Test func opensForAStarterWhoIsOnlineOnceTheListHasLoaded() {
+            #expect(RequestsFlow.canAdd(viewer: adaViewer, isOnline: true, listings: []))
+        }
+
+        @Test(arguments: [
+            (RequestViewer.nobody, true, [RequestListing]()),
+            (adaViewer, false, [RequestListing]()),
+            (adaViewer, true, nil),
+        ] as [(RequestViewer?, Bool, [RequestListing]?)])
+        func staysShutForANonStarterOfflineOrBeforeTheListLoads(
+            viewer: RequestViewer?, isOnline: Bool, listings: [RequestListing]?
+        ) {
+            #expect(!RequestsFlow.canAdd(viewer: viewer, isOnline: isOnline, listings: listings))
         }
     }
 

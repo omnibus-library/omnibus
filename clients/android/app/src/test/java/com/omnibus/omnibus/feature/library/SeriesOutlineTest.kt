@@ -1,5 +1,6 @@
 package com.omnibus.omnibus.feature.library
 
+import com.omnibus.omnibus.testing.seeded
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeTypeOf
@@ -105,7 +106,7 @@ class SeriesOutlineTest : DescribeSpec({
     describe("the strokes in pixels") {
 
         it("#235 TC-28: draws no stroke through a cell, of the run or of a neighbouring one") {
-            checkAll(runCases) { case ->
+            checkAll(seeded(), runCases) { case ->
                 val strokes = outlineStrokes(seriesOutline(case.start, case.count, case.columns), case.grid)
 
                 strokes.any { stroke -> case.neighbourhood.any { stroke.crosses(it) } } shouldBe false
@@ -113,7 +114,7 @@ class SeriesOutlineTest : DescribeSpec({
         }
 
         it("#235 TC-28: keeps every cell of the run inside the strokes' bounds") {
-            checkAll(runCases) { case ->
+            checkAll(seeded(), runCases) { case ->
                 val points = outlineStrokes(seriesOutline(case.start, case.count, case.columns), case.grid).flatMap { it.points }
                 val minX = points.minOf { it.x }
                 val maxX = points.maxOf { it.x }
@@ -152,7 +153,7 @@ class SeriesOutlineTest : DescribeSpec({
     describe("the fills for three or more columns") {
 
         it("#258 TC-4: is one container per row of the run") {
-            checkAll(runCases.filter { it.columns >= 3 }) { case ->
+            checkAll(seeded(), runCases.filter { it.columns >= 3 }) { case ->
                 val shape = seriesOutline(case.start, case.count, case.columns).shouldBeTypeOf<SeriesOutlineShape.Rows>()
 
                 outlineFills(shape, case.grid).size shouldBe shape.rows.size
@@ -160,7 +161,7 @@ class SeriesOutlineTest : DescribeSpec({
         }
 
         it("#258 TC-4: runs each open side to the screen edge") {
-            checkAll(runCases.filter { it.columns >= 3 }) { case ->
+            checkAll(seeded(), runCases.filter { it.columns >= 3 }) { case ->
                 val shape = seriesOutline(case.start, case.count, case.columns).shouldBeTypeOf<SeriesOutlineShape.Rows>()
                 val fills = outlineFills(shape, case.grid)
 
@@ -175,7 +176,7 @@ class SeriesOutlineTest : DescribeSpec({
 
         context("when the run fits in one row") {
             it("#258 TC-4: is a closed box") {
-                checkAll(runCases.filter { it.columns >= 3 && it.start + it.count <= it.columns }) { case ->
+                checkAll(seeded(), runCases.filter { it.columns >= 3 && it.start + it.count <= it.columns }) { case ->
                     val shape = seriesOutline(case.start, case.count, case.columns)
 
                     outlineFills(shape, case.grid).single() shouldBe outlineStrokes(shape, case.grid).single().points
@@ -187,7 +188,7 @@ class SeriesOutlineTest : DescribeSpec({
     describe("the fills in pixels") {
 
         it("#258 TC-1: covers exactly the run's cells") {
-            checkAll(runCases) { case ->
+            checkAll(seeded(), runCases) { case ->
                 val polygons = outlineFills(seriesOutline(case.start, case.count, case.columns), case.grid)
                 fun covered(box: CellBox): Boolean = polygons.any { polygon ->
                     polygonContains(polygon, (box.left + box.right) / 2, (box.top + box.bottom) / 2)
@@ -199,7 +200,7 @@ class SeriesOutlineTest : DescribeSpec({
         }
 
         it("#258 TC-2: stays within the strokes' bounds") {
-            checkAll(runCases) { case ->
+            checkAll(seeded(), runCases) { case ->
                 val shape = seriesOutline(case.start, case.count, case.columns)
                 val points = outlineStrokes(shape, case.grid).flatMap { it.points }
                 val minX = points.minOf { it.x }
@@ -214,7 +215,7 @@ class SeriesOutlineTest : DescribeSpec({
         }
 
         it("#258 TC-2: is a closed polygon of at least four axis-aligned edges") {
-            checkAll(runCases) { case ->
+            checkAll(seeded(), runCases) { case ->
                 val polygons = outlineFills(seriesOutline(case.start, case.count, case.columns), case.grid)
 
                 polygons.all { polygon ->
@@ -225,7 +226,8 @@ class SeriesOutlineTest : DescribeSpec({
         }
 
         it("#258 TC-5: is the stroke's rectangle for a one-cell run") {
-            checkAll(runCases.filter { it.count == 1 }) { case ->
+            // One generated run in 14 has one cell, so fewer iterations keep the filter's discards cheap.
+            checkAll(seeded(iterations = 100), runCases.filter { it.count == 1 }) { case ->
                 val shape = seriesOutline(case.start, case.count, case.columns)
                 val fill = outlineFills(shape, case.grid).single()
                 val box = case.runBoxes.single()

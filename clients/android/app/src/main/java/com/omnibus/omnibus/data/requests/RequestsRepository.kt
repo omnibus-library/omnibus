@@ -12,6 +12,9 @@ interface RequestsRepository {
     /** One book's requests, newest first. */
     suspend fun bookList(uuid: String): RequestsResult<List<RequestListing>>
 
+    /** How many requests stand in each state, for the reader's own or for every reader's. */
+    suspend fun summary(scope: RequestScope): RequestsResult<RequestSummary>
+
     /** One request with every version and any cover offer. */
     suspend fun request(id: Long): RequestsResult<BookRequest>
 

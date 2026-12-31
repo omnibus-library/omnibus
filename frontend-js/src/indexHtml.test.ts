@@ -9,7 +9,7 @@ const page = new DOMParser().parseFromString(html, "text/html");
 describe("index.html", () => {
   it("names the stoat as the tab icon", () => {
     expect(page.querySelector("link[rel=icon]")?.getAttribute("href")).toBe(
-      "/src/assets/omnibus-stoat.png",
+      "/src/assets/omnibus-stoat.svg",
     );
   });
 

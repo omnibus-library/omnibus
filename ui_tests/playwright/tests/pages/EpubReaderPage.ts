@@ -9,6 +9,8 @@ import {
 } from "../components/ReaderDisplayPanelComponent";
 import { ReaderGesturesComponent } from "../components/ReaderGesturesComponent";
 import { ReaderSectionComponent } from "../components/ReaderSectionComponent";
+import { SelectionPopoverComponent } from "../components/SelectionPopoverComponent";
+import { SharedHighlightsComponent } from "../components/SharedHighlightsComponent";
 import { SyncOfferComponent } from "../components/SyncOfferComponent";
 import { progressUrls } from "../contracts/progress";
 import { expect } from "../fixtures/test";
@@ -38,6 +40,8 @@ export class EpubReaderPage extends BasePage {
   readonly gestures: ReaderGesturesComponent;
   readonly miniDock: MiniDockComponent;
   readonly syncOffer: SyncOfferComponent;
+  readonly selection: SelectionPopoverComponent;
+  readonly sharedHighlights: SharedHighlightsComponent;
 
   readonly viewerPanel: Locator;
   readonly backButton: Locator;
@@ -74,6 +78,8 @@ export class EpubReaderPage extends BasePage {
     this.gestures = new ReaderGesturesComponent(page);
     this.miniDock = new MiniDockComponent(page);
     this.syncOffer = new SyncOfferComponent(page);
+    this.selection = new SelectionPopoverComponent(page);
+    this.sharedHighlights = new SharedHighlightsComponent(page);
     this.viewerPanel = page.getByTestId("reader-viewer");
     this.backButton = page.getByTestId("reader-back");
     this.contentsButton = page.getByTestId("reader-toc");
@@ -116,6 +122,18 @@ export class EpubReaderPage extends BasePage {
     await this.openAndSettle(
       `/read/${bookUuid}?cfi=${encodeURIComponent(cfi)}`,
     );
+  }
+
+  /** Opens the book at `cfi` and answers what the server gave the page of others' highlights: those up to its end, and how many are past it. */
+  async gotoPassageHearing(
+    bookUuid: string,
+    cfi: string,
+  ): Promise<{ notes: { id: number }[]; locked_count: number }> {
+    const answered = this.page.waitForResponse((response) =>
+      response.url().includes(`/api/books/${bookUuid}/shared-notes?through=`),
+    );
+    await this.gotoPassage(bookUuid, cfi);
+    return (await answered).json();
   }
 
   /** Leaves through the reader's Back button, which lands on the book's page. */

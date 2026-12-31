@@ -183,9 +183,9 @@ function M.uuid_for_path(manifest, path)
     end
 end
 
--- Statuses the server syncs; KOReader's others ("abandoned") never leave the device.
+-- Statuses the server syncs: reading, complete and abandoned (On hold, which Omnibus calls DNF).
 local function wire_status(status)
-    if status == "reading" or status == "complete" then
+    if status == "reading" or status == "complete" or status == "abandoned" then
         return status
     end
 end

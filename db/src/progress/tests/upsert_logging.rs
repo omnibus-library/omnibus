@@ -76,6 +76,7 @@ async fn upsert_progress_tx_logs_warn_when_write_rejected_by_timestamp_guard() {
             kobo_location: None,
             book_file_id: None,
             client_updated_at: Some(2000),
+            read_client_id: None,
         },
     )
     .await
@@ -95,6 +96,7 @@ async fn upsert_progress_tx_logs_warn_when_write_rejected_by_timestamp_guard() {
             kobo_location: None,
             book_file_id: None,
             client_updated_at: Some(1000),
+            read_client_id: None,
         },
     )
     .await

@@ -1,6 +1,6 @@
 <resources>
     <string name="book_detail_rate_title">Your review</string>
-    <string name="book_detail_rate_note_unrated">Not rated yet. Tap or drag the stars, half stars count.</string>
+    <string name="book_detail_rate_note_unrated">Not rated yet</string>
     <!-- %1$s is a rating, such as 4.5. -->
     <string name="book_detail_rate_note_rated">You rated it %1$s</string>
     <string name="book_detail_rate_note_loading">Loading your review…</string>
@@ -14,7 +14,9 @@
     <string name="book_detail_rate_delete_confirm">Delete</string>
     <string name="book_detail_rate_delete_cancel">Cancel</string>
     <string name="book_detail_rate_private_notes">Private notes. Only you can see these.</string>
-    <string name="book_detail_rate_prompt">What did you make of it?</string>
+    <string name="book_detail_rate_prompt">Write a review</string>
+    <string name="book_detail_rate_read_full">Read your review</string>
+    <string name="book_detail_rate_notes_only">Only private notes so far</string>
     <string name="book_detail_rate_stars_description">Your rating, in half stars</string>
     <!-- %1$s is a rating, such as 4.5. -->
     <string name="book_detail_rate_stars_state">%1$s of 5 stars</string>

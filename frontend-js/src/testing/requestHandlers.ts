@@ -266,9 +266,7 @@ export function requestFake(
     http.post("/api/requests/:id/cancel", ({ params }) => {
       const found = find(params.id);
       if (!found) return refuse(404);
-      if (found.state === "stuck" || found.state === "cancelled") {
-        return refuse(409);
-      }
+      if (found.state === "cancelled") return refuse(409);
       fake.writes.push({ kind: "cancel", id: found.id });
       before.set(found.id, found.state);
       const cancelled = {

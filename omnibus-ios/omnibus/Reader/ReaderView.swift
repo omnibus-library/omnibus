@@ -17,6 +17,7 @@ struct ReaderView: View {
 
     init(book: Book) {
         self.book = book
+        _shared = State(initialValue: SharedHighlightsModel(bookUUID: book.uuid))
     }
 
     @Environment(\.palette) private var palette
@@ -29,6 +30,8 @@ struct ReaderView: View {
     /// Opened at a place the book page asked for, which automatic resume must not move.
     @State private var openedAtAskedPlace = false
     @State private var controller = ReaderController()
+    /// Others' highlights in this book.
+    @State private var shared: SharedHighlightsModel
     /// The reading view opens bare, the way a book does — the buttons are one
     /// centre tap away, and opening onto them puts chrome over the first page
     /// of every book for someone who only wanted to read.
@@ -93,12 +96,20 @@ struct ReaderView: View {
     /// The full player, raised over the page from the audio dock — a sheet
     /// rather than the app-global cover, so the book stays open underneath.
     @State private var showPlayer = false
+    /// Who the selection's highlight will be shown to, once the reader picks;
+    /// nil keeps the default. Forgotten with the selection.
+    @State private var audiencePick: SetAudience?
+    /// Why changing a highlight's audience failed, for an alert.
+    @State private var audienceError: String?
+    /// Audience changes in flight, and what the server last stored for each.
+    @State private var audienceWrites = StoredAudiences<Highlight>()
 
     /// How long a single stretch of reading may run before it is reported as
     /// its own session rather than held until the book closes.
     private static let sessionCheckpointInterval: TimeInterval = 300
 
     private var bridge = ReaderBridge.shared
+    private var myClubs = MyClubs.shared
 
     var body: some View {
         ZStack {
@@ -201,6 +212,23 @@ struct ReaderView: View {
         // reading theme — white-on-white otherwise. Sheets opt back out below.
         .preferredColorScheme(pageScheme)
         .task { await prepare() }
+        .modifier(SharedHighlightsSync(model: shared, controller: controller))
+        .onChange(of: tapOpensNothing) { _, nothing in
+            // A highlight gone from under its menu: end the tap, or the page keeps it open.
+            if nothing { controller.tappedAnnotation = nil }
+        }
+        // For the passage menu's Seen by: which of your clubs are reading this book.
+        .task { await myClubs.refresh() }
+        .onChange(of: passage?.id) { _, _ in audiencePick = nil }
+        .task(id: passage?.id) { await adoptLandedHighlight() }
+        .alert(
+            "Couldn\u{2019}t change who can see it",
+            isPresented: Binding(get: { audienceError != nil }, set: { if !$0 { audienceError = nil } })
+        ) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(audienceError ?? "")
+        }
         // An iPhone Duo's bar column, which the page takes back; the status bar stays hidden there.
         .onChange(of: sideBarEdge, initial: true) { _, edge in
             controller.sideColumnEdge = edge?.rectEdge(in: layoutDirection)
@@ -305,16 +333,27 @@ struct ReaderView: View {
     // MARK: - Passage menu
 
     /// A passage worth a menu: either a live selection, or a highlight already
-    /// on the page that was tapped. One menu serves both — the verbs are the
-    /// same, and only whether there is already a colour differs.
+    /// on the page that was tapped — the reader's own, others' on one dotted
+    /// line, or both. One menu serves them all — the verbs are the same, and
+    /// only whether there is already a colour differs.
     private enum Passage: Equatable {
         case selection(SelectionData)
-        case highlight(Highlight, [PageRect])
+        case highlight(Highlight, SharedLineList?, [PageRect])
+        case others(SharedLineList, line: Int64, [PageRect])
 
         var rects: [PageRect] {
             switch self {
             case .selection(let selection): selection.rects
-            case .highlight(_, let rects): rects
+            case .highlight(_, _, let rects), .others(_, _, let rects): rects
+            }
+        }
+
+        /// Others' highlights on the tapped line.
+        var list: SharedLineList? {
+            switch self {
+            case .selection: nil
+            case .highlight(_, let list, _): list
+            case .others(let list, _, _): list
             }
         }
 
@@ -323,17 +362,18 @@ struct ReaderView: View {
         var id: String {
             switch self {
             case .selection(let selection): "sel:\(selection.cfiRange ?? selection.text)"
-            // Row id, not the anchor: a Kobo-origin highlight has no CFI, and
-            // two of them would otherwise share one identity.
-            case .highlight(let highlight, _): "hl:\(highlight.id)"
+            // Handle or row id, not the anchor: a Kobo-origin highlight has no
+            // CFI, and two of them would otherwise share one identity. The
+            // handle outlives the swap from a stand-in id to the server's, so
+            // an open menu isn't torn down and brought back for it.
+            case .highlight(let highlight, _, _): "hl:\(highlight.pathID)"
+            case .others(_, let line, _): "line:\(line)"
             }
         }
     }
 
     private var passage: Passage? {
-        if let tap = controller.tappedAnnotation, let highlight = tappedHighlight(tap) {
-            return .highlight(highlight, tap.rects)
-        }
+        if let tapped = controller.tappedAnnotation.flatMap(tappedPassage) { return tapped }
         guard let selection = controller.selection,
               !selection.dragging,
               !adjustingSelection,
@@ -342,10 +382,25 @@ struct ReaderView: View {
         return .selection(selection)
     }
 
+    private func tappedPassage(_ tap: AnnotationTapData) -> Passage? {
+        let list = tap.line.flatMap { SharedLineList($0, from: shared.shown) }
+        // Both, so the menu covers neither the tinted line nor the reader's own words.
+        let rects = (tap.rects + (tap.line?.rects ?? [])).sorted { $0.y < $1.y }
+        if let own = tappedHighlight(tap) { return .highlight(own, list, rects) }
+        guard let list, let line = tap.line?.ids.first else { return nil }
+        return .others(list, line: line, rects)
+    }
+
+    private var tapOpensNothing: Bool {
+        controller.tappedAnnotation.map { tappedPassage($0) == nil } ?? false
+    }
+
     /// The stored highlight a passage already carries, if any.
     private func storedHighlight(_ passage: Passage) -> Highlight? {
         switch passage {
-        case .highlight(let highlight, _):
+        case .others:
+            return nil
+        case .highlight(let highlight, _, _):
             return highlight
         case .selection(let selection):
             guard let existing = selection.existing else { return nil }
@@ -356,7 +411,8 @@ struct ReaderView: View {
     private func passageText(_ passage: Passage) -> String {
         switch passage {
         case .selection(let selection): selection.text
-        case .highlight(let highlight, _): highlight.text ?? ""
+        case .highlight(let highlight, _, _): highlight.text ?? ""
+        case .others: ""
         }
     }
 
@@ -391,12 +447,16 @@ struct ReaderView: View {
     @ViewBuilder
     private var passageMenu: some View {
         if let passage {
+            let stored = storedHighlight(passage)
+            let ownNote = passage.list == nil ? nil : stored?.note?.nilIfBlank
+            let offersActions = if case .others = passage { false } else { true }
+
             // A tapped highlight has no glue-side state to dismiss it, so the
             // scrim is what closes it — including over the gutters, which
             // would otherwise turn the page out from under a menu about a
             // passage on it. A live selection needs no scrim: the glue clears
             // it on the next tap, and a scrim would swallow handle drags.
-            if case .highlight = passage {
+            if controller.tappedAnnotation != nil {
                 Color.clear
                     .contentShape(Rectangle())
                     .ignoresSafeArea()
@@ -406,9 +466,10 @@ struct ReaderView: View {
             PassageAnchor(
                 rects: passage.rects,
                 width: AnnotationMenu.width,
-                height: AnnotationMenu.height
-            ) { tail in
-                let stored = storedHighlight(passage)
+                height: passage.list == nil
+                    ? AnnotationMenu.height(showingAudience: true)
+                    : AnnotationMenu.listedHeight(ownNote: ownNote != nil, actions: offersActions)
+            ) { tail, scrolled, natural in
                 AnnotationMenu(
                     current: stored?.color,
                     hasNote: stored?.note?.nilIfBlank != nil,
@@ -416,7 +477,13 @@ struct ReaderView: View {
                     onColor: { color in Task { await apply(color, to: passage) } },
                     onAction: { action in Task { await run(action, on: passage) } },
                     canRemove: stored != nil,
-                    tail: tail
+                    tail: tail,
+                    audience: audienceRow(stored),
+                    others: passage.list,
+                    ownNote: ownNote,
+                    offersActions: offersActions,
+                    scrolled: scrolled,
+                    natural: natural
                 )
                 // Grows out of its own tail — the point on the passage it
                 // speaks for. On the anchor, which fills the screen, the same
@@ -431,9 +498,72 @@ struct ReaderView: View {
         }
     }
 
+    /// The Seen by row: a new highlight's choice, or the audience a stored one has.
+    private func audienceRow(_ stored: Highlight?) -> AudienceRow {
+        let clubs = myClubs.clubs
+        if let stored {
+            return AudienceRow(
+                options: NoteAudienceChoice.options(reading: book.uuid, in: clubs, keeping: stored.audienceClubs),
+                selected: stored.audienceTarget,
+                known: stored.audienceClubs,
+                clubs: clubs,
+                // Changing it is direct, so it waits for a connection and for the create to land.
+                isEnabled: Connectivity.shared.isOnline && !AnnotationID.isPending(stored.id),
+                onPick: { target in changeAudience(stored, to: target) }
+            )
+        }
+        return AudienceRow(
+            options: NoteAudienceChoice.options(reading: book.uuid, in: clubs),
+            selected: audiencePick ?? defaultAudience,
+            clubs: clubs,
+            onPick: { audiencePick = $0 }
+        )
+    }
+
+    /// A highlight made offline keeps its stand-in id after the outbox lands it, and Seen by
+    /// stays off for a stand-in; take the server's copy as the menu opens on it.
+    private func adoptLandedHighlight() async {
+        guard let passage, let stored = storedHighlight(passage), AnnotationID.isPending(stored.id),
+              Connectivity.shared.isOnline
+        else { return }
+        for await items in UserDataService.highlights(uuid: book.uuid).values() {
+            highlights = highlights.adoptingLanded(from: items)
+        }
+    }
+
+    private var defaultAudience: SetAudience {
+        NoteAudienceChoice.defaultTarget(reading: book.uuid, in: myClubs.clubs)
+    }
+
+    /// Shown at once so the open menu ticks as you go; the writes run one after another so
+    /// quick ticks land in order, and once the last answers the row shows what the server stored.
+    private func changeAudience(_ highlight: Highlight, to target: SetAudience) {
+        guard let before = highlights.first(where: { $0.id == highlight.id }), target != before.audienceTarget else {
+            return
+        }
+        update(highlight) { $0.setAudience(target, clubs: myClubs.clubs) }
+        guard let after = highlights.first(where: { $0.id == highlight.id }) else { return }
+        Task {
+            let stored = await audienceWrites.change(
+                highlight.id, from: before, to: after,
+                send: {
+                    try await UserDataService.setHighlightAudience(highlight, to: target)
+                    Haptics.success()
+                },
+                failed: { audienceError = ClubFailure($0).message }
+            )
+            guard let stored else { return }
+            update(highlight) {
+                $0.audience = stored.audience
+                $0.audienceClubs = stored.audienceClubs
+            }
+        }
+    }
+
     /// The stored highlight a tapped mark belongs to.
     private func tappedHighlight(_ tap: AnnotationTapData) -> Highlight? {
-        highlights.first { $0.epubCFIRange == tap.cfiRange }
+        guard let cfiRange = tap.cfiRange else { return nil }
+        return highlights.first { $0.epubCFIRange == cfiRange }
     }
 
     /// Put the menu away, whichever kind of passage raised it.
@@ -1005,6 +1135,8 @@ struct ReaderView: View {
         // Absent only while a drag is in flight, which is exactly when no menu
         // is up to have asked for this.
         guard let cfiRange = selection.cfiRange else { return nil }
+        // Read before the selection clears, which forgets the pick.
+        let audience = audiencePick ?? defaultAudience
         controller.addAnnotation(cfiRange: cfiRange, color: color)
         controller.clearSelection()
         Haptics.success()
@@ -1013,7 +1145,8 @@ struct ReaderView: View {
                 bookUUID: book.uuid,
                 epubCFIRange: cfiRange,
                 color: color,
-                text: selection.text
+                text: selection.text,
+                audience: audience
             )
         )
         // Keep the local list authoritative so the passage is tappable

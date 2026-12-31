@@ -1,6 +1,8 @@
 package com.omnibus.omnibus.feature.libraries.remove
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -16,6 +18,7 @@ import androidx.compose.ui.unit.dp
 import com.omnibus.omnibus.R
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
 import com.omnibus.omnibus.ui.theme.Radius
+import com.omnibus.omnibus.ui.theme.Spacing
 import com.omnibus.omnibus.ui.theme.uiTextStyle
 
 /** Test tags for removing a library. */
@@ -43,6 +46,18 @@ internal fun RemoveLibraryButton(onClick: () -> Unit, modifier: Modifier = Modif
         Text(
             stringResource(R.string.libraries_remove_button),
             style = uiTextStyle(16, FontWeight.Medium, palette.badText),
+        )
+    }
+}
+
+/** [RemoveLibraryButton] with the line under it that says what it keeps: the account stays. */
+@Composable
+internal fun RemoveLibrarySection(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+        RemoveLibraryButton(onClick = onClick)
+        Text(
+            stringResource(R.string.libraries_remove_hint),
+            style = uiTextStyle(14, FontWeight.Normal, OmnibusTheme.palette.ink2),
         )
     }
 }

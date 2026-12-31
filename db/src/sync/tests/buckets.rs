@@ -10,7 +10,47 @@ use crate::books::{list_books, list_indexed_rows, search_books};
 use crate::ebook::IndexedBook;
 use crate::metadata_overrides::upsert_metadata_overrides;
 use crate::pool::init_db;
-use crate::test_support::{indexed, indexed_with_stat, CoversTempDir};
+use crate::test_support::{book_accent, indexed, indexed_with_stat, CoversTempDir};
+
+const SCANNED_ACCENT: &str = "oklch(0.600 0.150 30.0)";
+const RESCANNED_ACCENT: &str = "oklch(0.700 0.100 180.0)";
+
+/// Seed `a.epub` with a stored accent and an override row whose cover flag is
+/// `has_cover_override`, then rescan it as a Changed file carrying a different
+/// accent: the book's id.
+async fn rescan_with_override_row(pool: &sqlx::SqlitePool, has_cover_override: bool) -> i64 {
+    replace_books(
+        pool,
+        "/lib",
+        vec![indexed("a.epub", Some("A"), &["A"], &[], None, None)],
+    )
+    .await
+    .unwrap();
+    let book = list_books(pool, "/lib").await.unwrap().remove(0);
+    sqlx::query("UPDATE books SET accent_color = ? WHERE id = ?")
+        .bind(SCANNED_ACCENT)
+        .bind(book.id)
+        .execute(pool)
+        .await
+        .unwrap();
+    sqlx::query(
+        "INSERT INTO metadata_overrides (book_uuid, overrides, has_cover_override) VALUES (?, '{}', ?)",
+    )
+    .bind(book.unique_identifier.as_deref().unwrap())
+    .bind(i64::from(has_cover_override))
+    .execute(pool)
+    .await
+    .unwrap();
+
+    let mut rescanned = indexed("a.epub", Some("A"), &["A"], &[], None, None);
+    rescanned.metadata.accent = Some(RESCANNED_ACCENT.into());
+    let plan = SyncPlan {
+        changed_books: vec![rescanned],
+        ..Default::default()
+    };
+    sync_books(pool, "/lib", plan).await.unwrap();
+    book.id
+}
 
 /// Seed two books via `replace_books`, then `sync_books` with no
 /// diff buckets at all. Both ids must survive — that's the whole
@@ -405,5 +445,31 @@ async fn sync_books_deletes_a_series_left_with_zero_books_by_a_changed_scan() {
         authors,
         vec!["Author B".to_string()],
         "orphan author deleted"
+    );
+}
+
+#[tokio::test]
+async fn sync_books_keeps_an_override_covers_color_when_a_changed_file_is_rescanned() {
+    let _covers = CoversTempDir::new("sync_override_cover_accent");
+    let pool = init_db("sqlite::memory:").await.unwrap();
+
+    let id = rescan_with_override_row(&pool, true).await;
+
+    assert_eq!(
+        book_accent(&pool, id).await.as_deref(),
+        Some(SCANNED_ACCENT)
+    );
+}
+
+#[tokio::test]
+async fn sync_books_replaces_the_color_when_the_override_has_no_cover() {
+    let _covers = CoversTempDir::new("sync_override_text_accent");
+    let pool = init_db("sqlite::memory:").await.unwrap();
+
+    let id = rescan_with_override_row(&pool, false).await;
+
+    assert_eq!(
+        book_accent(&pool, id).await.as_deref(),
+        Some(RESCANNED_ACCENT)
     );
 }

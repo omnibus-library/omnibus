@@ -14,7 +14,7 @@ import com.omnibus.omnibus.feature.bookdetail.ui.BookDetailRoute
  *
  * @param stacks Each tab's back stack, which must begin with [ShellTab.root]. The caller supplies
  * them so they can be saveable.
- * @param selectedTab The selected tab. Written through [select], and by [back] returning to [ShellTab.Start].
+ * @param selectedTab The selected tab. Written through [select], and by [back] returning to the bar's first tab.
  */
 @Stable
 class ShellNavigator(
@@ -33,12 +33,12 @@ class ShellNavigator(
     val selected: ShellTab get() = selectedTab.value
 
     /**
-     * Every tab's stack flattened with the selected tab's last, which is what a single `NavDisplay`
-     * shows. Unselected tabs stay in the list so their entries keep their saved state.
+     * The bar's stacks flattened with the selected tab's last, which is what a single `NavDisplay`
+     * shows. Unselected tabs stay in the list so their entries keep their saved state. A key pushed onto two tabs'
+     * stacks is in the list twice, so each such screen has its own entry.
      */
     val backStack: List<NavKey>
-        get() = ShellTab.entries.filter { it != selected }.flatMap { stacks.getValue(it) } +
-            stacks.getValue(selected)
+        get() = ShellTab.Bar.filter { it != selected }.flatMap { stacks.getValue(it) } + stacks.getValue(selected)
 
     /**
      * The tab a screen showing [key] belongs to. NavDisplay shows one flattened stack, so two tabs can both have [key] on
@@ -46,7 +46,7 @@ class ShellNavigator(
      */
     fun ownerOf(key: NavKey): ShellTab = when {
         stacks.getValue(selected).lastOrNull() == key -> selected
-        else -> ShellTab.entries.firstOrNull { stacks.getValue(it).lastOrNull() == key } ?: selected
+        else -> ShellTab.Bar.firstOrNull { stacks.getValue(it).lastOrNull() == key } ?: selected
     }
 
     /** How many times [tab] was selected while already selected. Read from Compose state, so a reader recomposes on change. */
@@ -60,6 +60,12 @@ class ShellNavigator(
         } else {
             selectedTab.value = tab
         }
+    }
+
+    /** Selects [tab] showing its root: its stack is popped first. Unlike [select], opening the selected tab counts no re-selection. */
+    fun openAtRoot(tab: ShellTab) {
+        popToRoot(tab)
+        selectedTab.value = tab
     }
 
     /**
@@ -87,7 +93,7 @@ class ShellNavigator(
     }
 
     /**
-     * Pops [tab]'s stack (the selected tab's by default), or returns to [ShellTab.Start] from the root of any other tab.
+     * Pops [tab]'s stack (the selected tab's by default), or returns to the bar's first tab from the root of any other tab.
      *
      * @return False when there was nowhere to go, so the caller should leave the shell.
      */
@@ -99,8 +105,8 @@ class ShellNavigator(
                 true
             }
 
-            selected != ShellTab.Start -> {
-                selectedTab.value = ShellTab.Start
+            selected != ShellTab.Bar.first() -> {
+                selectedTab.value = ShellTab.Bar.first()
                 true
             }
 

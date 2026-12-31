@@ -67,6 +67,9 @@ jobs:
 
       - name: Install Nix
         uses: DeterminateSystems/nix-installer-action@v23
+        # Pinned: v3.25.0 breaks cache-nix-action's store-DB merge (#3307).
+        with:
+          source-tag: v3.24.5
 
       # Distinct nix cache prefix from rust.yml/e2e.yml/css-lint.yml so the
       # workflows don't clobber each other. The `.#web` shell realizes node +

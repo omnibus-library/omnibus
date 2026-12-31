@@ -55,9 +55,11 @@ so you can read on a KOReader and pick up in the web reader or on an iPhone,
 and the other way round.
 
 - **What syncs:** how far through the whole book you are, as a whole percent,
-  the exact spot in an EPUB (below), and the **Reading** and **Finished** statuses. KOReader's *Abandoned* is not
-  synced, and *Unread* never reaches the device: a book you haven't started has
-  nothing to apply.
+  the exact spot in an EPUB (below), and the status. KOReader's *Reading*,
+  *Finished* and *On hold* (`abandoned`) are Omnibus's Reading, Finished and
+  DNF, both ways; Rereading reaches the device as *Reading*. *Unread* and *Want
+  to read* never reach the device: a book you haven't started has nothing to
+  apply.
 - **When:** the plugin pulls when a book opens, so a newer position from the
   web or another device is waiting on the page you land on, with no prompt. It
   pushes when you close the book, when the device suspends, and on **Sync now**.
@@ -68,8 +70,9 @@ and the other way round.
   whichever reached the server last. Position and status are decided
   separately, and the device sends only what it changed: finishing a book there
   leaves a position saved elsewhere alone, and moving the page leaves the
-  status alone, except on a book marked *Unread* before the move: reading it
-  marks it *Reading* again, as opening it in the web reader does.
+  status alone, except on a book marked *Unread* or *Want to read* before the
+  move: reading it opens a read and marks it *Reading*, as opening it in the web
+  reader does. Putting a book on hold closes its open read as DNF.
   A device whose clock is behind loses to a newer change from another device;
   one whose clock is ahead is held to the server's time. Opening a book and
   closing it without reading changes nothing, so a stale device can't overwrite
@@ -169,8 +172,10 @@ What to expect:
   holding the other gets no position. Only the edition the web reader opens (the
   first) shares its spot with the web reader and other devices.
 - **EPUB positions only.** A PDF or comic isn't matched, and no read status
-  travels, only the place, except that a push to a book marked *Unread* marks it
-  *Reading* again.
+  travels, only the place, except that a push to a book marked *Unread* or *Want
+  to read* opens a read and marks it *Reading*. A DNF or finished book never
+  reopens from a pushed place alone: that takes a session, which kosync doesn't
+  send.
 - **Positions read back as from device "Omnibus".** Omnibus doesn't keep which
   device pushed a position, so KOReader's prompt names "Omnibus" whichever
   device or the web reader last moved. Your own push reads back as already

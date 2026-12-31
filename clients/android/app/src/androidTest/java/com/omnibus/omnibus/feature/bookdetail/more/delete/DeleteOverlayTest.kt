@@ -9,7 +9,6 @@ import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.test.espresso.Espresso
 import com.omnibus.omnibus.R
 import com.omnibus.omnibus.data.library.Book
 import com.omnibus.omnibus.feature.bookdetail.BookDetailMessage
@@ -17,6 +16,7 @@ import com.omnibus.omnibus.feature.bookdetail.SectionContextRecorder
 import com.omnibus.omnibus.feature.bookdetail.detailText
 import com.omnibus.omnibus.feature.bookdetail.testDetailBook
 import com.omnibus.omnibus.feature.bookdetail.testSectionContext
+import com.omnibus.omnibus.testing.pressBack
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -147,14 +147,14 @@ class DeleteOverlayTest {
         rule.setOverlay({ ui }, SectionContextRecorder(), OverlayReports(), taps)
         rule.onNodeWithTag(DeleteTestTags.SHEET).assertIsDisplayed()
 
-        Espresso.pressBack()
+        rule.pressBack()
         rule.waitForIdle()
         rule.onNodeWithTag(DeleteTestTags.SHEET).assertIsDisplayed()
         assertEquals(0, taps.closes)
 
         rule.runOnIdle { ui = ui.copy(deleting = false) }
         rule.waitForIdle()
-        Espresso.pressBack()
+        rule.pressBack()
         // The sheet animates down before it reports the dismissal, which the test clock does not track.
         rule.waitUntil(timeoutMillis = 5_000) { taps.closes == 1 }
         assertEquals(1, taps.closes)

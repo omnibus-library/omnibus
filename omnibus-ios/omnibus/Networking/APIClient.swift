@@ -15,6 +15,8 @@ enum APIError: LocalizedError {
     case invalidCredentials
     case tooManyAttempts
     case http(status: Int, message: String)
+    /// A locked account's 429 from the delete route, with the seconds to wait.
+    case tooManyRequests(retryAfter: Int, message: String)
     case decoding(String)
     case transport(String)
 
@@ -27,6 +29,8 @@ enum APIError: LocalizedError {
         case .tooManyAttempts: "Too many sign-in attempts. Wait a moment and try again."
         case let .http(status, message):
             message.isEmpty ? "Server error (\(status))." : message
+        case let .tooManyRequests(_, message):
+            message.isEmpty ? "Server error (429)." : message
         case let .decoding(detail): "Unexpected response from the server. \(detail)"
         case let .transport(detail): detail
         }
@@ -508,7 +512,23 @@ actor APIClient {
             }
             throw APIError.unauthorized
         }
-        throw APIError.http(status: http.statusCode, message: Self.errorMessage(from: data))
+        throw Self.httpFailure(http, data: data)
+    }
+
+    /// The error for a non-success answer. Only the delete route's lockout 429
+    /// carries its wait: any other 429, a proxy's included, stays `.http`.
+    static func httpFailure(_ http: HTTPURLResponse, data: Data) -> APIError {
+        let message = errorMessage(from: data)
+        if http.statusCode == 429, http.url?.path.hasSuffix("/api/auth/account") == true,
+           let wait = retryAfter(http) {
+            return .tooManyRequests(retryAfter: wait, message: message)
+        }
+        return .http(status: http.statusCode, message: message)
+    }
+
+    /// `Retry-After` as whole seconds; `nil` when absent or an HTTP-date.
+    static func retryAfter(_ response: HTTPURLResponse) -> Int? {
+        response.value(forHTTPHeaderField: "Retry-After").flatMap { Int($0) }
     }
 
     /// Whether a URL path is one of the two unauthenticated sign-in routes.

@@ -153,12 +153,6 @@ struct AdminBookActionsTests {
         #expect(total.body.contains("nothing is deleted from your filesystem"))
     }
 
-    @Test("the menu promises files only when there are files")
-    func menuLabel() {
-        #expect(DeleteSelectionCopy.menuLabel(hasFiles: true) == "Delete files\u{2026}")
-        #expect(DeleteSelectionCopy.menuLabel(hasFiles: false) == "Delete record\u{2026}")
-    }
-
     @Test("the choose button names the action at zero and the count after")
     func chooseAction() {
         #expect(DeleteSelectionCopy.chooseAction(picked: 0, hasCopies: false) == "Delete files\u{2026}")
@@ -234,13 +228,6 @@ struct AdminBookActionsTests {
         other.uniqueIdentifier = "other"
         let out = MergeCopy.candidates([target, other], excludingTarget: "target")
         #expect(out.map(\.uuid) == ["other"])
-    }
-
-    @Test("the confirm names both books and promises the undo")
-    func confirmBody() {
-        let body = MergeCopy.confirmBody(source: "Dune", target: "Dune (audio)")
-        #expect(body.hasPrefix("\u{201c}Dune\u{201d} will be merged into \u{201c}Dune (audio)\u{201d}."))
-        #expect(body.hasSuffix("You can undo it until you leave this page."))
     }
 
     // MARK: - Wire

@@ -12,7 +12,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use omnibus_shared::{
     Contributor, EbookMetadata, MetadataOverrides, ProgressFormat, ProgressUpdate, ReadStatus,
-    SetReadStatus,
+    ReadingStatus, SetReadStatus,
 };
 use sqlx::SqlitePool;
 
@@ -1020,6 +1020,39 @@ pub async fn seed_indexed_ebook(pool: &SqlitePool, book: IndexedBook) -> String 
     uuid_by_scan_key(pool, &scan_key).await
 }
 
+/// Index an ebook under `/ebooks` whose cover is `png`, leaving its accent unset: its `(id, uuid)`.
+/// The caller holds a [`CoversTempDir`].
+pub async fn seed_book_with_cover(pool: &SqlitePool, png: &[u8]) -> (i64, String) {
+    let book = indexed(
+        "covered.epub",
+        Some("Covered"),
+        &["A"],
+        &[],
+        None,
+        Some(("image/png", png)),
+    );
+    let uuid = seed_indexed_ebook(pool, book).await;
+    let id = crate::books::resolve_book_id_by_uuid_exec(pool, &uuid)
+        .await
+        .unwrap()
+        .expect("seeded book resolves");
+    (id, uuid)
+}
+
+/// The accent color a book showing cover `png` is expected to get; panics on a cover with none.
+pub fn accent_of(png: &[u8]) -> String {
+    crate::ebook::extract_accent(png).expect("fixture cover has a color")
+}
+
+/// The accent color a client reads for book `id`.
+pub async fn book_accent(pool: &SqlitePool, id: i64) -> Option<String> {
+    crate::books::get_book(pool, id)
+        .await
+        .unwrap()
+        .expect("book exists")
+        .accent
+}
+
 /// Index one audiobook under `/audio` through the real `sync_audiobooks`
 /// write path and return its **minted** `books.uuid` (read back by scan_key).
 pub async fn seed_synced_audiobook(
@@ -1218,21 +1251,56 @@ pub async fn seed_epub_position(pool: &SqlitePool, user: i64, uuid: &str) {
             kobo_location: None,
             book_file_id: None,
             client_updated_at: None,
+            read_client_id: None,
         },
     )
     .await
     .expect("seed position");
 }
 
-/// Drop `(user, uuid)`'s read status and leave any position without one: the
-/// state a position stored before positions marked their book `reading` is in.
+/// Record a finished read of `uuid` ending at `finished_at` for `user`, with the
+/// summary row a finish leaves: the two rows every completion is counted from.
+pub async fn seed_finished_read(pool: &SqlitePool, user: i64, uuid: &str, finished_at: i64) {
+    sqlx::query(
+        "INSERT INTO reading_attempts (user_id, book_uuid, ended_at, outcome, origin)
+         VALUES (?, ?, ?, 'finished', 'manual')",
+    )
+    .bind(user)
+    .bind(uuid)
+    .bind(finished_at)
+    .execute(pool)
+    .await
+    .expect("seed finished read");
+    sqlx::query(
+        "INSERT INTO book_read_status
+             (user_id, book_uuid, status, updated_at, finished_at, read_count)
+         VALUES (?1, ?2, 'finished', ?3, ?3, 1)
+         ON CONFLICT(user_id, book_uuid) DO UPDATE SET
+             status = 'finished', updated_at = ?3, finished_at = ?3,
+             read_count = book_read_status.read_count + 1",
+    )
+    .bind(user)
+    .bind(uuid)
+    .bind(finished_at)
+    .execute(pool)
+    .await
+    .expect("seed finished status");
+}
+
+/// Drop `(user, uuid)`'s read status and reads and leave any position without
+/// them: the state a position stored before positions marked their book
+/// `reading` is in.
 pub async fn forget_read_status(pool: &SqlitePool, user: i64, uuid: &str) {
-    sqlx::query("DELETE FROM book_read_status WHERE user_id = ? AND book_uuid = ?")
+    for table in ["book_read_status", "reading_attempts"] {
+        sqlx::query(&format!(
+            "DELETE FROM {table} WHERE user_id = ? AND book_uuid = ?"
+        ))
         .bind(user)
         .bind(uuid)
         .execute(pool)
         .await
         .expect("forget read status");
+    }
 }
 
 /// The uuid of the book titled `title`. Panics on miss.
@@ -1249,13 +1317,18 @@ pub async fn mark_status(pool: &SqlitePool, user: i64, uuid: &str, status: ReadS
     crate::read_status::set_read_status(
         pool,
         user,
-        &SetReadStatus {
-            book_uuid: uuid.to_string(),
-            status,
-        },
+        &SetReadStatus::legacy(uuid.to_string(), status),
     )
     .await
     .unwrap();
+}
+
+/// Choose `status` for `(user, uuid)` through the public write path, as a client
+/// sending both status fields would.
+pub async fn choose_status(pool: &SqlitePool, user: i64, uuid: &str, status: ReadingStatus) {
+    crate::read_status::set_read_status(pool, user, &SetReadStatus::new(uuid.to_string(), status))
+        .await
+        .unwrap();
 }
 
 /// Save an epub position at `percent`, stamped client time `at`, through the public write path.
@@ -1272,6 +1345,7 @@ pub async fn place_position(pool: &SqlitePool, user: i64, uuid: &str, percent: i
             kobo_location: None,
             book_file_id: None,
             client_updated_at: Some(at),
+            read_client_id: None,
         },
     )
     .await

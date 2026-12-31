@@ -55,7 +55,7 @@ import com.omnibus.omnibus.R
 import com.omnibus.omnibus.data.bookmarks.Bookmark
 import com.omnibus.omnibus.data.library.Book
 import com.omnibus.omnibus.feature.bookdetail.BookDetailDestination
-import com.omnibus.omnibus.feature.bookdetail.highlights.HighlightRibbonShape
+import com.omnibus.omnibus.feature.bookdetail.tabs.RibbonShape
 import com.omnibus.omnibus.feature.library.ui.coverIdentity
 import com.omnibus.omnibus.ui.components.StateActionButton
 import com.omnibus.omnibus.ui.theme.Oklch
@@ -351,7 +351,7 @@ internal fun BookmarkRow(
         Box(
             Modifier
                 .size(15.dp, 26.dp)
-                .clip(HighlightRibbonShape)
+                .clip(RibbonShape)
                 .background(ribbonColor)
                 .testTag(BookmarksTestTags.ribbon(key)),
         )

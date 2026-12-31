@@ -48,9 +48,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import com.omnibus.omnibus.R
 import com.omnibus.omnibus.data.libraries.Library
-import com.omnibus.omnibus.data.libraries.SwitchKind
 import com.omnibus.omnibus.feature.libraries.displayName
 import com.omnibus.omnibus.feature.libraries.monogramOf
 import com.omnibus.omnibus.ui.components.FilledButton
@@ -114,17 +112,7 @@ internal fun SwitchingScreenContent(
     }
 
     val palette = OmnibusTheme.palette
-    val stage = uiState.stage
-    // The current library is shown while the switch syncs and fails; the target once the switch lifts.
-    val shown = if (stage == SwitchingStage.Lifting || stage == SwitchingStage.Opening) uiState.target else uiState.current
-    val currentName = uiState.current?.displayName().orEmpty()
-    val targetName = uiState.target?.displayName().orEmpty()
-    // #374: removing the last library has no library to switch to.
-    val announcement = if (uiState.kind == SwitchKind.RemoveActive && uiState.target == null) {
-        stringResource(R.string.libraries_remove_active_announce, currentName)
-    } else {
-        stringResource(R.string.libraries_switching_announce, targetName)
-    }
+    val announcement = uiState.announcement.resolve()
 
     Box(
         modifier
@@ -152,16 +140,12 @@ internal fun SwitchingScreenContent(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(Spacing.lg),
             ) {
-                LibraryTitle(library = shown)
+                LibraryTitle(library = uiState.shownLibrary)
 
-                when (stage) {
-                    SwitchingStage.SyncFailed -> SyncFailedContent(
-                        currentName = currentName,
-                        removing = uiState.kind == SwitchKind.RemoveActive, // #374
-                        onStay = onStay,
-                        onSwitchAnyway = onSwitchAnyway,
-                    )
-                    else -> StatusContent(stage = stage, currentName = currentName, targetName = targetName)
+                if (uiState.stage == SwitchingStage.SyncFailed) {
+                    SyncFailedContent(copy = uiState.syncFailed, onStay = onStay, onSwitchAnyway = onSwitchAnyway)
+                } else {
+                    StatusContent(status = uiState.status)
                 }
             }
         }
@@ -233,24 +217,19 @@ private object FullMotion : MotionDurationScale {
     override val scaleFactor: Float = 1f
 }
 
-/** The status line, with a progress bar while the switch is syncing or opening. Empty while lifting, so nothing jumps. */
+/** The status line, with a progress bar while there is a [status]. Empty while lifting, so nothing jumps. */
 @Composable
-private fun StatusContent(stage: SwitchingStage?, currentName: String, targetName: String) {
+private fun StatusContent(status: SwitchingText?) {
     val palette = OmnibusTheme.palette
-    val status = when (stage) {
-        SwitchingStage.Syncing -> stringResource(R.string.libraries_switching_syncing, currentName)
-        SwitchingStage.Opening -> stringResource(R.string.libraries_switching_opening, targetName)
-        else -> ""
-    }
     Text(
-        text = status,
+        text = status?.resolve().orEmpty(),
         style = uiTextStyle(16, FontWeight.Normal, palette.ink2),
         textAlign = TextAlign.Center,
         modifier = Modifier
             .testTag(SwitchingTestTags.STATUS)
             .semantics { liveRegion = LiveRegionMode.Polite },
     )
-    if (stage == SwitchingStage.Syncing || stage == SwitchingStage.Opening) {
+    if (status != null) {
         LinearProgressIndicator(
             modifier = Modifier.width(140.dp).clearAndSetSemantics {},
             color = palette.accent,
@@ -259,14 +238,10 @@ private fun StatusContent(stage: SwitchingStage?, currentName: String, targetNam
     }
 }
 
-/**
- * The sync-failed state, in place: the title takes focus, and the two choices are at least 48 dp tall. With [removing],
- * the removal copy: Cancel and Remove anyway (#374).
- */
+/** The sync-failed state, in place: the title takes focus, and the two choices are at least 48 dp tall. */
 @Composable
 private fun SyncFailedContent(
-    currentName: String,
-    removing: Boolean,
+    copy: SyncFailedCopy,
     onStay: () -> Unit,
     onSwitchAnyway: () -> Unit,
 ) {
@@ -276,11 +251,7 @@ private fun SyncFailedContent(
         titleFocus.requestFocus()
     }
     Text(
-        text = if (removing) {
-            stringResource(R.string.libraries_remove_failed_title, currentName)
-        } else {
-            stringResource(R.string.libraries_switching_failed_title, currentName)
-        },
+        text = copy.title.resolve(),
         style = displayTextStyle(26.sp, palette.ink0),
         textAlign = TextAlign.Center,
         modifier = Modifier
@@ -293,11 +264,7 @@ private fun SyncFailedContent(
             .focusable(),
     )
     Text(
-        text = if (removing) {
-            stringResource(R.string.libraries_remove_failed_body, currentName)
-        } else {
-            stringResource(R.string.libraries_switching_failed_body, currentName)
-        },
+        text = copy.body.resolve(),
         style = uiTextStyle(16, FontWeight.Normal, palette.ink2),
         textAlign = TextAlign.Center,
     )
@@ -306,11 +273,7 @@ private fun SyncFailedContent(
         verticalArrangement = Arrangement.spacedBy(Spacing.md),
     ) {
         FilledButton(
-            text = if (removing) {
-                stringResource(R.string.libraries_remove_cancel)
-            } else {
-                stringResource(R.string.libraries_switching_stay, currentName)
-            },
+            text = copy.stay.resolve(),
             onClick = onStay,
             modifier = Modifier
                 .fillMaxWidth()
@@ -318,11 +281,7 @@ private fun SyncFailedContent(
                 .testTag(SwitchingTestTags.STAY),
         )
         FilledButton(
-            text = if (removing) {
-                stringResource(R.string.libraries_remove_anyway)
-            } else {
-                stringResource(R.string.libraries_switching_switch_anyway)
-            },
+            text = copy.proceed.resolve(),
             onClick = onSwitchAnyway,
             prominent = false,
             modifier = Modifier
@@ -332,3 +291,7 @@ private fun SyncFailedContent(
         )
     }
 }
+
+/** The line's text, with the library's name when it takes one. */
+@Composable
+private fun SwitchingText.resolve(): String = if (name == null) stringResource(res) else stringResource(res, name)

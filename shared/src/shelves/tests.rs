@@ -85,6 +85,27 @@ fn rule_validate_rejects_bad_op_and_empty_value() {
 }
 
 #[test]
+fn accepts_allows_is_not_on_status() {
+    assert!(RuleField::Status.accepts(RuleOp::Is));
+    assert!(RuleField::Status.accepts(RuleOp::IsNot));
+    assert!(!RuleField::Status.accepts(RuleOp::Contains));
+}
+
+#[test]
+fn validate_rejects_an_unknown_status_value() {
+    let rule = |value: &str| ShelfRule {
+        field: RuleField::Status,
+        op: RuleOp::Is,
+        value: value.into(),
+    };
+    let err = rule("paused").validate().unwrap_err();
+    assert!(err.contains("paused"), "error was {err}");
+    for status in crate::ReadingStatus::ALL {
+        assert!(rule(status.as_str()).validate().is_ok(), "{status:?}");
+    }
+}
+
+#[test]
 fn rule_validate_rejects_overlong_value_and_accepts_value_at_cap() {
     let overlong = ShelfRule {
         field: RuleField::Tag,

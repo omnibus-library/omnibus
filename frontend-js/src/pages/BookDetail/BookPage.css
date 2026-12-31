@@ -1,5 +1,5 @@
 :root {
-  /* Which way a page turn goes: 1 to a later tab, -1 to an earlier one. Set on the root so the transition's pseudo-elements inherit it. */
+  /* Which side a tab's panel slides in from: 1 for a later tab, -1 for an earlier one. */
   --dir: 1;
 }
 
@@ -57,9 +57,13 @@
   background: var(--bg-0);
   color: var(--ink-0);
 }
-/* An open menu, or a dialog opened from the stage, sits above the tabs; still under the top bar's 5. */
+/* An open menu, or a dialog opened from the stage, sits above the tabs and the panels; still under the top bar's 5. */
 .bp-stage:has([aria-expanded="true"], .bdmq-overlay) {
   z-index: 4;
+}
+/* A modal dialog's backdrop dims the top bar too and takes its clicks, so the stage rises over its 5. */
+.bp-stage:has([aria-modal="true"]) {
+  z-index: 6;
 }
 .bp-stage-body {
   max-width: var(--bp-page);
@@ -1131,22 +1135,14 @@ button.bp-byline-series {
   }
 }
 
-/* ---------- The panels, turned like pages ---------- */
+/* ---------- The panels ---------- */
 .bp-page {
   max-width: var(--bp-page);
   margin: 0 auto;
   padding: 60px var(--bp-gutter) 96px;
 }
-.bp-panels {
-  view-transition-name: bp-tab-page;
-}
-/* The view-transition name makes the panels a stacking context, so a dialog opened in one sits under the tabs' 3 unless the panels rise above them. */
-.bp-panels:has([aria-modal="true"]) {
-  position: relative;
-  z-index: 4;
-}
 .bp-page-enter {
-  animation: bp-page-in 440ms var(--ease-out) both;
+  animation: bp-page-in 250ms var(--ease-out) both;
 }
 @keyframes bp-page-in {
   from {
@@ -1154,33 +1150,6 @@ button.bp-byline-series {
     transform: perspective(1400px) translateX(calc(var(--dir) * 40px))
       rotateY(calc(var(--dir) * -6deg));
   }
-}
-@keyframes bp-page-out {
-  to {
-    opacity: 0;
-    transform: perspective(1400px) translateX(calc(var(--dir) * -40px))
-      rotateY(calc(var(--dir) * 8deg));
-  }
-}
-/* The live page keeps the ribbon's slide and the camera visible during the turn; only the panels are snapshotted. */
-::view-transition-old(root) {
-  animation: none;
-  opacity: 0;
-}
-::view-transition-new(root) {
-  animation: none;
-  mix-blend-mode: normal;
-}
-/* Unanimated, the group follows the live panel, so it never morphs from the Overview's height to a tall panel. */
-::view-transition-group(bp-tab-page) {
-  animation: none;
-}
-::view-transition-old(bp-tab-page) {
-  animation: bp-page-out 240ms var(--ease-in) both;
-  transform-origin: left center;
-}
-::view-transition-new(bp-tab-page) {
-  animation: bp-page-in 440ms var(--ease-out) both;
 }
 
 @media (max-width: 720px) {

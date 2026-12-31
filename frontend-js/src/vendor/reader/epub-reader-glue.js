@@ -70,6 +70,13 @@
  *     selection collapses to nothing, so the host can dismiss its
  *     selection UI without needing a scrim that would swallow the
  *     native handle drags.
+ * Others' highlights (drawn and hit-tested by `shared-highlights.js`):
+ *   - `__omnibusOnSharedHighlightTap(json)` — invoked when the user taps or
+ *     clicks a dotted line, with { line: { ids, passages: [{ text, ids }], rects,
+ *     at, own } }: every highlight on it, its notes grouped by passage, its rows on
+ *     the page and the point tapped in viewport coordinates, and the CFI range of
+ *     the user's own highlight at that point or null. `line` is null when they
+ *     tapped elsewhere with a list open.
  * Table-of-contents callback:
  *   - `__omnibusOnToc(json)` — invoked once the book is ready (and on
  *     requestToc()), with a flat [{ label, href, level }] array.
@@ -84,6 +91,9 @@
 
   var book = null;
   var rendition = null;
+  var shared = window.OmnibusSharedHighlights.create(function () {
+    return rendition;
+  });
   var relocateTimer = null;
   // Whether epub.js "locations" (the whole-book pagination map) are usable
   // for the current book — loaded from cache or generated. Until then the
@@ -425,6 +435,8 @@
         : null;
     return {
       cfi: cfi,
+      // Where the page on screen ends: how far others' highlights are asked for.
+      endCfi: (location && location.end && location.end.cfi) || null,
       page: page,
       totalPages: totalPages,
       pct: pct,
@@ -519,6 +531,8 @@
 
       installGestureNav();
       installSelectionClearWatch();
+      installSharedHighlightClicks();
+      rendition.on("rendered", shared.render);
       installContentEnhancements();
       installContentLinkNav();
       installStageResizeWatch(elementId);
@@ -542,6 +556,7 @@
       });
       rendition.themes.select(opts.theme || "dark");
       currentTheme = opts.theme || "dark";
+      shared.setInk(foregroundColorForTheme(currentTheme));
       currentFontsHref = opts.fontsHref || null;
       // Nothing has rendered yet, so the content hook applies both on first paint.
       currentFontFamily = opts.fontFamily || null;
@@ -2016,14 +2031,14 @@
         return;
       }
 
-      // Otherwise a stationary tap in the outer 20% gutters turns the page.
+      // Otherwise a stationary tap in the outer 20% gutters turns the page,
+      // unless it lands on a dotted line, which opens its list.
       if (Math.abs(dx) < 10 && Math.abs(dy) < 10 && dt < 500) {
         var tapX = t.clientX;
         if (!isHost) {
-          try {
-            var fe = (doc.defaultView || {}).frameElement;
-            if (fe) tapX += fe.getBoundingClientRect().left;
-          } catch (err) { /* cross-origin safety */ }
+          var tapAt = hostPoint(doc, t);
+          tapX = tapAt.x;
+          if (tapSharedHighlight(tapAt, e.target)) return;
         }
         var w = window.innerWidth || 360;
         if (tapX > w * 0.8) turnAnimated(1);
@@ -2032,6 +2047,83 @@
         else emitToggleChrome();
       }
     }, { passive: true });
+  }
+
+  // A section document's point in the host window's coordinates.
+  function hostPoint(doc, at) {
+    var x = at.clientX;
+    var y = at.clientY;
+    try {
+      var fe = (doc.defaultView || {}).frameElement;
+      if (fe) {
+        var r = fe.getBoundingClientRect();
+        x += r.left;
+        y += r.top;
+      }
+    } catch (err) { /* cross-origin safety */ }
+    return { x: x, y: y };
+  }
+
+  // Report a finished tap or click on a dotted line, or one elsewhere while a list
+  // is open. Answers whether the tap was spent on that. A link keeps its own tap.
+  function tapSharedHighlight(at, target) {
+    if (typeof window.__omnibusOnSharedHighlightTap !== "function") return false;
+    var onLink = target && target.closest && target.closest("a[href]");
+    var hit = onLink ? null : shared.at(at.x, at.y);
+    if (!hit && !shared.isOpen()) return false;
+    if (hit) {
+      hit.at = at;
+      hit.own = shared.under(ownHighlightCfis(), at.x, at.y);
+    }
+    window.__omnibusOnSharedHighlightTap(JSON.stringify({ line: hit }));
+    return true;
+  }
+
+  function ownHighlightCfis() {
+    var store = (rendition && rendition.annotations && rendition.annotations._annotations) || {};
+    return Object.keys(store)
+      .map(function (key) { return store[key]; })
+      .filter(function (entry) { return entry && entry.type === "highlight"; })
+      .map(function (entry) { return entry.cfiRange; });
+  }
+
+  // How long a click on a dotted line waits for a second one: a double-click selects
+  // a word, and starts with a click like any other.
+  var DOUBLE_CLICK_MS = 250;
+
+  // Clicks with a mouse. A finger's tap is read at touchend, and the click the
+  // browser makes up after it is ignored here.
+  function installSharedHighlightClicks() {
+    if (!rendition || !rendition.hooks || !rendition.hooks.content) return;
+    rendition.hooks.content.register(function (contents) {
+      var doc = contents.document;
+      var waiting = null;
+      var touchedAt = -Infinity;
+      var hadSel = false;
+      var selected = function () {
+        var s = doc.defaultView && doc.defaultView.getSelection();
+        return !!s && !s.isCollapsed && !!String(s).trim();
+      };
+      doc.addEventListener("touchend", function (e) {
+        touchedAt = e.timeStamp;
+      }, { passive: true });
+      // Pressing clears a selection before the click lands, and that press was for
+      // clearing it.
+      doc.addEventListener("mousedown", function () {
+        hadSel = selected();
+      }, true);
+      doc.addEventListener("click", function (e) {
+        if (waiting) clearTimeout(waiting);
+        waiting = null;
+        if (e.button !== 0 || e.detail > 1 || hadSel || selected()) return;
+        if (e.timeStamp - touchedAt < 1000) return;
+        var at = hostPoint(doc, e);
+        waiting = setTimeout(function () {
+          waiting = null;
+          if (doc.defaultView && !selected()) tapSharedHighlight(at, e.target);
+        }, DOUBLE_CLICK_MS);
+      });
+    });
   }
 
   // Ask the host to toggle the reader chrome (top/bottom bars). The bars are
@@ -2055,6 +2147,7 @@
     if (!rendition) return;
     rendition.themes.select(name);
     currentTheme = name;
+    shared.setInk(foregroundColorForTheme(name));
     // Re-tint reader-owned colours in every rendered section for the new ground.
     try {
       rendition.getContents().forEach(function (c) {
@@ -2129,6 +2222,7 @@
         /* view mid-teardown */
       }
     }
+    shared.render();
   }
 
   // Repaint once the pending reflow has settled: after the next paint
@@ -2189,6 +2283,23 @@
         rendition.annotations.remove(entry.cfiRange, "highlight");
       }
     }
+  }
+
+  // Marks others' highlights on the page: `[{ id, cfi, createdAt, text, hasNote }]`,
+  // replacing the last list. Kept across sections, and across a retried open, until
+  // `clearSharedHighlights`.
+  function setSharedHighlights(highlights) {
+    shared.set(highlights);
+  }
+
+  function clearSharedHighlights() {
+    shared.open(null);
+    shared.set([]);
+  }
+
+  // Tints the line of the highlight with this id while its list is open; null ends it.
+  function openSharedHighlight(id) {
+    shared.open(id);
   }
 
   function destroy() {
@@ -2744,6 +2855,9 @@
     addAnnotation: addAnnotation,
     removeAnnotation: removeAnnotation,
     clearAnnotations: clearAnnotations,
+    setSharedHighlights: setSharedHighlights,
+    clearSharedHighlights: clearSharedHighlights,
+    openSharedHighlight: openSharedHighlight,
     requestToc: requestToc,
     display: display,
     displayPercentage: displayPercentage,

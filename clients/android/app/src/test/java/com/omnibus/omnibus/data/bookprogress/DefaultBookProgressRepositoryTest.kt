@@ -39,6 +39,8 @@ private fun alignmentPath(uuid: String) = "/api/books/$uuid/alignment"
 
 private fun manifestPath(uuid: String) = "/api/audiobooks/$uuid/manifest"
 
+private fun chapterListPath(uuid: String) = "/api/ebooks/$uuid/chapters"
+
 /** One epub record and one audio record, as the server writes them. */
 private fun progressBody(uuid: String) = """{"book_uuid":"$uuid","records":[
     {"book_uuid":"$uuid","format":"epub","epub_cfi":"y","progress_percent":40.0,"updated_at":100,"client_updated_at":100},
@@ -255,6 +257,31 @@ class DefaultBookProgressRepositoryTest : DescribeSpec({
             }
         }
 
+        context("when the alignment places each chapter in a spine document") {
+            it("gives each chapter its spine index and anchor path") {
+                withScriptedServer {
+                    val uuid = randomString()
+                    script.answer(
+                        alignmentPath(uuid),
+                        reply(
+                            200,
+                            """{"ebook":{"chapters":[
+                                {"title":"One","percent":0.0,"spine_index":3,"anchor_path":"/4/2/6"},
+                                {"title":"Two","percent":50.0,"spine_index":3},
+                                {"title":"Three","percent":75.0,"spine_index":5,"anchor_path":null}
+                              ]},"audio_files":[]}""",
+                        ),
+                    )
+
+                    (sut(server.url("/")).getChapters(uuid) as BookChaptersResult.Success).ebookChapters shouldBe listOf(
+                        BookChapter(0, "One", 0f, spineIndex = 3, anchorPath = "/4/2/6"),
+                        BookChapter(1, "Two", .5f, spineIndex = 3, anchorPath = null),
+                        BookChapter(2, "Three", .75f, spineIndex = 5, anchorPath = null),
+                    )
+                }
+            }
+        }
+
         context("when the alignment names a listened file") {
             it("TC-59: gives the audio chapters from that file's manifest") {
                 withScriptedServer {
@@ -348,6 +375,88 @@ class DefaultBookProgressRepositoryTest : DescribeSpec({
         context("when the uuid is blank") {
             it("TC-61: fails with NotFound") {
                 sut().getChapters(" ") shouldBe BookChaptersResult.Failed(BookProgressError.NotFound)
+            }
+        }
+    }
+
+    describe("reading a book's chapter list") {
+        context("when the book has text") {
+            it("gives the entries in the server's order, with the spine count") {
+                withScriptedServer {
+                    val uuid = randomString()
+                    script.answer(
+                        chapterListPath(uuid),
+                        reply(
+                            200,
+                            """{"book_uuid":"$uuid","has_text":true,"spine_count":9,"chapters":[
+                                {"ordinal":1,"title":"Beta","spine_index":4},
+                                {"ordinal":0,"title":"Alpha","spine_index":2}
+                              ]}""",
+                        ),
+                    )
+
+                    sut(server.url("/")).getChapterList(uuid) shouldBe BookChapterListResult.Success(
+                        hasText = true,
+                        spineCount = 9,
+                        chapters = listOf(ChapterListEntry("Beta", 4), ChapterListEntry("Alpha", 2)),
+                    )
+                }
+            }
+
+            it("reads api/ebooks/{uuid}/chapters with the uuid path-encoded") {
+                withScriptedServer {
+                    val uuid = "a b/c"
+                    script.answer(
+                        "/api/ebooks/a%20b%2Fc/chapters",
+                        reply(200, """{"book_uuid":"$uuid","has_text":true,"spine_count":0,"chapters":[]}"""),
+                    )
+
+                    sut(server.url("/")).getChapterList(uuid)
+
+                    val request = server.takeRequest()
+                    request.method shouldBe "GET"
+                    request.url.encodedPath shouldBe "/api/ebooks/a%20b%2Fc/chapters"
+                }
+            }
+        }
+
+        context("when the book has no text") {
+            it("says so, with no chapters") {
+                withScriptedServer {
+                    val uuid = randomString()
+                    script.answer(
+                        chapterListPath(uuid),
+                        reply(200, """{"book_uuid":"$uuid","has_text":false,"spine_count":0,"chapters":[]}"""),
+                    )
+
+                    sut(server.url("/")).getChapterList(uuid) shouldBe
+                        BookChapterListResult.Success(hasText = false, spineCount = 0, chapters = emptyList())
+                }
+            }
+        }
+
+        context("when the read fails") {
+            it("maps each status and unusable body to its error") {
+                withScriptedServer {
+                    checkAll(Exhaustive.collection(readFailures())) { (response, error) ->
+                        val uuid = randomString()
+                        script.answer(chapterListPath(uuid), response)
+
+                        sut(server.url("/")).getChapterList(uuid) shouldBe BookChapterListResult.Failed(error)
+                    }
+                }
+            }
+        }
+
+        context("when no server is saved") {
+            it("fails with NoServer") {
+                sut().getChapterList(randomString()) shouldBe BookChapterListResult.Failed(BookProgressError.NoServer)
+            }
+        }
+
+        context("when the uuid is blank") {
+            it("fails with NotFound, without a request") {
+                sut().getChapterList(" ") shouldBe BookChapterListResult.Failed(BookProgressError.NotFound)
             }
         }
     }

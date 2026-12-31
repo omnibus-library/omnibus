@@ -15,16 +15,30 @@ final class BookDetailModel {
     /// Why the last reviews read settled with nothing to show, if it did —
     /// so the card says so instead of loading on. Cleared when a read starts.
     var reviewsFailure: ReviewsReadFailure?
-    var readStatus: ReadStatus = .unread
+    var readStatus: ReadingStatus = .unread
     /// Whether `readStatus` is an answer rather than the unread it starts on.
     var readStatusKnown = false
+    /// The whole status record: the reads line's count and dates, and whether
+    /// a read ever finished. `nil` until the first read answers.
+    var readRecord: ReadStatusRecord?
     /// When the book became finished. `nil` for a status set before the server
     /// kept the date, which the page says nothing about rather than guessing.
     var finishedAt: Int64?
+    /// Your reads of the book, newest first; `nil` until the first read answers.
+    var reads: [ReadingAttempt]?
+    /// Whether `reads` being `nil` means anything yet.
+    var readsAnswer = ReadAnswer.waiting
     var journals: [JournalEntry] = []
     /// Whether `journals` being empty means anything yet.
     var journalsAnswer = ReadAnswer.waiting
     var highlights: [Highlight] = []
+    /// Notes other readers shared on this book that you may see. Online-only:
+    /// nil until the server answers, and while it can't be reached.
+    var sharedNotes: SharedNotes?
+    /// `sharedNotes` as the Highlights tab's map holds them, worked out when they arrive.
+    var sharedNoteIndex = SharedNoteIndex.none
+    /// What the tab's sorts and searches read off each of `highlights`, worked out when they arrive.
+    var highlightIndex = HighlightIndex([])
     var bookmarks: [Bookmark] = []
     var wishlistEntry: WishlistEntry?
     /// Cross-format sync state for the Files tab; `nil` while unknown
@@ -34,15 +48,28 @@ final class BookDetailModel {
     /// action are drawn from.
     var epubProgress: ProgressRecord?
     var audioProgress: ProgressRecord?
+    /// Whether each saved position has been read, which is an answer even when there is none.
+    var epubProgressSettled = false
+    var audioProgressSettled = false
     /// Whole-book audio length from the manifest, for turning an audio
     /// position into a fraction. `nil` until fetched, and for HLS manifests.
     var audioDuration: Double?
     /// The audiobook's chapter marks, which divide the bar for a book with no
     /// ebook to take its chapters from.
     var audioChapters: [ChapterInfo] = []
+    /// Whether the read for `audioDuration` has run its course, which is an answer even when it failed.
+    var audioDurationSettled = false
     /// The ebook's chapters, with where each starts in the book — the bar's
     /// divisions, and how a kept line finds its chapter.
     var chapters: [AlignmentEbookChapter] = []
+    /// Whether `chapters` being empty means anything yet.
+    var chaptersAnswer = ReadAnswer.waiting
+    /// The chapters route's table of contents, which places highlights in a book
+    /// the alignment has no chapters for; `nil` until the first read answers. Read
+    /// when the Highlights tab first opens, since nothing else on the page wants it.
+    var chapterList: ChapterList?
+    /// Whether `chapterList` being `nil` means anything yet.
+    var chapterListAnswer = ReadAnswer.waiting
     /// This reader's sittings of this book, newest first.
     var sessions: [SessionLogEntry] = []
     /// Whether `sessions` being empty means anything yet.
@@ -57,7 +84,9 @@ final class BookDetailModel {
     var household: [BookHouseholdReader] = []
     /// Where the rest of the series stands, read once the book is finished: the
     /// finish card skips what's already read.
-    var seriesStatuses: [String: ReadStatus] = [:]
+    var seriesStatuses: [String: ReadingStatus] = [:]
+    /// The Reread prompt, while it is up, and what opened it.
+    var rereadPrompt: RereadEntry?
     /// Bumped when the book becomes finished with the page up, which is what
     /// the burst around the cover goes off for.
     var celebrations = 0
@@ -119,12 +148,14 @@ final class BookDetailModel {
                 for await record in UserDataService.progress(uuid: uuid, format: .epub).values() {
                     self.epubProgress = record
                 }
+                if !Task.isCancelled { self.epubProgressSettled = true }
             }
             group.addTask { @MainActor in
                 for await record in UserDataService.progress(uuid: uuid, format: .audio).values() {
                     self.audioProgress = record
                     if let book = self.book { self.loadRelated(book) }
                 }
+                if !Task.isCancelled { self.audioProgressSettled = true }
             }
             group.addTask { @MainActor in
                 await self.loadSessions(uuid: uuid)
@@ -136,16 +167,16 @@ final class BookDetailModel {
                 for await record in UserDataService.readStatus(uuid: uuid).values() {
                     // Closing the reader on its last page lands here.
                     if FinishCopy.celebrates(
-                        settled: self.readStatusSettled, was: self.readStatus, now: record.status
+                        settled: self.readStatusSettled, was: self.readStatus, now: record.effective
                     ) {
                         self.celebrations += 1
                     }
-                    self.readStatus = record.status
-                    self.finishedAt = record.finishedAt
-                    self.readStatusKnown = true
-                    self.loadSeriesStatuses()
+                    self.adopt(record)
                 }
                 self.readStatusSettled = true
+            }
+            group.addTask { @MainActor in
+                await self.loadReads(uuid: uuid)
             }
             group.addTask { @MainActor in
                 if self.journalsAnswer == .failed { self.journalsAnswer = .waiting }
@@ -159,8 +190,13 @@ final class BookDetailModel {
                 for await items in UserDataService.highlights(uuid: uuid).values() {
                     // Sorted once at ingestion: the tab redraws with the page,
                     // so a per-render sort is a cost a long list pays constantly.
+                    // The index carries the same for the tab's own sorts and searches.
                     self.highlights = items.sorted { $0.createdAt > $1.createdAt }
+                    self.highlightIndex = HighlightIndex(items)
                 }
+            }
+            group.addTask { @MainActor in
+                await self.loadSharedNotes(uuid: uuid)
             }
             group.addTask { @MainActor in
                 for await items in UserDataService.bookmarks(uuid: uuid).values() {
@@ -181,11 +217,34 @@ final class BookDetailModel {
                 }
             }
             group.addTask { @MainActor in
+                if self.chaptersAnswer == .failed { self.chaptersAnswer = .waiting }
                 for await marks in LibraryService.chapters(uuid: uuid).values() {
-                    self.chapters = marks
+                    // The cache holds the bare array, so one written before the server sorted stays unsorted.
+                    self.chapters = AlignmentEbook.readingOrder(marks)
+                    self.chaptersAnswer = .known
                 }
+                if self.chaptersAnswer != .known, !Task.isCancelled { self.chaptersAnswer = .failed }
             }
         }
+    }
+
+    /// Others' notes on the book; a failed read keeps the last answer rather than claiming none.
+    func loadSharedNotes(uuid: String, api: ClubsAPI = .live) async {
+        guard let fresh = try? await api.bookNotes(uuid) else { return }
+        sharedNotes = fresh
+        sharedNoteIndex = SharedNoteIndex(fresh.notes)
+    }
+
+    /// Read the chapters route's table of contents, replica first. Not part of `load`: only the
+    /// Highlights tab wants it, so it is asked for when that tab opens and not again once answered.
+    func loadChapterList(uuid: String) async {
+        guard chapterListAnswer != .known else { return }
+        chapterListAnswer = .waiting
+        for await list in LibraryService.chapterList(uuid: uuid).values() {
+            chapterList = list
+            chapterListAnswer = .known
+        }
+        if chapterListAnswer != .known, !Task.isCancelled { chapterListAnswer = .failed }
     }
 
     /// Read the suggestions, and keep asking while the server says it is still
@@ -257,8 +316,11 @@ final class BookDetailModel {
             relatedAudioFile = audioFile
             audioDuration = nil
             audioChapters = []
+            audioDurationSettled = false
             relatedInFlight = false
         }
+        // Nothing to measure against, or already measured: there is no read to wait for.
+        if !book.hasAudiobook || audioDuration != nil { audioDurationSettled = true }
         guard !relatedInFlight else { return }
 
         let seriesId = seriesBooks.isEmpty ? book.seriesId : nil
@@ -295,6 +357,7 @@ final class BookDetailModel {
                         guard self.relatedAudioFile == audioFile else { return }
                         self.audioDuration = manifest?.totalDuration
                         self.audioChapters = manifest?.chapters ?? []
+                        self.audioDurationSettled = true
                     }
                 }
             }
@@ -313,13 +376,13 @@ final class BookDetailModel {
         Task { @MainActor in
             // Committed whole: answers landing one at a time could walk the card
             // along the series.
-            var answers: [String: ReadStatus] = [:]
-            await withTaskGroup(of: (String, ReadStatus?).self) { group in
+            var answers: [String: ReadingStatus] = [:]
+            await withTaskGroup(of: (String, ReadingStatus?).self) { group in
                 for member in others {
                     group.addTask { @MainActor in
-                        var status: ReadStatus?
+                        var status: ReadingStatus?
                         for await record in UserDataService.readStatus(uuid: member.uuid).values() {
-                            status = record.status
+                            status = record.effective
                         }
                         return (member.uuid, status)
                     }
@@ -373,19 +436,102 @@ final class BookDetailModel {
         reviews = settled
     }
 
-    func setStatus(_ status: ReadStatus, uuid: String) async {
-        // The server stamps a book that becomes finished; say the same here
-        // until its answer lands, and keep the date of one that already was.
-        if status != .finished {
-            finishedAt = nil
-        } else if readStatus != .finished {
-            finishedAt = Int64(Date().timeIntervalSince1970)
-            celebrations += 1
+    /// Whether any read of the book finished — what unlocks spoilers and lists
+    /// Rereading in the status menu.
+    var hasFinishedRead: Bool { readRecord?.finishedBefore ?? (readStatus == .finished) }
+
+    /// Read your reads of the book, replica first. Also the log's Retry.
+    func loadReads(uuid: String) async {
+        if readsAnswer == .failed { readsAnswer = .waiting }
+        for await list in UserDataService.reads(uuid: uuid).values() {
+            reads = list
+            readsAnswer = .known
         }
-        readStatus = status
+        if readsAnswer != .known, !Task.isCancelled { readsAnswer = .failed }
+    }
+
+    /// Show a status record: the derived status and what the card says about it.
+    func adopt(_ record: ReadStatusRecord) {
+        readRecord = record
+        readStatus = record.effective
+        finishedAt = record.finishedAt
         readStatusKnown = true
         loadSeriesStatuses()
-        await UserDataService.setReadStatus(uuid: uuid, status: status)
+    }
+
+    /// Pick a status from the menu. Reading or Rereading on a finished book asks first.
+    func pick(_ status: ReadingStatus, uuid: String) async {
+        guard status != readStatus else { return }
+        if Self.picksAskFirst(status, current: readStatus) {
+            rereadPrompt = .menu
+            return
+        }
+        await setStatus(status, uuid: uuid)
+    }
+
+    /// Whether picking `status` opens the Reread prompt rather than writing.
+    nonisolated static func picksAskFirst(_ status: ReadingStatus, current: ReadingStatus) -> Bool {
+        current == .finished && status.isOpen
+    }
+
+    /// The statuses the menu lists, in order: Rereading only once a read finished.
+    nonisolated static func menuStatuses(hasFinishedRead: Bool) -> [ReadingStatus] {
+        ReadingStatus.allCases.filter { $0 != .rereading || hasFinishedRead }
+    }
+
+    /// Choose a status. The predicted result shows at once — it may differ from
+    /// the choice — and the server's answer once the write lands.
+    func setStatus(_ status: ReadingStatus, uuid: String) async {
+        let was = readStatus
+        let choice = await UserDataService.chooseLocally(uuid: uuid, status: status)
+        if was != .finished, choice.record.effective == .finished { celebrations += 1 }
+        adopt(choice.record)
+        await reloadReads(uuid)
+        await UserDataService.sendReadStatus(choice.body)
+        await reloadReads(uuid)
+    }
+
+    /// Start a reread, from the beginning or keeping the place. Shows Rereading
+    /// at once, offline included; `queued` runs once the writes are in the
+    /// replica — the moment a reader opened next starts where the reread does.
+    func reread(fromBeginning: Bool, uuid: String, queued: () -> Void = {}) async {
+        let (epub, audio) = (epubProgress, audioProgress)
+        let choice = await UserDataService.chooseLocally(uuid: uuid, status: .rereading)
+        adopt(choice.record)
+        await UserDataService.queueReread(
+            choice.body, fromBeginning: fromBeginning, epub: epub, audio: audio,
+            firstAudioFileID: book?.audioFiles.first?.id
+        )
+        if fromBeginning {
+            epubProgress = await UserDataService.localProgress(uuid: uuid, format: .epub)
+            audioProgress = await UserDataService.localProgress(uuid: uuid, format: .audio)
+            // A player still holding the book would otherwise go on from where it was.
+            await AudioPlayer.shared.restartForReread(uuid: uuid)
+        }
+        await reloadReads(uuid)
+        queued()
+        await UserDataService.pushReread(uuid)
+        await reloadReads(uuid)
+    }
+
+    /// Delete one read; it leaves the list at once.
+    func deleteRead(_ read: ReadingAttempt, uuid: String) async {
+        guard let delete = await UserDataService.deleteReadLocally(read, uuid: uuid) else { return }
+        adopt(delete.record)
+        await reloadReads(uuid)
+        await UserDataService.sendDelete(path: delete.path, uuid: uuid)
+        await reloadReads(uuid)
+    }
+
+    /// The reads the replica holds now, after a write predicted or refreshed them.
+    func reloadReads(_ uuid: String) async {
+        if let held: [ReadingAttempt] = await Cache.cachedOnly(CacheKey.reads(uuid)) {
+            reads = held
+            readsAnswer = .known
+        }
+        if let held: ReadStatusRecord = await Cache.cachedOnly(CacheKey.readStatus(uuid)) {
+            adopt(held)
+        }
     }
 
     /// Whether this reader has a saved position in either format.
@@ -412,6 +558,17 @@ final class BookDetailModel {
             epubPercent: epubProgress?.progressPercent,
             audioSeconds: audioProgress?.audioPositionSeconds,
             audioDuration: audioProgress?.totalDurationSeconds ?? audioDuration
+        )
+    }
+
+    /// Whether the reader's place in the book can be stated yet: both saved positions read, and the
+    /// audio length a listening position is measured against.
+    var progressAnswer: ReadAnswer {
+        DetailRead.positionAnswer(
+            epubSettled: epubProgressSettled, audioSettled: audioProgressSettled,
+            epubStarted: epubProgress != nil, audioSeconds: audioProgress?.audioPositionSeconds,
+            lengthKnown: (audioProgress?.totalDurationSeconds ?? audioDuration) != nil,
+            lengthSettled: audioDurationSettled
         )
     }
 

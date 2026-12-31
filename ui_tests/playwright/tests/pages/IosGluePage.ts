@@ -1,7 +1,6 @@
 import { resolve } from "node:path";
-import type { Locator, Page } from "@playwright/test";
-
 import type {
+  AnnotationTap,
   Direction,
   EarlyCalls,
   GlueOptions,
@@ -12,7 +11,7 @@ import type {
   Settled,
 } from "../data/iosGlue";
 import { nextFrame } from "../utils/dom";
-import { BasePage } from "./BasePage";
+import { GluePage } from "./GluePage";
 
 const GLUE_ORIGIN = "http://ios-glue.test";
 const GLUE_DIR = resolve(
@@ -30,6 +29,7 @@ const GLUE_FILES = new Set([
   "reader.html",
   "jszip.min.js",
   "epub.min.js",
+  "shared-highlights.js",
   "epub-reader-glue.js",
 ]);
 
@@ -43,24 +43,13 @@ const PREVIOUS_GUTTER_X = 20;
  * through the entry points the Swift host calls. Not the web app: it has no
  * hydration, so it opens itself rather than through `BasePage.open`.
  */
-export class IosGluePage extends BasePage {
+export class IosGluePage extends GluePage {
   protected readonly urlPattern = /ios-glue\.test\/reader\.html$/;
-
-  readonly stageFrame: Locator;
 
   // What the page asked the origin for that it does not serve. On iOS each is
   // a scheme-handler failure, and one before `ready` is the "couldn't open"
   // screen.
   private readonly unserved: string[] = [];
-
-  constructor(page: Page) {
-    super(page);
-    this.stageFrame = page.locator("#stage iframe");
-  }
-
-  protected get readyLocator(): Locator {
-    return this.stageFrame;
-  }
 
   /**
    * Serves the reader page byte for byte off disk on a routed origin, opens
@@ -96,6 +85,8 @@ export class IosGluePage extends BasePage {
         w.glueSelections = [];
         w.glueRelocates = [];
         w.glueTurnRequests = [];
+        w.glueTaps = [];
+        w.glueChromeToggles = 0;
         w.glueStatus = null;
         w.__omnibusOnSelection = (json) => {
           w.glueSelections.push(JSON.parse(json));
@@ -123,6 +114,12 @@ export class IosGluePage extends BasePage {
         };
         w.__omnibusOnTurnRequest = (dir) => {
           w.glueTurnRequests.push(dir);
+        };
+        w.__omnibusOnAnnotationTap = (json) => {
+          w.glueTaps.push(JSON.parse(json));
+        };
+        w.__omnibusOnToggleChrome = () => {
+          w.glueChromeToggles += 1;
         };
         w.OmnibusReader.init("stage", "/book.epub", {
           theme: "light",
@@ -312,6 +309,60 @@ export class IosGluePage extends BasePage {
     });
     await cdp.detach();
     return midSwipe;
+  }
+
+  async tapWord(id: string, word: string): Promise<void> {
+    const at = await this.wordPoint(id, word);
+    await this.page.touchscreen.tap(at.x, at.y);
+  }
+
+  /** Rests a finger on `word` until it selects something, then lifts. */
+  async holdWord(id: string, word: string): Promise<void> {
+    const at = await this.wordPoint(id, word);
+    const cdp = await this.page.context().newCDPSession(this.page);
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: [{ ...at, id: 1 }],
+    });
+    await this.page.waitForFunction(
+      () => (window as unknown as GlueWindow).glueSelections.length > 0,
+    );
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchEnd",
+      touchPoints: [],
+    });
+    await cdp.detach();
+  }
+
+  /** Every tap on a highlight or a dotted line the glue has reported. */
+  async annotationTaps(): Promise<AnnotationTap[]> {
+    return this.page.evaluate(() => (window as unknown as GlueWindow).glueTaps);
+  }
+
+  /** How often a tap has asked to show or hide the reader's bars. */
+  async chromeToggles(): Promise<number> {
+    return this.page.evaluate(
+      () => (window as unknown as GlueWindow).glueChromeToggles,
+    );
+  }
+
+  /** Takes every highlight of the reader's own off the page. */
+  async clearOwnHighlights(): Promise<void> {
+    await this.page.evaluate(() =>
+      (window as unknown as GlueWindow).OmnibusReader.clearAnnotations(),
+    );
+  }
+
+  /** The solid lines under the reader's own highlights with a note: the foot of each row, in window coordinates. */
+  async noteLineFeet(): Promise<number[]> {
+    return this.page
+      .locator("#stage svg g[ref='omn-note'] line")
+      .evaluateAll((lines) =>
+        lines.map((line) => {
+          const svg = line.closest("svg")?.getBoundingClientRect();
+          return (svg?.top ?? 0) + Number(line.getAttribute("y1"));
+        }),
+      );
   }
 
   async tapNextGutter(): Promise<void> {

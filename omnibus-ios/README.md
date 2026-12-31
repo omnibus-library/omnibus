@@ -160,9 +160,24 @@ force quit.
 
 ## Shell
 
-Four tabs, one job each — **Library · Search · Stats · You**.
+Four tabs, one job each — **Home · Library · Search · You**. Stats lives in
+Home's Stats widget and in You's Library list; a temporary **Start on
+Library** switch under You's Testing heading brings back the old bar, with
+Library first and Stats in place of Home.
 
-The landing screen answers one question: *what do I want to do right now?* For a
+**Home** is a page of widgets the reader arranges: Current Read, Clubs,
+Requests, Wishlist, Stats, Library, Shelves, Series, Search and Scanner, each at
+the sizes it allows on a three-column grid, never twice. The layout is kept on
+the device (`omnibus.home.layout`, the same JSON the Android client writes), is
+read back safely, and is never queued for the server. A phone shows one scroll;
+from 600pt wide, and with room for four rows, two pages sit side by side and
+scroll together, split at the hinge of a folded iPhone Duo. Each widget loads
+on its own, replica first, and fails alone. Edit mode (the pencil) offers a size
+picker per widget, a remove badge, Add a Widget, and a long press to drag a
+widget to a new place. `Features/Home/` has the files; `docs/ios.md` says how
+they fit.
+
+The Library screen's landing answers one question: *what do I want to do right now?* For a
 reading app that is almost always "carry on with what I'm reading", so it leads
 with a **Continue hero** — a full-width card with real artwork, progress, and a
 Play/Read button. More than one book in progress pages horizontally in the same
@@ -404,7 +419,8 @@ already reserves its room, so a toggle never moves the page.
 
 > `Reader/Web/epub-reader-glue.js` has **diverged** from
 > `frontend-js/src/vendor/reader/` — it carries iOS-only additions the web build
-> doesn't have: annotation taps (`__omnibusOnAnnotationTap`), note underlines,
+> doesn't have: annotation taps (`__omnibusOnAnnotationTap`, which also carry the
+> dotted line tapped; the web glue reports those alone), note underlines,
 > `seek(fraction, id)` for the scrubber and follow jumps, `chapterPagesLeft` and
 > `settledSeek` on the relocate payload,
 > `applyHostGround` (paints the host document the page's ground, so the bands
@@ -413,7 +429,11 @@ already reserves its room, so a toggle never moves the page.
 > `getSelection` can't drop it). Merge changes from
 > the web copy rather than overwriting. The bridge depends on
 > `buildRelocateData`'s payload shape (`pct`, `chapter` as an index,
-> `chapterTitle`, `chapterPagesLeft`, `settledSeek`).
+> `chapterTitle`, `chapterPagesLeft`, `settledSeek`, `endCfi`).
+>
+> `Reader/Web/shared-highlights.js`, which draws others' highlights, has **not**
+> diverged: it is the web reader's file byte for byte, and a test fails when the
+> copies differ. Change both together.
 
 **One tap on a highlight arrives twice.** The mark's own listener reports an
 annotation tap, and the same touch bubbles to the document as a page tap — and
@@ -427,6 +447,12 @@ epub.js's mark pane handles pointer events, and the tap-target check does not
 hold. While the menu is open a transparent SwiftUI layer takes every touch, so
 one tap anywhere closes it and a gutter tap can't turn the page out from under
 a menu that is about a passage on it.
+
+**The reader holds the screen for four minutes, not for as long as a book is
+open.** iOS has no API to read or change Auto-Lock, only the idle timer's on/off
+flag, so the hold is a fixed 240 seconds after each touch, then the system's
+Auto-Lock takes over. `keepsScreenAwakeWhileReading()` is attached once, in
+`MainTabView` around all three readers; see `Reader/ReaderScreenAwake.swift`.
 
 **ATS is off, and `NSAllowsArbitraryLoads` has to be the only key.** Omnibus is
 self-hosted, so the server is whatever machine the reader runs it on — usually
@@ -548,8 +574,11 @@ holding the tall-screen fraction there re-creates the squeeze.
 **Car Mode is a face, not a mode.** It drives the same `AudioPlayer` and adds no
 playback behaviour — five targets none smaller than a thumb, and nothing that
 needs aiming (scrubber, chapter list, speed, bookmarks) reachable from it. It
-holds `isIdleTimerDisabled` while open, since a driver won't tap every 30 seconds
-to keep the screen up and a dark screen is the only reason they'd look down.
+holds the screen on through `ScreenAwake` while open, since a driver won't tap
+every 30 seconds to keep the screen up and a dark screen is the only reason
+they'd look down. `isIdleTimerDisabled` is one process-wide flag, so Car Mode and
+each reader hold it under an id of their own and `ScreenAwake` keeps it on while
+any does.
 
 **Cached reads have a freshness bound.** `Cache.readThrough` serves the replica
 within `freshnessWindow` (45s) and goes to the network past it, falling back to

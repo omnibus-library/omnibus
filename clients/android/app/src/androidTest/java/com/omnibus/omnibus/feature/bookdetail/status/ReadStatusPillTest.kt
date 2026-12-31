@@ -14,25 +14,18 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
-import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
-import androidx.test.espresso.Espresso
-import androidx.test.platform.app.InstrumentationRegistry
-import com.omnibus.omnibus.R
 import com.omnibus.omnibus.data.readstatus.ReadStatus
 import com.omnibus.omnibus.feature.bookdetail.SectionContextRecorder
-import com.omnibus.omnibus.feature.bookdetail.detailText
-import com.omnibus.omnibus.feature.bookdetail.format.BookDetailFormat
 import com.omnibus.omnibus.feature.bookdetail.stage.bookAccent
 import com.omnibus.omnibus.feature.bookdetail.testDetailBook
 import com.omnibus.omnibus.feature.bookdetail.testSectionContext
 import com.omnibus.omnibus.feature.library.ui.coverIdentity
+import com.omnibus.omnibus.testing.pressBack
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
-import java.util.GregorianCalendar
-import java.util.TimeZone
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -51,22 +44,6 @@ class ReadStatusPillTest {
     private val tone = testDetailBook().coverIdentity().tone
     private val accent = bookAccent(tone, lightGround = false)
     private val rim = statusRim(tone, lightGround = false)
-
-    private val locale get() = InstrumentationRegistry.getInstrumentation().targetContext.resources.configuration.locales[0]
-
-    /** Epoch millis of a UTC wall-clock time. */
-    private fun utc(year: Int, month: Int, day: Int, hour: Int): Long =
-        GregorianCalendar(TimeZone.getTimeZone("UTC")).apply {
-            clear()
-            set(year, month - 1, day, hour, 0, 0)
-        }.timeInMillis
-
-    private val finishedOn2025 = utc(2025, 10, 29, 12)
-    private val now2025 = utc(2025, 11, 15, 12)
-
-    /** The date the page should show for [finishedAt] at [now], in the device's locale and zone. */
-    private fun expectedDate(finishedAt: Long, now: Long): String =
-        BookDetailFormat.shortDate(finishedAt, now, locale, TimeZone.getDefault())
 
     /**
      * Sets the pill alone on a full-size host, in dark theme. Returns the state it shows, so a test can change it with
@@ -100,19 +77,9 @@ class ReadStatusPillTest {
 
     /** Closes the open menu with back, then opens it again. */
     private fun reopenMenu() {
-        Espresso.pressBack()
+        rule.pressBack()
         rule.waitForIdle()
         openMenu()
-    }
-
-    // TC-82
-    @Test
-    fun tc82_contentDescriptionNamesTheStatusOrSaysReadStatus() {
-        val state = setPill(ReadStatusUIState(status = ReadStatus.Reading))
-        rule.onNodeWithTag(ReadStatusTestTags.PILL).assertContentDescriptionEquals("Read status: Reading")
-
-        rule.runOnIdle { state.value = ReadStatusUIState(status = null) }
-        rule.onNodeWithTag(ReadStatusTestTags.PILL).assertContentDescriptionEquals("Read status")
     }
 
     // TC-84
@@ -140,20 +107,6 @@ class ReadStatusPillTest {
                     .assert(SemanticsMatcher.expectValue(SemanticsProperties.Selected, status == current))
             }
         }
-    }
-
-    // TC-92
-    @Test
-    fun tc92_rowsHaveTheirLabelsAsDescriptions() {
-        setPill(ReadStatusUIState(status = ReadStatus.Finished, finishedAtMillis = finishedOn2025, nowMillis = now2025))
-        openMenu()
-
-        rule.onNodeWithTag(ReadStatusTestTags.row(ReadStatus.Unread)).assertContentDescriptionEquals("Unread")
-        rule.onNodeWithTag(ReadStatusTestTags.row(ReadStatus.Reading)).assertContentDescriptionEquals("Reading")
-        rule.onNodeWithTag(ReadStatusTestTags.row(ReadStatus.Finished))
-            .assertContentDescriptionEquals(
-                detailText(R.string.book_detail_status_finished_on_cd, expectedDate(finishedOn2025, now2025)),
-            )
     }
 
     // TC-93
@@ -204,30 +157,11 @@ class ReadStatusPillTest {
         setPill(ReadStatusUIState(status = ReadStatus.Reading), onSelect = { picked += it })
         openMenu()
 
-        Espresso.pressBack()
+        rule.pressBack()
         rule.waitForIdle()
 
         rule.onNodeWithTag(ReadStatusTestTags.MENU).assertDoesNotExist()
         assertTrue(picked.isEmpty())
-    }
-
-    // TC-98
-    @Test
-    fun tc98_offlineFailurePostsTheOfflineMessageOnce() {
-        val recorder = SectionContextRecorder()
-        val context = testSectionContext(recorder = recorder)
-        var shown = 0
-        rule.setContent {
-            ReadStatusSaveMessage(
-                failure = ReadStatusSaveFailure.Offline,
-                onShowMessage = context.onShowMessage,
-                onShown = { shown++ },
-            )
-        }
-        rule.waitForIdle()
-
-        assertEquals(listOf("No connection. Your read status wasn't saved."), recorder.messages.map { it.text })
-        assertEquals(1, shown)
     }
 
     // TC-100

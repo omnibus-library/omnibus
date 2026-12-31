@@ -44,6 +44,7 @@ private fun ShelfDetail.toJson(): String = buildJsonObject {
     put("owner_user_id", shelf.ownerUserId)
     put("owner_username", shelf.ownerUsername)
     put("owner_has_avatar", shelf.ownerHasAvatar)
+    put("favorite", shelf.favorite)
     put("kind", shelf.kind.name.lowercase())
     put("name", shelf.name)
     put("description", description)

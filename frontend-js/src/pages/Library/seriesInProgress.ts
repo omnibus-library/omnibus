@@ -1,5 +1,5 @@
 import type { SeriesBook, SeriesInProgress } from "../../api";
-import { tileBar } from "../../components/Browse/bookStates";
+import { isOpen, tileBar } from "../../components/Browse/bookStates";
 import {
   bookNumber,
   type NextAction,
@@ -30,10 +30,10 @@ export function seriesRow(series: SeriesInProgress): SeriesRow | null {
   if (!next) return null;
   const state = series.reading.get(next.uuid) ?? null;
   const target: NextUp =
-    state?.status === "reading"
+    state && isOpen(state)
       ? { kind: "resume", book: next, state }
       : { kind: "start", book: next, state, fresh: false };
-  const percent = state?.status === "reading" ? state.percent : null;
+  const percent = isOpen(state) ? (state?.percent ?? null) : null;
   return {
     series,
     next,
@@ -47,9 +47,11 @@ export function seriesRow(series: SeriesInProgress): SeriesRow | null {
       .filter((part) => part !== null)
       .join(" · "),
     segments: series.books.map((b) => tileBar(series.reading.get(b.uuid)) ?? 0),
-    finished: series.books.filter(
-      (b) => series.reading.get(b.uuid)?.status === "finished",
-    ).length,
+    // A reread book has been read once already.
+    finished: series.books.filter((b) => {
+      const status = series.reading.get(b.uuid)?.status;
+      return status === "finished" || status === "rereading";
+    }).length,
     total: series.books.length,
     action: nextAction(target),
   };

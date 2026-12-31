@@ -89,10 +89,13 @@ Record the position you *left at* explicitly. That is the claim the audit tests.
 
 ## Sharp edges
 
-- **Opening the book set its read status to reading.** Expected. You did not do
-  it and it is not a finding.
-- **Reaching the end marks it finished**, which also drops it off the home
-  page's continue surface. Both are correct.
+- **Opening the book set its read status to reading.** Expected for an Unread
+  book; a Want to read or DNF book moves to Reading only once the position does.
+  You did not do it and it is not a finding.
+- **Turning onto the end marks it finished**, which also drops it off the home
+  page's continue surface. A book that opens already at its end (after a
+  Reread kept the place) stays as it is until you leave the end and come back
+  to it. Both are correct.
 - Progress is saved as you go, not on exit — so a position that persists after
   a hard close is correct behaviour, not a bug.
 - A comic (CBZ) opens in a different reader from an EPUB. Both are in scope;

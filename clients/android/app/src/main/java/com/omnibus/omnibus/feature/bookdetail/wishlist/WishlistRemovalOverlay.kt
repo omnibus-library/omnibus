@@ -109,24 +109,22 @@ internal fun WishlistRemovalOverlayContent(
         )
     }
 
-    val removedText = stringResource(R.string.book_detail_wishlist_removed)
-    val failedText = stringResource(R.string.book_detail_wishlist_remove_failed)
     val outcome = state.outcome
+    val reaction = outcome?.let { removalReaction(it, context.book) }
+    val text = reaction?.let { stringResource(it.message) }
     // Keyed on the event id only, so a recomposition never repeats the message.
     LaunchedEffect(outcome?.eventId) {
-        if (outcome == null) return@LaunchedEffect
-        when (outcome) {
-            is RemovalOutcome.Removed -> {
-                val book = context.book
-                if (leavesAfterRemoval(outcome.bookDeleted, hasReadableCopy(book), book.hasPhysical)) {
-                    showToast(removedText) // the page's snackbar host dies with the page
-                    context.onClose()
-                } else {
-                    context.onShowMessage(BookDetailMessage(removedText))
-                    context.onReloadBook()
-                }
+        if (outcome == null || reaction == null || text == null) return@LaunchedEffect
+        when (reaction) {
+            RemovalReaction.LeavePage -> {
+                showToast(text)
+                context.onClose()
             }
-            is RemovalOutcome.Failed -> context.onShowMessage(BookDetailMessage(failedText))
+            RemovalReaction.StayAndReload -> {
+                context.onShowMessage(BookDetailMessage(text))
+                context.onReloadBook()
+            }
+            RemovalReaction.ReportFailure -> context.onShowMessage(BookDetailMessage(text))
         }
         onOutcomeShown(outcome.eventId)
     }

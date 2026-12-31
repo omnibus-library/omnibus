@@ -1,4 +1,10 @@
 import type { FilterClause, FilterField, Shelf, UserId } from "../../api";
+import {
+  isReadStatus,
+  STATUS_LABELS,
+  STATUS_ORDER,
+  statusAccessibleName,
+} from "../../readingStatuses";
 import { PHONE_QUERY } from "../../useMediaQuery";
 
 export const MAX_FILTER_CLAUSES = 16;
@@ -30,6 +36,7 @@ export const FILTER_FIELDS: FilterField[] = [
   "author",
   "series",
   "format",
+  "status",
 ];
 
 const LABELS: Record<FilterField, string> = {
@@ -39,6 +46,7 @@ const LABELS: Record<FilterField, string> = {
   author: "Author",
   series: "Series",
   format: "Format",
+  status: "Status",
 };
 
 const PLURALS: Record<FilterField, string> = {
@@ -48,6 +56,7 @@ const PLURALS: Record<FilterField, string> = {
   author: "authors",
   series: "series",
   format: "formats",
+  status: "statuses",
 };
 
 export const fieldLabel = (field: FilterField) => LABELS[field];
@@ -131,6 +140,7 @@ export function valueLabel(
   viewerId: UserId,
 ): string | null {
   if (field === "format") return value.toUpperCase();
+  if (field === "status") return statusName(value);
   if (field !== "shelf") return value;
   if (!shelves.data) return shelves.isError ? UNAVAILABLE_SHELF : null;
   const shelf = shelves.data.find((s) => String(s.id) === value.trim());
@@ -201,6 +211,31 @@ export const FORMATS = ["epub", "pdf", "cbz", "m4b", "m4a", "mp3"];
 export const formatOptions = (): FilterOption[] =>
   FORMATS.map((f) => ({ value: f, label: f.toUpperCase(), count: null }));
 
+/** A status token's label; an unknown token shows as written. */
+const statusName = (value: string) => {
+  const token = value.trim();
+  return isReadStatus(token) ? STATUS_LABELS[token] : value;
+};
+
+/** What a status facet says to a screen reader: DNF spelled out, `Status not Did not finish +1`. */
+export function spokenStatusFacet(clause: FilterClause): string {
+  const [first, ...rest] = clause.values;
+  const name = (v: string) => {
+    const token = v.trim();
+    return isReadStatus(token) ? statusAccessibleName(token) : v;
+  };
+  return [
+    "Status",
+    clause.mode === "exclude" ? " not" : "",
+    first === undefined ? "" : ` ${name(first)}`,
+    rest.length ? ` +${rest.length}` : "",
+  ].join("");
+}
+
+/** The six reading statuses, in the order every list shows them. */
+export const statusOptions = (): FilterOption[] =>
+  STATUS_ORDER.map((s) => ({ value: s, label: STATUS_LABELS[s], count: null }));
+
 /** The options whose label contains `query`, at most `limit` of them, and how many matched. */
 export function matching(
   options: FilterOption[],
@@ -227,7 +262,9 @@ export function withStranded(
           ? UNAVAILABLE_SHELF
           : field === "format"
             ? value.toUpperCase()
-            : value,
+            : field === "status"
+              ? statusName(value)
+              : value,
       count: null,
     }));
   return stranded.length

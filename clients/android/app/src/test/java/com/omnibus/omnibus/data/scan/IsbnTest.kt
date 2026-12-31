@@ -1,6 +1,7 @@
 package com.omnibus.omnibus.data.scan
 
 import com.omnibus.omnibus.testing.TEST_RANDOM
+import com.omnibus.omnibus.testing.seeded
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
@@ -13,13 +14,13 @@ class IsbnTest : DescribeSpec({
 
     describe("recognising a book barcode") {
         it("#317 TC-7: accepts a 13-digit barcode starting 978 or 979 with a valid check digit") {
-            checkAll(arbitrary { randomValidIsbn13() }) { isbn ->
+            checkAll(seeded(), arbitrary { randomValidIsbn13() }) { isbn ->
                 isBookEan13(isbn) shouldBe true
             }
         }
 
         it("#317 TC-7: rejects a 978 or 979 barcode whose check digit is wrong") {
-            checkAll(arbitrary { randomValidIsbn13() }) { isbn ->
+            checkAll(seeded(), arbitrary { randomValidIsbn13() }) { isbn ->
                 val wrongCheck = (isbn.last() - '0' + TEST_RANDOM.nextInt(1, 10)) % 10
                 isBookEan13(isbn.dropLast(1) + wrongCheck) shouldBe false
             }
@@ -39,7 +40,7 @@ class IsbnTest : DescribeSpec({
         }
 
         it("#317 TC-7: rejects a 13-character value with a non-digit") {
-            checkAll(arbitrary { randomValidIsbn13() }) { isbn ->
+            checkAll(seeded(), arbitrary { randomValidIsbn13() }) { isbn ->
                 isBookEan13(isbn.replaceRange(5, 6, "A")) shouldBe false
             }
         }
@@ -51,13 +52,13 @@ class IsbnTest : DescribeSpec({
         }
 
         it("#317 TC-8: accepts a valid ISBN-13") {
-            checkAll(arbitrary { randomValidIsbn13() }) { isbn ->
+            checkAll(seeded(), arbitrary { randomValidIsbn13() }) { isbn ->
                 isbnRejection(cleanIsbn(isbn)).shouldBeNull()
             }
         }
 
         it("#317 TC-8: accepts a valid ISBN-10") {
-            checkAll(arbitrary { randomValidIsbn10() }) { isbn ->
+            checkAll(seeded(), arbitrary { randomValidIsbn10() }) { isbn ->
                 isbnRejection(cleanIsbn(isbn)).shouldBeNull()
             }
         }
@@ -73,7 +74,7 @@ class IsbnTest : DescribeSpec({
         }
 
         it("#317 TC-8: rejects an ISBN with one digit changed as BadCheckDigit") {
-            checkAll(arbitrary { randomValidIsbn13() }) { isbn ->
+            checkAll(seeded(), arbitrary { randomValidIsbn13() }) { isbn ->
                 val index = TEST_RANDOM.nextInt(isbn.length)
                 val changed = (isbn[index] - '0' + TEST_RANDOM.nextInt(1, 10)) % 10
                 isbnRejection(isbn.replaceRange(index, index + 1, changed.toString())) shouldBe IsbnRejection.BadCheckDigit

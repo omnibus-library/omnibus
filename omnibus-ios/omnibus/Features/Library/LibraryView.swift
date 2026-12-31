@@ -6,7 +6,18 @@ import SwiftUI
 @Observable
 @MainActor
 final class LibraryModel {
-    var books: [Book] = []
+    var books: [Book] = [] {
+        didSet {
+            let has = !books.isEmpty
+            if has != hasBooks { hasBooks = has }
+            bookIndex = Dictionary(books.enumerated().map { ($1.uuid, $0) }, uniquingKeysWith: { first, _ in first })
+        }
+    }
+    /// Each loaded book's row in `books`, for finding a cell's neighbours.
+    @ObservationIgnored private var bookIndex: [String: Int] = [:]
+    /// Whether `books` holds any rows. The tab's state reads this rather than
+    /// `books`, so a page landing redraws the grid without the rails above it.
+    private(set) var hasBooks = false
     var resume: [ResumePoint] = []
     var shelves: [ShelfPreview] = []
     var isLoading = false
@@ -21,20 +32,22 @@ final class LibraryModel {
 
     /// Restored from `defaults` at init and written back on every change, so
     /// the menu's checkmark and the grid order survive a relaunch (#2347).
+    /// Each is saved on its own, so Home's widget sort on screen never overwrites the other.
     var sort: SortKey {
         didSet {
-            guard sort != oldValue else { return }
-            persistSort()
+            guard sort != oldValue, !isSwappingSort else { return }
+            LibrarySortPreference.save(sort, to: defaults)
             Task { await reload() }
         }
     }
     var direction: SortDirection {
         didSet {
-            guard direction != oldValue else { return }
-            persistSort()
+            guard direction != oldValue, !isSwappingSort else { return }
+            LibrarySortPreference.save(direction, to: defaults)
             Task { await reload() }
         }
     }
+    @ObservationIgnored private var isSwappingSort = false
     private let defaults: UserDefaults
     /// The library filter, one list shared with every shelf page.
     let filterStore: LibraryFilterStore
@@ -48,9 +61,22 @@ final class LibraryModel {
         watchClauses()
     }
 
-    private func persistSort() {
-        LibrarySortPreference(sort: sort, direction: direction).save(to: defaults)
+    /// Shows Home's Library widget sort for this visit, reloading once, without saving it as the reader's own.
+    func applyRequestedSort(_ requested: LibrarySortPreference) {
+        guard requested.sort != sort || requested.direction != direction else { return }
+        isSwappingSort = true
+        sort = requested.sort
+        direction = requested.direction
+        isSwappingSort = false
+        Task { await reload() }
     }
+
+    /// The widget's sort lasts one visit: leaving the tab brings the reader's saved sort back. Every change the reader
+    /// makes saves at once, so with no widget sort on screen the saved one is already showing and this does nothing.
+    func endRequestedSortVisit() {
+        applyRequestedSort(LibrarySortPreference.load(from: defaults))
+    }
+
     var formatFilter: Set<String> = [] {
         didSet { if formatFilter != oldValue { Task { await reload() } } }
     }
@@ -286,12 +312,29 @@ final class LibraryModel {
         } catch {}
     }
 
+    /// Rows either side of an appearing cell whose covers are pulled into memory.
+    static let warmBehind = 30
+    static let warmAhead = 40
+
+    /// Warms the covers around `book`, so the cells a scroll reveals next draw
+    /// their art on their first frame. Either direction: rows above for a
+    /// scroll back up, more below for the usual way down.
+    func warmCovers(around book: Book) {
+        guard let index = bookIndex[book.uuid] else { return }
+        let window = max(0, index - Self.warmBehind)..<min(books.count, index + Self.warmAhead)
+        let keys = books[window].compactMap { neighbour -> String? in
+            guard neighbour.coverURL != nil else { return nil }
+            let key = BookCover.thumbPath(uuid: neighbour.uuid, size: .md)
+            return ImageCache.shared.memoryImage(for: key) == nil ? key : nil
+        }
+        guard !keys.isEmpty else { return }
+        Task { await ImageCache.shared.warm(keys) }
+    }
+
     func loadMoreIfNeeded(currentItem: Book) async {
         guard !reachedEnd, !isLoadingMore, !isLoading, let cursor else { return }
         // Prefetch a page ahead of the end so the grid never shows a gap.
-        guard let index = books.firstIndex(where: { $0.id == currentItem.id }),
-              index >= books.count - 12
-        else { return }
+        guard books.suffix(12).contains(where: { $0.id == currentItem.id }) else { return }
 
         isLoadingMore = true
         defer { isLoadingMore = false }
@@ -319,10 +362,13 @@ struct LibraryView: View {
     @Binding var addSheetPresented: Bool
     /// Owned by `MainTabView` — see `isImmersiveDetail` there.
     @Binding var path: [Destination]
+    /// Whether the Library tab is the one showing, so a visit ends on the tab change, not when a book is pushed.
+    var isSelected: Bool
 
-    init(addSheetPresented: Binding<Bool>, path: Binding<[Destination]>) {
+    init(addSheetPresented: Binding<Bool>, path: Binding<[Destination]>, isSelected: Bool) {
         _addSheetPresented = addSheetPresented
         _path = path
+        self.isSelected = isSelected
     }
 
     @Environment(\.palette) private var palette
@@ -404,6 +450,15 @@ struct LibraryView: View {
         .onChange(of: app.user?.stackSeries) { _, on in
             model.stackSeries = on ?? false
         }
+        // Home's Library widget opens the Library in the sort it shows.
+        .onChange(of: presentation.requestedLibrarySort, initial: true) { _, requested in
+            guard let requested else { return }
+            presentation.requestedLibrarySort = nil
+            model.applyRequestedSort(requested)
+        }
+        .onChange(of: isSelected) { _, selected in
+            if !selected { model.endRequestedSortVisit() }
+        }
         // Background poll, mirroring the web client's sync tick. Tied to the
         // view's lifetime, so it pauses whenever the library isn't on screen.
         .task {
@@ -475,78 +530,17 @@ struct LibraryView: View {
                     path.append(Destination.shelves)
                 }
 
-                VStack(alignment: .leading, spacing: Spacing.md) {
-                    sectionHeading
-                    LibraryFilterBar(store: model.filterStore, viewerId: app.user?.id)
-                    if model.books.isEmpty {
-                        FilteredResultsState(phase: model.filteredPhase) { model.filterStore.clear() }
-                    } else {
-                        grid
-                    }
-                }
+                LibraryCollection(model: model, viewerId: app.user?.id, bookZoom: bookZoom)
             }
             .padding(.bottom, 40)
         }
         .scrollIndicators(.hidden)
     }
 
-    private var grid: some View {
-        CoverGrid(model.gridItems) { item in
-            StackedGridCell(item: item, setOpen: setOpenSeries, link: bookLink)
-                .task { await model.loadMoreIfNeeded(currentItem: item.anchor) }
-        }
-        .screenPadding()
-        .overlay(alignment: .bottom) {
-            if model.isLoadingMore {
-                ProgressView()
-                    .tint(palette.ink3Color)
-                    .padding(.vertical, Spacing.lg)
-                    .offset(y: 40)
-            }
-        }
-    }
-
-    private func bookLink(_ book: Book, _ cell: BookGridCell) -> some View {
-        NavigationLink(value: Destination.book(uuid: book.uuid)) { cell }
-            .buttonStyle(BookPressStyle())
-            .bookContextMenu(book, onEdited: { Task { await model.reload() } })
-            .bookZoomSource(book.uuid, in: bookZoom)
-    }
-
-    /// Opens a stack in place, or folds it with nil; one is open at a time.
-    private func setOpenSeries(_ lead: String?) {
-        Haptics.select()
-        withAnimation(reduceMotion ? nil : Motion.glide) { model.openSeries = lead }
-    }
-
     /// The rail is "your shelves", so it answers to who is signed in as well as
     /// to what the server returned — and `app.user` can arrive after the read.
     private var railShelves: [ShelfPreview] {
         LibraryModel.railShelves(model.shelves, userId: app.user?.id)
-    }
-
-    /// The control sits here rather than in the masthead because this is the
-    /// heading it acts on: sort, direction and category all reshape the grid
-    /// directly below, and the label restates the category it's set to.
-    private var sectionHeading: some View {
-        HStack(spacing: Spacing.sm) {
-            Text(model.category == .all ? "All books" : model.category.label)
-                .font(.display(27))
-                .foregroundStyle(palette.ink0Color)
-
-            // The hidden-formats receipt: excluded books must never look
-            // like data loss.
-            if let hidden = model.hiddenCount, hidden > 0 {
-                Text("\(hidden) hidden")
-                    .font(.ui(12))
-                    .foregroundStyle(palette.ink3Color)
-            }
-
-            Spacer(minLength: 0)
-
-            filterMenu
-        }
-        .screenPadding()
     }
 
     /// Upload or scan, from the screen the new book will land on. The You tab
@@ -577,6 +571,80 @@ struct LibraryView: View {
         // Says what the sheet offers, since the glyph now implies a camera and
         // VoiceOver would otherwise announce only half of it.
         .accessibilityLabel("Add books by upload or barcode scan")
+    }
+}
+
+/// The collection under the rails: its heading, the filter bar and the grid.
+///
+/// Its own view so that a page of books landing, or the more-books spinner,
+/// redraws only this section and not the Continue and Shelves rails above it.
+private struct LibraryCollection: View {
+    let model: LibraryModel
+    let viewerId: Int64?
+    let bookZoom: Namespace.ID
+
+    @Environment(\.palette) private var palette
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Spacing.md) {
+            sectionHeading
+            LibraryFilterBar(store: model.filterStore, viewerId: viewerId)
+            if model.books.isEmpty {
+                FilteredResultsState(phase: model.filteredPhase) { model.filterStore.clear() }
+            } else {
+                grid
+            }
+        }
+    }
+
+    private var grid: some View {
+        CoverGrid(model.gridItems) { item in
+            StackedGridCell(item: item, setOpen: setOpenSeries, link: bookLink)
+                .task {
+                    model.warmCovers(around: item.anchor)
+                    await model.loadMoreIfNeeded(currentItem: item.anchor)
+                }
+        }
+        .screenPadding()
+        .overlay(alignment: .bottom) { LoadingMoreIndicator(model: model) }
+    }
+
+    private func bookLink(_ book: Book, _ cell: BookGridCell) -> some View {
+        NavigationLink(value: Destination.book(uuid: book.uuid)) { cell }
+            .buttonStyle(BookPressStyle())
+            .bookContextMenu(book, onEdited: { Task { await model.reload() } })
+            .bookZoomSource(book.uuid, in: bookZoom)
+    }
+
+    /// Opens a stack in place, or folds it with nil; one is open at a time.
+    private func setOpenSeries(_ lead: String?) {
+        Haptics.select()
+        withAnimation(reduceMotion ? nil : Motion.glide) { model.openSeries = lead }
+    }
+
+    /// The control sits here rather than in the masthead because this is the
+    /// heading it acts on: sort, direction and category all reshape the grid
+    /// directly below, and the label restates the category it's set to.
+    private var sectionHeading: some View {
+        HStack(spacing: Spacing.sm) {
+            Text(model.category == .all ? "All books" : model.category.label)
+                .font(.display(27))
+                .foregroundStyle(palette.ink0Color)
+
+            // The hidden-formats receipt: excluded books must never look
+            // like data loss.
+            if let hidden = model.hiddenCount, hidden > 0 {
+                Text("\(hidden) hidden")
+                    .font(.ui(12))
+                    .foregroundStyle(palette.ink3Color)
+            }
+
+            Spacer(minLength: 0)
+
+            filterMenu
+        }
+        .screenPadding()
     }
 
     /// One control for everything that shapes the grid. Sort and format used to
@@ -630,6 +698,22 @@ struct LibraryView: View {
     /// can't be mistaken for the whole library.
     private var isFiltered: Bool {
         model.category != .all || model.sort != .newestAdded || model.direction != .desc
+    }
+}
+
+/// The spinner under the grid while the next page loads, observed on its own.
+private struct LoadingMoreIndicator: View {
+    let model: LibraryModel
+
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        if model.isLoadingMore {
+            ProgressView()
+                .tint(palette.ink3Color)
+                .padding(.vertical, Spacing.lg)
+                .offset(y: 40)
+        }
     }
 }
 

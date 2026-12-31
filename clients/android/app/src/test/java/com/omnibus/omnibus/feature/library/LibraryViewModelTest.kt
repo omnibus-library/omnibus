@@ -131,6 +131,56 @@ class LibraryViewModelTest : DescribeSpec({
         }
     }
 
+    describe("a sort handed over from Home") {
+        val requested = LibrarySortPreference(LibrarySort.Title, SortDirection.Asc)
+
+        context("when it differs from the Library's") {
+            // Scenario: home-widgets › Sorted by Recently Interacted
+            it("orders the books by it, reloading from the first page, and saves it as a choice made on the Library") {
+                val repository = TestLibraryRepository().apply {
+                    enqueue(pageOf(1L..2L))
+                    enqueue(pageOf(3L..4L))
+                }
+                val sortStore = TestLibrarySortPreferenceStore()
+                val viewModel = sut(repository, sortStore)
+
+                viewModel.applyRequestedSort(requested)
+
+                listOf(viewModel.uiState.value.sort, viewModel.uiState.value.direction) shouldBe listOf(LibrarySort.Title, SortDirection.Asc)
+                repository.pageRequests.last().query shouldBe BooksPageQuery(sort = LibrarySort.Title, dir = SortDirection.Asc)
+                sortStore.saves.last() shouldBe requested
+            }
+        }
+
+        context("when it is the sort the Library already has") {
+            it("reloads nothing") {
+                val repository = TestLibraryRepository().apply { enqueue(pageOf(1L..2L)) }
+                val viewModel = sut(repository, TestLibrarySortPreferenceStore(requested))
+
+                viewModel.applyRequestedSort(requested)
+
+                repository.pageRequests.size shouldBe 1
+            }
+        }
+
+        context("when the Library hasn't read its saved sort yet") {
+            it("applies it after the saved sort, so the saved one can't undo it") {
+                val release = CompletableDeferred<Unit>()
+                val repository = TestLibraryRepository().apply {
+                    enqueue(pageOf(1L..2L))
+                    enqueue(pageOf(3L..4L))
+                }
+                val sortStore = TestLibrarySortPreferenceStore().apply { holdFirstEmission = release }
+                val viewModel = sut(repository, sortStore)
+
+                viewModel.applyRequestedSort(requested)
+                release.complete(Unit)
+
+                listOf(viewModel.uiState.value.sort, viewModel.uiState.value.direction) shouldBe listOf(LibrarySort.Title, SortDirection.Asc)
+            }
+        }
+    }
+
     describe("the screen") {
         context("while the first page is in flight") {
             it("TC-58: is Loading") {

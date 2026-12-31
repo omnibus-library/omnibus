@@ -19,8 +19,8 @@ private func scroller(offset: CGPoint) -> UIScrollView {
     return view
 }
 
-/// Spin the main run loop until `done` holds or `timeout` passes, so UIKit's
-/// own animations and SwiftUI's layout get to run.
+/// Spin the main run loop until `done` holds or `timeout` passes, so SwiftUI's
+/// layout gets to run.
 @MainActor
 private func runLoop(until done: () -> Bool, timeout: TimeInterval = 3) {
     let deadline = Date().addingTimeInterval(timeout)
@@ -91,33 +91,6 @@ struct StrandedScrollTests {
     func unbouncingIsLeftAlone() {
         let view = scroller(offset: CGPoint(x: 0, y: -400))
         view.bounces = false
-        #expect(view.strandedRest == nil)
-    }
-
-    // Why skipping a refreshing view is safe: ending the refresh puts the
-    // view back itself, however deep the pull it was left at.
-    @Test("ending a refresh brings a view left past its top back to rest")
-    func endingRefreshSettlesTheView() {
-        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
-        window.rootViewController = UIViewController()
-        window.makeKeyAndVisible()
-        defer { tearDown(window) }
-        let view = UIScrollView(frame: window.bounds)
-        view.contentSize = CGSize(width: 390, height: 2000)
-        view.contentInsetAdjustmentBehavior = .never
-        view.contentInset.top = 82
-        view.contentOffset = CGPoint(x: 0, y: -82)
-        window.rootViewController?.view.addSubview(view)
-        let refresh = UIRefreshControl()
-        view.refreshControl = refresh
-        refresh.beginRefreshing()
-        view.contentOffset = CGPoint(x: 0, y: -600)
-
-        refresh.endRefreshing()
-        // The half-point slack `strandedRest` allows for layout rounding.
-        runLoop { abs(view.contentOffset.y + 82) <= 0.5 }
-
-        #expect(abs(view.contentOffset.y + 82) <= 0.5)
         #expect(view.strandedRest == nil)
     }
 

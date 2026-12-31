@@ -41,12 +41,12 @@ test.describe("book reviews", () => {
 
     await test.step("open the book", async () => {
       await bookDetailPage.goto(uuid);
-      await bookDetailPage.openTab("Reviews");
+      await bookDetailPage.openTab("Reviews & Journal");
     });
 
     await test.step("check the tab and your empty card show", async () => {
       await bookDetailPage.topNav.assertDisplayed();
-      await expect(bookDetailPage.tab("Reviews")).toHaveAttribute(
+      await expect(bookDetailPage.tab("Reviews & Journal")).toHaveAttribute(
         "aria-selected",
         "true",
       );
@@ -80,7 +80,7 @@ test.describe("book reviews", () => {
 
     await test.step("open the book", async () => {
       await bookDetailPage.goto(uuid);
-      await bookDetailPage.openTab("Reviews");
+      await bookDetailPage.openTab("Reviews & Journal");
     });
 
     await test.step("rate it 4.5 stars", async () => {
@@ -149,7 +149,7 @@ test.describe("book reviews", () => {
 
     await test.step("open the book", async () => {
       await bookDetailPage.goto(uuid);
-      await bookDetailPage.openTab("Reviews");
+      await bookDetailPage.openTab("Reviews & Journal");
     });
 
     // A flag flipped on its own is still a change, so Save sends just it.
@@ -198,7 +198,7 @@ test.describe("book reviews", () => {
 
     await test.step("open the book as the reader", async () => {
       await readerBookDetailPage.goto(uuid);
-      await readerBookDetailPage.openTab("Reviews");
+      await readerBookDetailPage.openTab("Reviews & Journal");
     });
 
     await test.step("check the stars show and the spoiler stays hidden", async () => {
@@ -264,7 +264,7 @@ test.describe("book reviews", () => {
 
     await test.step("jump to the reviews", async () => {
       await section.jumpToReviews();
-      await expect(bookDetailPage.tab("Reviews")).toHaveAttribute(
+      await expect(bookDetailPage.tab("Reviews & Journal")).toHaveAttribute(
         "aria-selected",
         "true",
       );
@@ -289,7 +289,7 @@ test.describe("book reviews", () => {
 
     await test.step("open the book as the reader", async () => {
       await readerBookDetailPage.goto(uuid);
-      await readerBookDetailPage.openTab("Reviews");
+      await readerBookDetailPage.openTab("Reviews & Journal");
       await expect(section.spoilerVeil).toBeVisible();
     });
 
@@ -320,7 +320,7 @@ test.describe("book reviews", () => {
 
     await test.step("open the book", async () => {
       await bookDetailPage.goto(uuid);
-      await bookDetailPage.openTab("Reviews");
+      await bookDetailPage.openTab("Reviews & Journal");
     });
 
     await test.step("check the rating shows on a rated-only card", async () => {
@@ -348,7 +348,7 @@ test.describe("book reviews", () => {
 
     await test.step("open the book with the household summary", async () => {
       await bookDetailPage.goto(uuid);
-      await bookDetailPage.openTab("Reviews");
+      await bookDetailPage.openTab("Reviews & Journal");
       await expect(section.summary).toBeVisible();
     });
 
@@ -394,7 +394,7 @@ test.describe("book reviews", () => {
 
     await test.step("open the book with the household summary", async () => {
       await bookDetailPage.goto(uuid);
-      await bookDetailPage.openTab("Reviews");
+      await bookDetailPage.openTab("Reviews & Journal");
       await expect(section.summary).toBeVisible();
     });
 
@@ -433,7 +433,7 @@ test.describe("book reviews", () => {
 
     await test.step("open the book as the reader", async () => {
       await readerBookDetailPage.goto(uuid);
-      await readerBookDetailPage.openTab("Reviews");
+      await readerBookDetailPage.openTab("Reviews & Journal");
       await expect(section.summary).toBeVisible();
     });
 
@@ -482,7 +482,7 @@ test.describe("book reviews", () => {
 
     await test.step("open the book", async () => {
       await bookDetailPage.goto(uuid);
-      await bookDetailPage.openTab("Reviews");
+      await bookDetailPage.openTab("Reviews & Journal");
     });
 
     const release = await test.step("hold the household re-read", async () =>
@@ -504,7 +504,7 @@ test.describe("book reviews", () => {
     // nothing, rather than on state that page took with it.
     await test.step("let the held reads through", async () => {
       release();
-      await bookDetailPage.openTab("Reviews");
+      await bookDetailPage.openTab("Reviews & Journal");
       await expect(section.starsMeta).toBeVisible();
     });
 
@@ -531,7 +531,7 @@ test.describe("book reviews", () => {
 
     await test.step("open the book while deletes fail", async () => {
       await bookDetailPage.goto(uuid);
-      await bookDetailPage.openTab("Reviews");
+      await bookDetailPage.openTab("Reviews & Journal");
       await bookDetailPage.forceServerError(reviews.delete(uuid));
     });
 
@@ -571,7 +571,7 @@ test.describe("book reviews", () => {
 
     await test.step("open the editor", async () => {
       await bookDetailPage.goto(uuid);
-      await bookDetailPage.openTab("Reviews");
+      await bookDetailPage.openTab("Reviews & Journal");
       await section.openComposer();
     });
 
@@ -608,7 +608,7 @@ test.describe("book reviews", () => {
 
     await test.step("write a review with the highlights open", async () => {
       await bookDetailPage.goto(uuid);
-      await bookDetailPage.openTab("Reviews");
+      await bookDetailPage.openTab("Reviews & Journal");
       await section.openComposer();
       await section.writeText(REVIEW_TEXT);
       await section.openTextHighlights();
@@ -656,7 +656,7 @@ test.describe("book reviews", () => {
 
     await test.step("write a review", async () => {
       await bookDetailPage.goto(uuid);
-      await bookDetailPage.openTab("Reviews");
+      await bookDetailPage.openTab("Reviews & Journal");
       await section.openComposer();
       await section.writeText(REVIEW_TEXT);
     });
@@ -703,7 +703,7 @@ test.describe("book reviews", () => {
 
     await test.step("open the book", async () => {
       await bookDetailPage.goto(uuid);
-      await bookDetailPage.openTab("Reviews");
+      await bookDetailPage.openTab("Reviews & Journal");
     });
 
     const refuse =
@@ -753,7 +753,7 @@ test.describe("book reviews", () => {
 
     await test.step("open the delete dialog", async () => {
       await bookDetailPage.goto(uuid);
-      await bookDetailPage.openTab("Reviews");
+      await bookDetailPage.openTab("Reviews & Journal");
       await section.openDeleteDialog();
       await expect(section.deleteDialog).toBeFocused();
     });
@@ -780,7 +780,7 @@ test.describe("book reviews", () => {
 
     await test.step("open the book while saves fail", async () => {
       await bookDetailPage.goto(uuid);
-      await bookDetailPage.openTab("Reviews");
+      await bookDetailPage.openTab("Reviews & Journal");
       await bookDetailPage.forceServerError(reviews.update(uuid, { stars: 3 }));
     });
 
@@ -814,7 +814,7 @@ test.describe("book reviews", () => {
 
     await test.step("open the book while saves fail", async () => {
       await bookDetailPage.goto(uuid);
-      await bookDetailPage.openTab("Reviews");
+      await bookDetailPage.openTab("Reviews & Journal");
       await bookDetailPage.forceServerError(
         reviews.update(uuid, { body_md: REVIEW_TEXT }),
       );

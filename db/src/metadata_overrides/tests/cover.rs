@@ -5,9 +5,21 @@
 use omnibus_shared::MetadataOverrides;
 
 use crate::pool::init_db;
-use crate::test_support::{CoversTempDir, EnvVarGuard};
+use crate::test_support::{
+    accent_of, book_accent, seed_book_with_cover, seed_user, solid_color_png, CoversTempDir,
+    EnvVarGuard,
+};
 
 use super::super::*;
+
+/// Upload `png` as the book's override cover the way the upload handler does:
+/// the file first, then the flagged row.
+async fn upload_cover(pool: &sqlx::SqlitePool, uuid: &str, png: &[u8], user_id: i64) {
+    write_override_cover(uuid, "image/png", png).unwrap();
+    upsert_metadata_overrides(pool, uuid, &MetadataOverrides::default(), true, user_id)
+        .await
+        .unwrap();
+}
 
 #[tokio::test]
 async fn clear_cover_override_is_noop_when_no_override_row_exists() {
@@ -299,4 +311,89 @@ fn write_override_cover_replaces_a_prior_jpeg_when_a_png_is_uploaded() {
         "the transcoded JPEG from the first upload must be cleaned up"
     );
     assert!(covers.path.join("override-swap-uuid.png").exists());
+}
+
+#[tokio::test]
+async fn upsert_metadata_overrides_takes_the_color_of_an_uploaded_cover() {
+    let _covers = CoversTempDir::new("upsert_accent");
+    let pool = init_db("sqlite::memory:").await.unwrap();
+    let red = solid_color_png(200, 60, 50, 64, 96);
+    let blue = solid_color_png(40, 80, 200, 64, 96);
+    let (id, uuid) = seed_book_with_cover(&pool, &red).await;
+    let user_id = seed_user(&pool, "admin").await;
+
+    upload_cover(&pool, &uuid, &blue, user_id).await;
+
+    assert_eq!(book_accent(&pool, id).await, Some(accent_of(&blue)));
+    assert_ne!(accent_of(&blue), accent_of(&red));
+}
+
+#[tokio::test]
+async fn clear_cover_override_restores_the_original_covers_color() {
+    let _covers = CoversTempDir::new("clear_accent");
+    let pool = init_db("sqlite::memory:").await.unwrap();
+    let red = solid_color_png(200, 60, 50, 64, 96);
+    let blue = solid_color_png(40, 80, 200, 64, 96);
+    let (id, uuid) = seed_book_with_cover(&pool, &red).await;
+    let user_id = seed_user(&pool, "admin").await;
+    upload_cover(&pool, &uuid, &blue, user_id).await;
+
+    clear_cover_override(&pool, &uuid, user_id).await.unwrap();
+
+    assert_eq!(book_accent(&pool, id).await, Some(accent_of(&red)));
+}
+
+#[tokio::test]
+async fn clear_cover_override_restores_the_original_covers_color_when_text_overrides_remain() {
+    let _covers = CoversTempDir::new("clear_accent_text");
+    let pool = init_db("sqlite::memory:").await.unwrap();
+    let red = solid_color_png(200, 60, 50, 64, 96);
+    let blue = solid_color_png(40, 80, 200, 64, 96);
+    let (id, uuid) = seed_book_with_cover(&pool, &red).await;
+    let user_id = seed_user(&pool, "admin").await;
+    write_override_cover(&uuid, "image/png", &blue).unwrap();
+    let titled = MetadataOverrides {
+        title: Some("Retitled".into()),
+        ..Default::default()
+    };
+    upsert_metadata_overrides(&pool, &uuid, &titled, true, user_id)
+        .await
+        .unwrap();
+
+    clear_cover_override(&pool, &uuid, user_id).await.unwrap();
+
+    assert_eq!(book_accent(&pool, id).await, Some(accent_of(&red)));
+}
+
+#[tokio::test]
+async fn delete_metadata_overrides_restores_the_original_covers_color() {
+    let _covers = CoversTempDir::new("delete_accent");
+    let pool = init_db("sqlite::memory:").await.unwrap();
+    let red = solid_color_png(200, 60, 50, 64, 96);
+    let blue = solid_color_png(40, 80, 200, 64, 96);
+    let (id, uuid) = seed_book_with_cover(&pool, &red).await;
+    let user_id = seed_user(&pool, "admin").await;
+    upload_cover(&pool, &uuid, &blue, user_id).await;
+
+    delete_metadata_overrides(&pool, &uuid).await.unwrap();
+
+    assert_eq!(book_accent(&pool, id).await, Some(accent_of(&red)));
+}
+
+#[tokio::test]
+async fn upsert_metadata_overrides_restores_the_original_covers_color_when_the_cover_flag_is_dropped(
+) {
+    let _covers = CoversTempDir::new("flag_drop_accent");
+    let pool = init_db("sqlite::memory:").await.unwrap();
+    let red = solid_color_png(200, 60, 50, 64, 96);
+    let blue = solid_color_png(40, 80, 200, 64, 96);
+    let (id, uuid) = seed_book_with_cover(&pool, &red).await;
+    let user_id = seed_user(&pool, "admin").await;
+    upload_cover(&pool, &uuid, &blue, user_id).await;
+
+    upsert_metadata_overrides(&pool, &uuid, &MetadataOverrides::default(), false, user_id)
+        .await
+        .unwrap();
+
+    assert_eq!(book_accent(&pool, id).await, Some(accent_of(&red)));
 }

@@ -198,19 +198,9 @@ pub(super) async fn finish_journal(pool: &SqlitePool, user: i64, uuid: &str, cre
 /// A late-2023 anchor: an all-time window covers it, "this year" (2026+) does not.
 const T0: i64 = 1_700_000_000;
 
-/// Stamp an explicit read-status `finished` on a book at `finished_at`.
+/// Record a finished read of a book ending at `finished_at`.
 async fn finish_read_status(pool: &SqlitePool, user: i64, uuid: &str, finished_at: i64) {
-    sqlx::query(
-        "INSERT INTO book_read_status (user_id, book_uuid, status, updated_at, finished_at)
-         VALUES (?, ?, 'finished', ?, ?)",
-    )
-    .bind(user)
-    .bind(uuid)
-    .bind(finished_at)
-    .bind(finished_at)
-    .execute(pool)
-    .await
-    .unwrap();
+    crate::test_support::seed_finished_read(pool, user, uuid, finished_at).await;
 }
 
 /// Drop a book row the way `merge::transaction::finalize_merge` used to,

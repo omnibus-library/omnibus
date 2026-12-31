@@ -18,6 +18,8 @@ struct SearchField: View {
     /// walks the whole hierarchy, which on a screen this dense is slow enough
     /// on a loaded runner to be the thing that times out.
     var identifier: String?
+    /// Set to ask for focus: the field takes it a beat after appearing, then clears it.
+    var wantsFocus: Binding<Bool> = .constant(false)
 
     @Environment(\.palette) private var palette
     @FocusState private var focused: Bool
@@ -39,6 +41,17 @@ struct SearchField: View {
             }
         }
         .animation(Motion.snap, value: isActive)
+        .onChange(of: wantsFocus.wrappedValue, initial: true) { _, _ in
+            if wantsFocus.take() { focusSoon() }
+        }
+    }
+
+    private func focusSoon() {
+        // Focus set in the same pass a screen appears in is dropped.
+        Task {
+            try? await Task.sleep(for: .milliseconds(150))
+            focused = true
+        }
     }
 
     /// The identifier is applied only when one was given. An empty identifier

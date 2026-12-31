@@ -111,7 +111,7 @@ class ShellTests(Scratch):
         text = self.shell("changes/favorite-shelves")
         for want in (
             '<html lang="en">',
-            'href="../../../assets/omnibus-stoat.png"',
+            'href="../../../assets/omnibus-stoat.svg"',
             'href="../../../docs/docs.css"',
             '<link rel="stylesheet" href="../../../specs/specs.css">',
             '<a class="brand-docs" href="../../../specs/">Specs</a>',
@@ -180,7 +180,7 @@ class NotFoundPageTests(Scratch):
 
     def test_build_stamps_404_chrome_relative_to_site_root(self):
         text = self.build_with_404()
-        for want in ('href="docs/docs.css"', 'href="specs/"', 'href="index.html"', 'href="assets/omnibus-stoat.png"'):
+        for want in ('href="docs/docs.css"', 'href="specs/"', 'href="index.html"', 'href="assets/omnibus-stoat.svg"'):
             self.assertIn(want, text)
 
     def test_build_writes_no_404_page_when_the_site_has_none(self):

@@ -29,6 +29,7 @@ Surfaces row, stops the draw.
 | [searching_the_library](searching_the_library.md) | on its own | no | — |
 | [wishlist](wishlist.md) | on its own | no | — |
 | [creating_a_shelf](creating_a_shelf.md) | on its own | no | — |
+| [running_a_book_club](running_a_book_club.md) | on its own | no — your own club | — |
 | [sharing_a_review](sharing_a_review.md) | on its own | no — your own review | — |
 | [checking_in_a_book](checking_in_a_book.md) | on its own | removing a copy: yes | — |
 | [updating_profile](updating_profile.md) | on its own | own account | — |

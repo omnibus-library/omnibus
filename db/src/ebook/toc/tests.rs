@@ -121,6 +121,35 @@ fn extract_structure_places_the_anchors_of_chapters_sharing_a_spine_item() {
 }
 
 #[test]
+fn extract_structure_orders_chapters_by_spine_item_keeping_toc_order_inside_one() {
+    let mut doc = open(build_test_epub_with_nav(
+        &[
+            ("s.xhtml", SHARED),
+            ("c2.xhtml", CH),
+            ("contents.xhtml", CH),
+        ],
+        &[
+            ("Contents", "contents.xhtml"),
+            ("Two", "s.xhtml#two"),
+            ("Three", "c2.xhtml"),
+            ("One", "s.xhtml#one"),
+        ],
+    ));
+
+    let s = extract_structure(&mut doc).unwrap();
+
+    let order: Vec<(&str, i64)> = s
+        .chapters
+        .iter()
+        .map(|c| (c.title.as_str(), c.ordinal))
+        .collect();
+    assert_eq!(
+        order,
+        [("Two", 1), ("One", 3), ("Three", 2), ("Contents", 0)]
+    );
+}
+
+#[test]
 fn element_paths_counts_element_children_only_and_ignores_unparseable_input() {
     let ids: HashSet<String> = ["two".to_string()].into();
     let paths = element_paths(SHARED.as_bytes(), &ids);

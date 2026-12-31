@@ -139,7 +139,7 @@ class DefaultLibrariesRepository @Inject constructor(
         withContext(ioDispatcher) {
             if (!upgrade.ensureDone()) return@withContext
             try {
-                dao.rename(libraryId, cleanName(name))
+                dao.rename(libraryId, cleanLibraryName(name))
             } catch (error: SQLException) {
                 Log.e(TAG, "Unable to store the name", error)
             }
@@ -184,21 +184,22 @@ class DefaultLibrariesRepository @Inject constructor(
         }
     }
 
-    /** [name] trimmed and cut to [NAME_MAX_LENGTH] code points, so a surrogate pair is never split. */
-    private fun cleanName(name: String): String {
-        val trimmed = name.trim()
-        return if (trimmed.codePointCount(0, trimmed.length) <= NAME_MAX_LENGTH) {
-            trimmed
-        } else {
-            trimmed.substring(0, trimmed.offsetByCodePoints(0, NAME_MAX_LENGTH))
-        }
-    }
-
     private companion object {
         const val TAG = "LibrariesRepository"
+    }
+}
 
-        /** Longest library name, from the spec's constants. */
-        const val NAME_MAX_LENGTH = 40
+/** Longest library name, from the spec's constants. */
+private const val NAME_MAX_LENGTH = 40
+
+// #368
+/** [name] trimmed and cut to [NAME_MAX_LENGTH] code points, so a surrogate pair is never split. */
+internal fun cleanLibraryName(name: String): String {
+    val trimmed = name.trim()
+    return if (trimmed.codePointCount(0, trimmed.length) <= NAME_MAX_LENGTH) {
+        trimmed
+    } else {
+        trimmed.substring(0, trimmed.offsetByCodePoints(0, NAME_MAX_LENGTH))
     }
 }
 

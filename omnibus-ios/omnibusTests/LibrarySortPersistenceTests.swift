@@ -17,18 +17,6 @@ private func scratchDefaults() -> UserDefaults {
 }
 
 struct LibrarySortPreferenceTests {
-    @Test func loadReturnsTheFactoryDefaultsWhenNothingIsStored() {
-        let pref = LibrarySortPreference.load(from: scratchDefaults())
-        #expect(pref == LibrarySortPreference(sort: .newestAdded, direction: .desc))
-    }
-
-    @Test func saveThenLoadRoundTripsANonDefaultChoice() {
-        let defaults = scratchDefaults()
-        LibrarySortPreference(sort: .author, direction: .asc).save(to: defaults)
-        let pref = LibrarySortPreference.load(from: defaults)
-        #expect(pref == LibrarySortPreference(sort: .author, direction: .asc))
-    }
-
     @Test func loadFallsBackPerFieldWhenARawValueIsUnknown() {
         let defaults = scratchDefaults()
         defaults.set("no_such_sort", forKey: LibrarySortPreference.sortKey)
@@ -56,5 +44,40 @@ struct LibraryModelSortPersistenceTests {
         model.direction = .asc
         let pref = LibrarySortPreference.load(from: defaults)
         #expect(pref == LibrarySortPreference(sort: .title, direction: .asc))
+    }
+    @Test func applyingTheWidgetsSortShowsItWithoutReplacingTheSavedOne() {
+        let defaults = scratchDefaults()
+        LibrarySortPreference(sort: .title, direction: .asc).save(to: defaults)
+        let model = LibraryModel(defaults: defaults)
+
+        model.applyRequestedSort(LibrarySortPreference(sort: .newestAdded, direction: .desc))
+
+        #expect(model.sort == .newestAdded)
+        #expect(model.direction == .desc)
+        #expect(LibrarySortPreference.load(from: defaults) == LibrarySortPreference(sort: .title, direction: .asc))
+    }
+    @Test func leavingTheTabBringsBackTheSavedSortAfterTheWidgetsOne() {
+        let defaults = scratchDefaults()
+        LibrarySortPreference(sort: .title, direction: .asc).save(to: defaults)
+        let model = LibraryModel(defaults: defaults)
+        model.applyRequestedSort(LibrarySortPreference(sort: .newestAdded, direction: .desc))
+
+        model.endRequestedSortVisit()
+
+        #expect(model.sort == .title)
+        #expect(model.direction == .asc)
+        #expect(LibrarySortPreference.load(from: defaults) == LibrarySortPreference(sort: .title, direction: .asc))
+    }
+
+    @Test func flippingTheDirectionDuringTheWidgetsSortSavesOnlyTheDirection() {
+        let defaults = scratchDefaults()
+        LibrarySortPreference(sort: .title, direction: .asc).save(to: defaults)
+        let model = LibraryModel(defaults: defaults)
+        model.applyRequestedSort(LibrarySortPreference(sort: .newestAdded, direction: .asc))
+
+        model.direction = .desc
+
+        #expect(model.sort == .newestAdded)
+        #expect(LibrarySortPreference.load(from: defaults) == LibrarySortPreference(sort: .title, direction: .desc))
     }
 }

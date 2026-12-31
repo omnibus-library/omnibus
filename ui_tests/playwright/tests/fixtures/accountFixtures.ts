@@ -12,6 +12,8 @@ import type {
 import { STORAGE_STATE_PATH } from "../../globalSetup";
 import { AccountRequests } from "../apiRequests/AccountRequests";
 import { AuthRequests } from "../apiRequests/AuthRequests";
+import { ClubsRequests } from "../apiRequests/ClubsRequests";
+import { HighlightsRequests } from "../apiRequests/HighlightsRequests";
 import { LogViewerRequests } from "../apiRequests/LogViewerRequests";
 import { ProgressRequests } from "../apiRequests/ProgressRequests";
 import { ReadStatusRequests } from "../apiRequests/ReadStatusRequests";
@@ -132,6 +134,8 @@ type AccountFixtures = {
   readerPage: Page;
   readerRequest: APIRequestContext;
   readerShelvesRequests: ShelvesRequests;
+  readerClubsRequests: ClubsRequests;
+  readerHighlightsRequests: HighlightsRequests;
   readerAccountRequests: AccountRequests;
   readerScanRequests: ScanRequests;
   askerPage: Page;
@@ -142,6 +146,11 @@ type AccountFixtures = {
   accountFor: (owner: Owner) => AccountRequests;
   secondReaderPage: Page;
   secondReaderRequest: APIRequestContext;
+  secondReaderClubsRequests: ClubsRequests;
+  secondReaderProgressRequests: ProgressRequests;
+  secondReaderHighlightsRequests: HighlightsRequests;
+  /** The reader's choice of whose highlights are marked, back to everyone's after the test. */
+  keepOthersHighlights: undefined;
   adminSession: SignedInSession;
   presetGoals: (goals?: { books?: number; pages?: number }) => Promise<void>;
   presetShareStats: (enabled: boolean) => Promise<void>;
@@ -228,6 +237,34 @@ export const test = base.extend<AccountFixtures, AccountWorkerFixtures>({
 
   readerShelvesRequests: async ({ readerRequest }, use) => {
     await use(new ShelvesRequests(readerRequest));
+  },
+
+  readerClubsRequests: async ({ readerRequest }, use) => {
+    await use(new ClubsRequests(readerRequest));
+  },
+
+  readerHighlightsRequests: async ({ readerRequest }, use) => {
+    await use(new HighlightsRequests(readerRequest));
+  },
+
+  secondReaderClubsRequests: async ({ secondReaderRequest }, use) => {
+    await use(new ClubsRequests(secondReaderRequest));
+  },
+
+  secondReaderProgressRequests: async ({ secondReaderRequest }, use) => {
+    await use(new ProgressRequests(secondReaderRequest));
+  },
+
+  secondReaderHighlightsRequests: async ({ secondReaderRequest }, use) => {
+    await use(new HighlightsRequests(secondReaderRequest));
+  },
+
+  keepOthersHighlights: async ({ readerAccountRequests }, use) => {
+    await use(undefined);
+    await expect(
+      await readerAccountRequests.postOthersHighlights("everyone"),
+      "mark everyone's highlights again",
+    ).toBeOK();
   },
 
   readerAccountRequests: async ({ readerRequest }, use) => {

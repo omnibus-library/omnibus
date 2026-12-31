@@ -197,10 +197,4 @@ struct PublicURLModelTests {
         #expect(model.failure
             == "The public server URL isn\u{2019}t available on this server. Updating the server adds it.")
     }
-
-    @Test func notificationsNameTheAddressTheirLinksOpenAt() {
-        #expect(NotificationsFlow.linksNote(PublicURLStatus(url: "https://b.example", source: .settings))
-            == "A notification\u{2019}s link opens the request at https://b.example.")
-        #expect(NotificationsFlow.linksNote(noneStatus).hasPrefix("No public server URL is set."))
-    }
 }

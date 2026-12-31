@@ -15,8 +15,8 @@ import com.omnibus.omnibus.screenshot.Shot
 fun OmnibusNavigationRailSearchSelected() {
     Shot {
         OmnibusNavigationRail(
-            items = ShellTab.entries.map { OmnibusTabBarItem(stringResource(it.label), it.icon, it.selectedIcon) },
-            selectedIndex = ShellTab.entries.indexOf(ShellTab.Search),
+            items = ShellTab.Bar.map { OmnibusTabBarItem(stringResource(it.label), it.icon, it.selectedIcon) },
+            selectedIndex = ShellTab.Bar.indexOf(ShellTab.Search),
             onSelect = {},
         )
     }

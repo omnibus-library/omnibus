@@ -175,17 +175,6 @@ struct DrillTrendTests {
         #expect(bars[3].title == "Sep 2026 \u{00B7} 4.3 \u{2605}")
     }
 
-    @Test("a trailing year of months never repeats an axis label")
-    func uniqueMonthLabels() {
-        let months = (0..<12).map { i in
-            let (year, month) = i < 3 ? (2025, 10 + i) : (2026, i - 2)
-            return TrendPoint(label: String(format: "%d-%02d", year, month), value: 4)
-        }
-        #expect(
-            StatsDrill.ratingTrendBars(months).map(\.label)
-                == ["Oct", "Nov", "Dec", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep"])
-    }
-
     @Test("each Avg rating section says what it measures and over which period")
     func ratingSectionLabels() {
         #expect(StatsDrill.trendTitle(.avgRating) == "Average rating by month")

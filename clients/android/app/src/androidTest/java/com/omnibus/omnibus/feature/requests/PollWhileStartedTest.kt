@@ -11,8 +11,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 
+/** Starts resumed, so no test idles before its content is set: with no Compose root, an idle waits 2 s for one. */
 private class RecordingLifecycleOwner : LifecycleOwner {
-    override val lifecycle = LifecycleRegistry.createUnsafe(this)
+    override val lifecycle = LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.RESUMED }
 }
 
 class PollWhileStartedTest {
@@ -47,7 +48,6 @@ class PollWhileStartedTest {
 
     @Test
     fun pollWhileStarted_stopsPollingWhenTheLifecycleLeavesStarted() {
-        moveTo(Lifecycle.State.RESUMED)
         showScreen()
         assertEquals(1, running)
 
@@ -58,7 +58,6 @@ class PollWhileStartedTest {
 
     @Test
     fun pollWhileStarted_pollsAgainWhenTheLifecycleReturnsToStarted() {
-        moveTo(Lifecycle.State.RESUMED)
         showScreen()
         moveTo(Lifecycle.State.CREATED)
 

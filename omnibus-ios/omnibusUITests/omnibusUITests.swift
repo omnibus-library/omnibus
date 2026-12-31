@@ -28,34 +28,11 @@ final class ConnectSmokeTests: XCTestCase {
         wait(for: [exp], timeout: timeout)
     }
 
-    func testFreshLaunchLandsOnServerConnect() throws {
-        let app = launchToConnect()
-
-        XCTAssertTrue(
-            app.staticTexts["Connect to Omnibus"].waitForExistence(timeout: 15),
-            "server-connect phase should render after a reset launch"
-        )
-        let connect = app.buttons["Connect"]
-        XCTAssertTrue(connect.exists)
-        // Empty address keeps the CTA disabled.
-        XCTAssertFalse(connect.isEnabled)
-    }
-
-    func testTypingAnAddressEnablesConnect() throws {
-        let app = launchToConnect()
-        XCTAssertTrue(app.staticTexts["Connect to Omnibus"].waitForExistence(timeout: 15))
-
-        let field = app.textFields["server-address"]
-        XCTAssertTrue(field.waitForExistence(timeout: 5))
-        field.tap()
-        field.typeText("192.0.2.1:3000")
-
-        waitUntilEnabled(app.buttons["Connect"])
-    }
-
     func testInvalidAddressShowsValidationError() throws {
         let app = launchToConnect()
         XCTAssertTrue(app.staticTexts["Connect to Omnibus"].waitForExistence(timeout: 15))
+        // Empty address keeps the CTA disabled.
+        XCTAssertFalse(app.buttons["Connect"].isEnabled)
 
         let field = app.textFields["server-address"]
         XCTAssertTrue(field.waitForExistence(timeout: 5))

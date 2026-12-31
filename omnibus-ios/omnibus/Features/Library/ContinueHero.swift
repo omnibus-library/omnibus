@@ -17,6 +17,10 @@ struct ContinueHero: View {
     /// title (matching the web hero) or via the long-press menu; the card's
     /// main tap resumes the book.
     var onOpenDetail: (Book) -> Void = { _ in }
+    /// Each card's inset in its page, where the host already insets the carousel (Home's grid does).
+    var horizontalInset: CGFloat?
+    /// Reports the index of the card the carousel settled on, for what follows the book shown.
+    var onPageChange: (Int) -> Void = { _ in }
 
     @Environment(\.palette) private var palette
     @State private var selected: ResumePoint.ID?
@@ -25,7 +29,7 @@ struct ContinueHero: View {
     /// Where a partly folded iPhone Duo's hinge crosses the carousel, two up.
     @State private var foldSpan: FoldSpan?
 
-    private var height: CGFloat { 176 }
+    private var height: CGFloat { ContinueHeroLayout.cardHeight }
 
     /// Cards in view at once: two where the screen holds two phone-width
     /// cards (the open iPhone Duo, an iPad), so a lone card never stretches.
@@ -39,11 +43,11 @@ struct ContinueHero: View {
     /// Each card's inset within its page: wide enough, across a fold, that
     /// the gutter between two cards clears the hinge.
     private var cardInset: CGFloat {
-        max(Spacing.screen, (pageFold?.gap ?? 0) / 2 + Spacing.sm)
+        horizontalInset ?? max(Spacing.screen, (pageFold?.gap ?? 0) / 2 + Spacing.sm)
     }
 
     var body: some View {
-        VStack(spacing: 10) {
+        VStack(spacing: ContinueHeroLayout.stackSpacing) {
             // A paging `ScrollView` rather than a `TabView(.page)`: that style is
             // a `UIPageViewController`, which brings its own scroll view and
             // fights the landing scroll view it's nested in — a swipe that isn't
@@ -92,6 +96,7 @@ struct ContinueHero: View {
         }
         // Two up, a card that led no page would scroll to a stop paging never makes.
         .onChange(of: perPage) { _, _ in selected = pageStart(of: selected) }
+        .onChange(of: selected) { _, id in onPageChange(points.firstIndex { $0.id == id } ?? 0) }
     }
 
     /// The card leading the page `id` is on, which is where the carousel can rest.
@@ -119,7 +124,7 @@ struct ContinueHero: View {
             ForEach(0..<pages, id: \.self) { position in
                 Capsule()
                     .fill(position == index ? palette.ink1Color : palette.ink3Color.opacity(0.4))
-                    .frame(width: position == index ? 16 : 5, height: 5)
+                    .frame(width: position == index ? 16 : 5, height: ContinueHeroLayout.dotsHeight)
             }
         }
         .animation(Motion.snap, value: index)
@@ -127,8 +132,21 @@ struct ContinueHero: View {
     }
 }
 
+extension OKLCH {
+    /// The tone the Continue card, and Home's page behind its first book, are washed with.
+    func continueWash(onLightGround: Bool) -> OKLCH {
+        OKLCH(onLightGround ? 0.93 : 0.24, c * 0.6, h)
+    }
+}
+
 /// How the continue carousel pages across the width it has.
 enum ContinueHeroLayout {
+    static let cardHeight: CGFloat = 176
+    static let stackSpacing: CGFloat = 10
+    static let dotsHeight: CGFloat = 5
+    /// What the card, the gap under it and its dots take: the slot Home's 3x2 hero gets.
+    static let slotHeight = cardHeight + stackSpacing + dotsHeight
+
     /// Width the carousel needs before it shows two cards at once.
     static let twoUpWidth: CGFloat = 700
 
@@ -183,7 +201,7 @@ private struct HeroCard: View {
     }
 
     private var washTone: OKLCH {
-        OKLCH(palette.bg0.l > 0.5 ? 0.93 : 0.24, tone.c * 0.6, tone.h)
+        tone.continueWash(onLightGround: palette.bg0.l > 0.5)
     }
 
     private var rule: Color {

@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { type Ref, useEffect, useRef, useState } from "react";
 import type { BookUuid, MyReview } from "../../api";
+import { classes } from "../../classes";
 import {
   ConfirmBody,
   ConfirmModal,
@@ -18,12 +19,22 @@ import { ReviewComposer } from "./ReviewComposer";
 import { starsMeta } from "./rating";
 import { ShareReviewDialog } from "./ShareReviewDialog";
 import { StarPicker } from "./StarPicker";
+import { useClampOverflow } from "./useClampOverflow";
 import type { MyRating } from "./useMyRating";
 
 type Writes = MyRating["save"];
 
+const TITLE_ID = "bp-my-review-title";
+
 /** Your rendered text, then your private notes, marked as private; the spoiler flag is set in the composer, so read mode carries no marker of it. */
-function MyReviewWriting({ mine }: { mine: MyReview }) {
+function MyReviewWriting({
+  mine,
+  textRef,
+}: {
+  mine: MyReview;
+  /** Your text's element, which a phone clamps and measures. */
+  textRef: Ref<HTMLDivElement>;
+}) {
   return (
     <>
       {mine.bodyMd !== null && (
@@ -32,6 +43,7 @@ function MyReviewWriting({ mine }: { mine: MyReview }) {
           md={mine.bodyMd}
           className="bd-review-text"
           testId="my-review-text"
+          ref={textRef}
         />
       )}
       {mine.notesMd !== null && (
@@ -121,7 +133,7 @@ function DeleteReviewModal({
   );
 }
 
-/** Your review card, always first: a head row with the link (share), the pencil (write or edit) and the trash can (delete), the one-tap stars, then your text and private notes. */
+/** Your review, always first: its heading row carries the link (share), the pencil (write or edit) and the trash can (delete); the card starts with the one-tap stars, then your text and private notes. */
 export function ReviewCard({
   uuid,
   title,
@@ -137,10 +149,16 @@ export function ReviewCard({
 }) {
   const { save, pick, starsFailed, forgetTap } = rating;
   const [composing, setComposing] = useState(false);
-  // The pencil unmounts while the editor is open, so the editor's own close can't
-  // hand focus back to it; the card does, once it is mounted again.
+  // The pencil and the prompt unmount while the editor is open, so the editor's own close can't
+  // hand focus back to them; the card does, once they are mounted again.
   const pencil = useRef<HTMLButtonElement>(null);
+  const prompt = useRef<HTMLButtonElement>(null);
+  const openedFromPrompt = useRef(false);
   const refocusPencil = useRef(false);
+  const openComposer = (fromPrompt: boolean) => {
+    openedFromPrompt.current = fromPrompt;
+    setComposing(true);
+  };
   const closeComposer = () => {
     refocusPencil.current = true;
     setComposing(false);
@@ -154,7 +172,8 @@ export function ReviewCard({
   useEffect(() => {
     if (composing || !refocusPencil.current) return;
     refocusPencil.current = false;
-    pencil.current?.focus();
+    // The prompt is gone once something is written, and the pencil is there to land on.
+    ((openedFromPrompt.current && prompt.current) || pencil.current)?.focus();
   }, [composing]);
   const [confirming, setConfirming] = useState(false);
   // A refused rating takes the review back away, and the confirm with it. Its opener went too, so focus moves once the dialog has unmounted.
@@ -191,13 +210,24 @@ export function ReviewCard({
   const offersShare = shareable && (isAdmin || share.data?.available === true);
   const hasWriting = mine?.bodyMd != null || mine?.notesMd != null;
   const writeLabel = hasWriting ? "Edit review" : "Write review";
+  // On a phone your text is clamped to five lines and the notes wait behind "Read your review".
+  const [expanded, setExpanded] = useState(false);
+  const text = useRef<HTMLDivElement>(null);
+  const overflowing = useClampOverflow(
+    text,
+    !expanded && !composing,
+    mine?.bodyHtml ?? mine?.bodyMd,
+  );
+  // A review written after this one is gone starts folded again.
+  useEffect(() => {
+    if (!hasWriting) setExpanded(false);
+  }, [hasWriting]);
+  const hasNotes = mine?.notesMd != null;
+  const canToggle = hasWriting && (overflowing || expanded || hasNotes);
   return (
-    <section
-      className="bp-panel bd-review-mine"
-      data-testid="my-review"
-      aria-label="Your review"
-    >
-      <div className="bd-review-mine-head">
+    <section data-testid="my-review" aria-labelledby={TITLE_ID}>
+      <div className="bp-section-head">
+        <h2 id={TITLE_ID}>Your review</h2>
         <div className="bd-review-tools">
           {/* The saved review is what a link shows, so not while a draft is open over it. */}
           {offersShare && !composing && (
@@ -221,7 +251,7 @@ export function ReviewCard({
               data-testid="review-write"
               aria-label={writeLabel}
               title={writeLabel}
-              onClick={() => setComposing(true)}
+              onClick={() => openComposer(false)}
             >
               <PencilGlyph />
             </button>
@@ -240,28 +270,63 @@ export function ReviewCard({
           )}
         </div>
       </div>
-      <div className="bd-review-starsline">
-        <StarPicker
-          stars={mine?.stars ?? null}
-          onPick={pick}
-          note={starsMeta(nowSecs(), starsFailed, mine)}
-        />
-      </div>
-      {composing ? (
-        // Inline, so a click elsewhere on the page never throws away the draft.
-        <div ref={composer}>
-          <ReviewComposer
-            uuid={uuid}
-            mine={mine}
-            onSave={(change) => save.mutateAsync(change)}
-            onClose={closeComposer}
+      <div
+        className={classes(
+          "bp-panel bd-review-mine",
+          !expanded && "is-compact",
+        )}
+      >
+        <div className="bd-review-starsline">
+          <StarPicker
+            stars={mine?.stars ?? null}
+            onPick={pick}
+            note={starsMeta(nowSecs(), starsFailed, mine)}
           />
+          {!hasWriting && !composing && (
+            <button
+              type="button"
+              ref={prompt}
+              className="bp-link-row"
+              data-testid="review-write-prompt"
+              onClick={() => openComposer(true)}
+            >
+              <PencilGlyph />
+              Write a review
+            </button>
+          )}
         </div>
-      ) : (
-        <div className="bd-review-mine-body">
-          {mine && <MyReviewWriting mine={mine} />}
-        </div>
-      )}
+        {composing ? (
+          // Inline, so a click elsewhere on the page never throws away the draft.
+          <div ref={composer}>
+            <ReviewComposer
+              uuid={uuid}
+              mine={mine}
+              onSave={(change) => save.mutateAsync(change)}
+              onClose={closeComposer}
+            />
+          </div>
+        ) : (
+          <div className="bd-review-mine-body">
+            {mine && <MyReviewWriting mine={mine} textRef={text} />}
+            {mine?.bodyMd == null && hasNotes && !expanded && (
+              <p className="mono bd-review-notes-only">
+                Only private notes so far
+              </p>
+            )}
+            {canToggle && (
+              <button
+                type="button"
+                className="bp-link-row bd-review-more"
+                data-testid="review-read-full"
+                aria-expanded={expanded}
+                onClick={() => setExpanded(!expanded)}
+              >
+                {expanded ? "Show less" : "Read your review"}
+              </button>
+            )}
+          </div>
+        )}
+      </div>
       {sharing && mine && (
         <ShareReviewDialog
           uuid={uuid}

@@ -6,8 +6,8 @@ import {
   createBrowserRouter,
   createMemoryRouter,
   type RouteObject,
-  RouterProvider,
 } from "react-router";
+import { RouterProvider } from "react-router/dom";
 import {
   afterAll,
   afterEach,
@@ -21,7 +21,7 @@ import {
 import { toUser, type User } from "./api";
 import { AtriumRoot } from "./components/Theme/AtriumRoot";
 import { routes } from "./router";
-import { meQuery } from "./session";
+import { endSession, meQuery } from "./session";
 import { ADA, harnessClient } from "./testing/AppHarness";
 import { listenHandlers } from "./testing/audioHandlers";
 import { aWireBook, WIRE_ADA } from "./testing/wire";
@@ -570,6 +570,40 @@ describe("routes", () => {
         expect(router.state.location.pathname).toBe("/login"),
       );
       expect(router.state.location.search).toBe("?next=%2Fshelves%2F9");
+    });
+  });
+
+  describe("signing out from inside the app", () => {
+    // The sign-out runs from a callback outside React, as a mutation's `onSuccess` runs it.
+    // Every search the router sat on is kept, so a redirect that was overridden still shows.
+    async function signOutFromProfile({ editName }: { editName: boolean }) {
+      const { router, client } = renderRoute("/settings?section=profile");
+      const searches: string[] = [];
+      router.subscribe((state) => searches.push(state.location.search));
+      const name = await screen.findByLabelText("Display name");
+      if (editName) await userEvent.type(name, "!");
+
+      setTimeout(() => endSession(client, router.navigate, "/login?deleted=1"));
+      await screen.findByRole("heading", { level: 2, name: "Welcome back" });
+
+      return { router, searches };
+    }
+
+    it("lands where the sign-out sent the reader, not on a redirect back to the page they left", async () => {
+      const { router, searches } = await signOutFromProfile({
+        editName: false,
+      });
+
+      expect(router.state.location.search).toBe("?deleted=1");
+      expect(searches.filter((search) => search.includes("next="))).toEqual([]);
+    });
+
+    it("is not held back by an unsaved edit on the page the reader leaves", async () => {
+      const { router, searches } = await signOutFromProfile({ editName: true });
+
+      expect(router.state.location.search).toBe("?deleted=1");
+      expect(searches.filter((search) => search.includes("next="))).toEqual([]);
+      expect(screen.queryByTestId("unsaved-confirm")).toBeNull();
     });
   });
 

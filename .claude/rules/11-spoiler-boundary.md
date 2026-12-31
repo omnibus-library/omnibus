@@ -1,5 +1,5 @@
 ---
-paths: "db/src/content_fts/**, db/src/progress.rs, db/src/progress/**, mcp/**, shared/src/content_search/**, server/src/backend/search.rs, server/src/backend/search/**, shared/src/content_search.rs, shared/src/ebook/chapters.rs, server/src/backend/ebooks/chapters.rs, server/src/backend/ebooks/tests/chapters.rs"
+paths: "db/src/content_fts/**, db/src/shared_notes.rs, db/src/shared_notes/**, db/src/progress.rs, db/src/progress/**, mcp/**, shared/src/content_search/**, server/src/backend/search.rs, server/src/backend/search/**, shared/src/content_search.rs, shared/src/ebook/chapters.rs, server/src/backend/ebooks/chapters.rs, server/src/backend/ebooks/tests/chapters.rs"
 ---
 # 11 — What a reader may be shown
 
@@ -47,6 +47,21 @@ words early is harmless; cutting late is the spoiler all of this exists to
 prevent. **A change that rounds any of these figures up is a spoiler bug**,
 however small the rounding.
 
+## Shared notes round the other way
+
+A shared note (`db::shared_notes`) is the thing hidden, not the boundary, so
+its stored place `book_position_bp` rounds **up** and every fallback lands
+later (chapter end, then book end). The reader's side still floors, but to a
+basis point: `reading_progress.progress_bp` holds the saved place at the
+precision its device reported, and is NULL when that was a whole percent (Kobo,
+the KOReader plugin), which then counts as that percent and no further. A write
+with no basis points clears the stored ones, which could be further on. A note
+whose place can't be worked out yet stays unplaced and locked, never parked at
+a guess. The EPUB reader may name where its screen ends (`through`): notes up to
+there, to the character, join that one answer, since the page already shows the
+words. Nothing is saved from it, and no other surface may pass it. `shared_notes::gating` is the only read of other readers' notes;
+a new surface calls it rather than filtering on its own.
+
 ## The boundary is cheap on purpose
 
 `content_fts::reader_position_percent` reads the stored `progress_percent` and
@@ -54,7 +69,9 @@ however small the rounding.
 `progress::book_progress`, which opens the book and walks a spine document.
 The boundary runs once per distinct book in a hit list of up to 50, on the
 default search path. Sub-percent precision buys nothing against a hit placed
-at its chapter's start.
+at its chapter's start. Shared notes are placed at their own words, so
+`shared_notes::gating` reads `progress_bp` instead, a stored column like the
+rest.
 
 A reading row with no stored percent yields `None` rather than a guess, and
 `Exclude` withholds on it.

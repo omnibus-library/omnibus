@@ -16,7 +16,9 @@ use axum::{
 };
 use omnibus_db::read_status::ReadStatusError;
 use omnibus_db::{self as db, kobo::KoboBookState, progress::ProgressError};
-use omnibus_shared::{ProgressFormat, ProgressUpdate, ReadStatus, SetReadStatus, EPUB_CFI_MAX_LEN};
+use omnibus_shared::{
+    ProgressFormat, ProgressUpdate, ReadOrigin, ReadingStatus, SetReadStatus, EPUB_CFI_MAX_LEN,
+};
 use serde::{Deserialize, Serialize};
 use sqlx::SqlitePool;
 
@@ -34,7 +36,7 @@ pub struct StatePut {
     /// Whole-book percent, 0 to 100, floored on the device.
     #[serde(default)]
     percent: Option<i64>,
-    /// KOReader's `summary.status`; only `reading` and `complete` sync.
+    /// KOReader's `summary.status`: `reading`, `complete` and `abandoned` (On hold) sync.
     #[serde(default)]
     status: Option<String>,
     /// When the device recorded them, in Unix seconds on the device's clock.
@@ -65,11 +67,13 @@ struct StatusAt {
     event_at: i64,
 }
 
-/// The server's read status for a KOReader token; `None` for one that does not sync.
-fn read_status_for(koreader: &str) -> Option<ReadStatus> {
+/// The status a KOReader token chooses; `None` for one that does not sync. On hold
+/// (`abandoned`) is DNF.
+fn read_status_for(koreader: &str) -> Option<ReadingStatus> {
     match koreader {
-        "reading" => Some(ReadStatus::Reading),
-        "complete" => Some(ReadStatus::Finished),
+        "reading" => Some(ReadingStatus::Reading),
+        "complete" => Some(ReadingStatus::Finished),
+        "abandoned" => Some(ReadingStatus::Dnf),
         _ => None,
     }
 }
@@ -83,10 +87,12 @@ impl StateBody {
                 status: None,
             };
         };
+        // KOReader has no token for a book not started, wishlisted or not.
         let status = match s.status {
-            ReadStatus::Reading => Some("reading"),
-            ReadStatus::Finished => Some("complete"),
-            ReadStatus::Unread => None,
+            ReadingStatus::Unread | ReadingStatus::WantToRead => None,
+            ReadingStatus::Reading | ReadingStatus::Rereading => Some("reading"),
+            ReadingStatus::Finished => Some("complete"),
+            ReadingStatus::Dnf => Some("abandoned"),
         };
         Self {
             position: s.percent.map(|percent| Position {
@@ -245,6 +251,7 @@ pub async fn put_state(
         kobo_location: None,
         book_file_id: None,
         client_updated_at: Some(event_at),
+        read_client_id: None,
     });
     let valid = match &position {
         Some(update) => update.validate(),
@@ -261,13 +268,15 @@ pub async fn put_state(
     };
     let status = body.status.as_deref().and_then(read_status_for);
     if let Some(status) = status {
-        let update = SetReadStatus {
-            book_uuid: uuid.clone(),
-            status,
-        };
-        match db::read_status::set_read_status_at_tx(&mut tx, device.user_id, &update, event_at)
-            .await
-        {
+        let update = SetReadStatus::new(uuid.clone(), status);
+        let set = db::read_status::set_read_status_at_from_tx(
+            &mut tx,
+            device.user_id,
+            &update,
+            event_at,
+            ReadOrigin::Koreader,
+        );
+        match set.await {
             Ok(_) => {}
             Err(ReadStatusError::BookNotFound) => return StatusCode::NOT_FOUND.into_response(),
             Err(ReadStatusError::Sqlx(e)) => return internal("koreader set_read_status", e),
@@ -282,6 +291,7 @@ pub async fn put_state(
             position,
             xpointer,
             None,
+            ReadOrigin::Koreader,
         );
         let stored = match upsert.await {
             Ok(stored) => stored,
@@ -289,17 +299,6 @@ pub async fn put_state(
             Err(ProgressError::Sqlx(e)) => return internal("koreader upsert_progress", e),
         };
         stale = stored.client_updated_at > event_at;
-        if !stale && status.is_none() {
-            let started = db::read_status::start_unread_at_tx(
-                &mut tx,
-                device.user_id,
-                &stored.book_uuid,
-                event_at,
-            );
-            if let Err(e) = started.await {
-                return internal("koreader start_unread", e);
-            }
-        }
     }
     if let Err(e) = tx.commit().await {
         return internal("koreader put_state commit", e);

@@ -288,6 +288,38 @@ fn read_stamps_status_and_bookmark_at_now() {
 }
 
 #[test]
+fn read_counts_a_start_only_when_the_book_was_not_reading() {
+    let mut device = Device::new("HW-1");
+    device.apply(item(new_entitlement("book-1", "Dune")));
+    device.library.get_mut("book-1").unwrap().downloaded = true;
+    let percent = Percent::new(10).unwrap();
+
+    device.read("book-1", percent, None, 1).unwrap();
+    device.read("book-1", percent, None, 2).unwrap();
+    device.finish("book-1", 3).unwrap();
+    device.read("book-1", percent, None, 4).unwrap();
+
+    assert_eq!(device.library["book-1"].reading.times_started, 2);
+}
+
+#[test]
+fn restart_counts_a_start_even_while_reading() {
+    let mut device = Device::new("HW-1");
+    device.apply(item(new_entitlement("book-1", "Dune")));
+    device.library.get_mut("book-1").unwrap().downloaded = true;
+    let percent = Percent::new(0).unwrap();
+    device.read("book-1", percent, None, 1).unwrap();
+
+    device.restart("book-1", percent, None, 2).unwrap();
+
+    let reading = &device.library["book-1"].reading;
+    assert_eq!(
+        (reading.status, reading.times_started),
+        (ReadStatus::Reading, 2)
+    );
+}
+
+#[test]
 fn read_returns_not_downloaded_for_an_undownloaded_book() {
     let mut device = Device::new("HW-1");
     device.apply(item(new_entitlement("book-1", "Dune")));

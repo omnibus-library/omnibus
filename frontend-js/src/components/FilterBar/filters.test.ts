@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { FilterClause } from "../../api";
 import { aShelf, userId } from "../../testing/books";
 import {
+  FILTER_FIELDS,
   facetValue,
   formatOptions,
   MAX_FILTER_TOTAL_VALUES,
@@ -13,7 +14,9 @@ import {
   revealBelow,
   shelfLabel,
   shelfOptions,
+  spokenStatusFacet,
   statusLine,
+  statusOptions,
   togglePick,
   withFieldClause,
   withoutField,
@@ -282,5 +285,47 @@ describe("revealBelow", () => {
     const phone = facetAt(250, true);
     revealBelow(phone);
     expect(phone.scrollIntoView).not.toHaveBeenCalled();
+  });
+});
+
+describe("statusOptions", () => {
+  it("lists the six statuses in order with their labels", () => {
+    expect(statusOptions().map((o) => [o.value, o.label])).toEqual([
+      ["unread", "Unread"],
+      ["want_to_read", "Want to read"],
+      ["reading", "Reading"],
+      ["rereading", "Rereading"],
+      ["finished", "Finished"],
+      ["dnf", "DNF"],
+    ]);
+  });
+});
+
+describe("status facets", () => {
+  const status = (mode: "include" | "exclude", ...values: string[]) => ({
+    field: "status" as const,
+    mode,
+    values,
+  });
+  const none = { isError: false };
+
+  it("shows a status by its label, after not for an exclusion", () => {
+    expect(
+      facetValue(status("include", "reading", "rereading"), none, userId(1)),
+    ).toEqual(["Reading", " +1"]);
+    expect(facetValue(status("exclude", "dnf"), none, userId(1))).toEqual([
+      "not ",
+      "DNF",
+    ]);
+  });
+
+  it("spells DNF out for a screen reader", () => {
+    expect(spokenStatusFacet(status("exclude", "dnf", "finished"))).toBe(
+      "Status not Did not finish +1",
+    );
+  });
+
+  it("puts the Status field last among the facets", () => {
+    expect(FILTER_FIELDS.at(-1)).toBe("status");
   });
 });

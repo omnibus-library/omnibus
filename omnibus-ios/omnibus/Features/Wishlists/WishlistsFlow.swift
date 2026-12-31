@@ -52,16 +52,17 @@ enum WishlistsFlow {
 
     /// The Get sheet's request rows, ebook then audiobook: View where a request is going for the kind (to
     /// any reader, since viewing needs no permission), else Request for a kind the library lacks and only
-    /// to a reader who may start one.
+    /// to a reader who may start one. A pick still to make is an admin's to a reader who can't pick.
     static func requestItems(
-        holdings: [WishlistHolding], canStart: Bool, live: [RequestKind: RequestState]
+        holdings: [WishlistHolding], canStart: Bool, canChoose: Bool, live: [RequestKind: RequestState]
     ) -> [WishlistRequestItem] {
         let lacking = requestable(holdings)
         return RequestKind.allCases.compactMap { kind in
             if let state = live[kind] {
+                let detail = state == .choose && !canChoose
+                    ? BookRequestFlow.adminWaitHeading : BookRequestFlow.stateView(state, kind: kind).heading
                 return WishlistRequestItem(
-                    kind: kind, action: .view, title: "View \(kind.rawValue) request",
-                    detail: BookRequestFlow.stateView(state, kind: kind).heading)
+                    kind: kind, action: .view, title: "View \(kind.rawValue) request", detail: detail)
             }
             guard canStart, lacking.contains(kind) else { return nil }
             return WishlistRequestItem(

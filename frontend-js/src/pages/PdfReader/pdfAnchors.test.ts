@@ -117,7 +117,13 @@ const highlight = (
   note: null,
   noteHtml: null,
   anchor,
+  sortAnchor: anchor,
   createdAt: 0,
+  audience: { audience: "private", clubIds: [] },
+  byAssistant: false,
+  spineIndex: null,
+  chapterTitle: null,
+  percentThroughBook: null,
 });
 
 describe("paintList", () => {

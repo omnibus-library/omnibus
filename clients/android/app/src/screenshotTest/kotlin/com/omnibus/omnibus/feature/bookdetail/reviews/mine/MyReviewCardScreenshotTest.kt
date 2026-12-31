@@ -11,7 +11,11 @@ import com.omnibus.omnibus.screenshot.Shot
 
 private val Tint = Color(0xFFB8864A)
 
-/** No review yet: the unrated note, the write prompt and no trash. */
+private val LongText = List(4) {
+    "The second act drags a little, but the ending pays off every thread the first act left hanging."
+}.joinToString(" ")
+
+/** No review yet: the unrated note, "Write a review" and no trash. */
 @PreviewTest
 @PreviewLightDark
 @Composable
@@ -19,7 +23,7 @@ fun MyReviewCardNew() {
     MyReviewShot(MyReviewModel.Known(null))
 }
 
-/** A spoiler review shown in full, with no veil, above the private notes box; the trash ends the header. */
+/** A spoiler review with private notes: the text and "Read your review", with no veil and no notes box. */
 @PreviewTest
 @PreviewLightDark
 @Composable
@@ -31,7 +35,7 @@ fun MyReviewCardWithNotes() {
     )
 }
 
-/** Text without private notes has no notes box. */
+/** Text that fits in five lines, without private notes, has no "Read your review". */
 @PreviewTest
 @PreviewLightDark
 @Composable
@@ -39,12 +43,28 @@ fun MyReviewCardTextOnly() {
     MyReviewShot(MyReviewModel.Known(review(rating = 4f, text = "Just the text")))
 }
 
-/** Only private notes: the write prompt stays. */
+/** Only private notes: the line saying so and "Read your review", with no prompt. */
 @PreviewTest
 @PreviewLightDark
 @Composable
 fun MyReviewCardNotesOnly() {
     MyReviewShot(MyReviewModel.Known(review(notes = "private")))
+}
+
+/** Stars and nothing written: "You rated it 4" and "Write a review". */
+@PreviewTest
+@PreviewLightDark
+@Composable
+fun MyReviewCardRatedUnwritten() {
+    MyReviewShot(MyReviewModel.Known(review(rating = 4f)))
+}
+
+/** A text longer than five lines is cut with an ellipsis, above "Read your review". */
+@PreviewTest
+@PreviewLightDark
+@Composable
+fun MyReviewCardLongPreview() {
+    MyReviewShot(MyReviewModel.Known(review(rating = 4.5f, text = LongText)))
 }
 
 @PreviewTest

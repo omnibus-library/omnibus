@@ -5,6 +5,7 @@ export const accountUrls = {
   scrollStops: /\/api\/account\/book-detail-scroll-stops(?:\?|$)/,
   shareStats: /\/api\/account\/share-stats(?:\?|$)/,
   stackSeries: /\/api\/account\/stack-series(?:\?|$)/,
+  othersHighlights: /\/api\/account\/others-highlights(?:\?|$)/,
   kindleEmail: /\/api\/account\/kindle-email(?:\?|$)/,
   kindleDelivery: /\/api\/kindle\/delivery(?:\?|$)/,
   changePassword: /\/api\/auth\/password(?:\?|$)/,
@@ -33,6 +34,11 @@ export const account = {
 
   stackSeries: (enabled?: boolean): ExpectMutationOptions =>
     switchWrite(accountUrls.stackSeries, enabled),
+
+  othersHighlights: (
+    whose: "none" | "clubs" | "everyone",
+  ): ExpectMutationOptions =>
+    post(accountUrls.othersHighlights, { others_highlights: whose }),
 
   /** A null address is the clear. */
   kindleEmail: (email?: string | null): ExpectMutationOptions =>

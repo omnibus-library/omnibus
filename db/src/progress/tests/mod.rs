@@ -144,6 +144,7 @@ fn cfi_update(uuid: &str, cfi: &str, client_updated_at: i64) -> ProgressUpdate {
         kobo_location: None,
         book_file_id: None,
         client_updated_at: Some(client_updated_at),
+        read_client_id: None,
     }
 }
 
@@ -163,6 +164,7 @@ fn audio_update(
         kobo_location: None,
         book_file_id,
         client_updated_at: Some(client_updated_at),
+        read_client_id: None,
     }
 }
 
@@ -280,4 +282,17 @@ async fn seed_second_audiobook_file(pool: &SqlitePool, book_id: i64) -> i64 {
         .unwrap();
     }
     file_id
+}
+
+/// The epub row's stored place in basis points; no wire type carries it.
+async fn stored_bp(pool: &SqlitePool, user: i64, uuid: &str) -> Option<i64> {
+    sqlx::query_scalar(
+        "SELECT progress_bp FROM reading_progress
+         WHERE user_id = ? AND book_uuid = ? AND format = 'epub'",
+    )
+    .bind(user)
+    .bind(uuid)
+    .fetch_one(pool)
+    .await
+    .unwrap()
 }

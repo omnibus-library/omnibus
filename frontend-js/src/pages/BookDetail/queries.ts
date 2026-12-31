@@ -11,12 +11,15 @@ import {
   fetchAlignment,
   fetchBook,
   fetchBookHousehold,
+  fetchChapterList,
   fetchCopies,
   fetchHighlights,
   fetchInsights,
   fetchJournalEntries,
   fetchProgress,
+  fetchReadSessions,
   fetchReadStatus,
+  fetchReads,
   fetchReviewShare,
   fetchReviews,
   fetchShelves,
@@ -62,11 +65,39 @@ export const alignmentQuery = (uuid: BookUuid) =>
     queryFn: () => fetchAlignment(uuid),
   });
 
+/** The book's table of contents or PDF outline, and how many spine documents or pages it has. */
+export const chaptersQuery = (uuid: BookUuid) =>
+  queryOptions({
+    queryKey: ["book", uuid, "chapters"],
+    queryFn: () => fetchChapterList(uuid),
+  });
+
 export const readStatusQuery = (uuid: BookUuid) =>
   queryOptions({
     queryKey: ["book", uuid, "readStatus"],
     queryFn: () => fetchReadStatus(uuid),
   });
+
+/** Your reads of the book, newest first. */
+export const readsQuery = (uuid: BookUuid) =>
+  queryOptions({
+    queryKey: ["book", uuid, "reads"],
+    queryFn: () => fetchReads(uuid),
+  });
+
+/** Every sitting in one read, newest first; under the book's key so a write to it refreshes them. */
+export const readSessionsQuery = (uuid: BookUuid, readId: number) =>
+  queryOptions({
+    queryKey: ["book", uuid, "reads", readId, "sessions"],
+    queryFn: () => fetchReadSessions(readId),
+  });
+
+/** What a status write or a deleted read makes stale besides the status itself: the reads, the smart shelves and stats. */
+export const afterReadsChange = (uuid: BookUuid) => [
+  readsQuery(uuid).queryKey,
+  shelvesQuery(uuid).queryKey,
+  ["stats"],
+];
 
 /** Your review, other readers' and the household summary: one read, so the summary agrees with the list. */
 export const reviewsQuery = (uuid: BookUuid) =>

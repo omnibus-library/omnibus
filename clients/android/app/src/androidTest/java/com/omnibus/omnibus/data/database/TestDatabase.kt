@@ -14,10 +14,6 @@ object TestDatabase {
     /** A database held in memory, gone once it is closed. */
     fun inMemory(): OmnibusDatabase =
         Room.inMemoryDatabaseBuilder(context, OmnibusDatabase::class.java).build()
-
-    /** A database file named [name], for tests that close it and reopen it. */
-    fun onDisk(name: String): OmnibusDatabase =
-        Room.databaseBuilder(context, OmnibusDatabase::class.java, name).build()
 }
 
 /** The per-book tables, all of which reference `books` by `book_id`. */

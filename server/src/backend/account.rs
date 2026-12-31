@@ -10,7 +10,8 @@ use axum::{
 };
 use omnibus_db::{self as db};
 use omnibus_shared::{
-    SetBookDetailScrollStops, SetHiddenFormats, SetShareStats, SetStackSeries, ViewFilters,
+    SetBookDetailScrollStops, SetHiddenFormats, SetOthersHighlights, SetShareStats, SetStackSeries,
+    ViewFilters,
 };
 
 use super::{internal, AppState};
@@ -111,6 +112,34 @@ pub(super) async fn post_share_stats(
     }
 }
 
+/// Set whose highlights your reader marks
+///
+/// Chooses whose shared highlights the EPUB reader marks on the page, on every device you
+/// sign in on: `none`, `clubs` for those shared with a book club you're in, or `everyone`
+/// for those and ones shared with every reader. Read back as `others_highlights` on
+/// `GET /api/auth/me`. The reader applies it: `GET /api/books/{uuid}/shared-notes` returns
+/// the same notes whatever it is, for the book page to list.
+#[utoipa::path(
+    post,
+    path = "/api/account/others-highlights",
+    tag = "Account",
+    request_body = SetOthersHighlights,
+    responses(
+        (status = 200, description = "The preference is saved."),
+        (status = 422, description = "`others_highlights` is missing or isn't one of the three values."),
+    ),
+)]
+pub(super) async fn post_others_highlights(
+    user: AuthUser,
+    State(state): State<AppState>,
+    Json(body): Json<SetOthersHighlights>,
+) -> Response {
+    match db::auth::set_others_highlights(&state.pool, user.id, body.others_highlights).await {
+        Ok(()) => StatusCode::OK.into_response(),
+        Err(e) => internal("set others' highlights", e),
+    }
+}
+
 /// Set the books left out of your stats
 ///
 /// Replaces the filter whose matching books are left out of your reading stats. An empty
@@ -122,7 +151,7 @@ pub(super) async fn post_share_stats(
     request_body = ViewFilters,
     responses(
         (status = 200, description = "The filter is saved."),
-        (status = 422, description = "The filter has more than 16 clauses or a clause no book could match; the body says which."),
+        (status = 422, description = "The filter has more than 16 clauses, a clause no book could match, or a `status` clause; the body says which."),
     ),
 )]
 pub(super) async fn post_stats_exclusions(

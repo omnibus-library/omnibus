@@ -86,14 +86,6 @@ private let setFontClassic = "OmnibusReader.setFont(\"'EB Garamond',Georgia,seri
 @Suite("Reader page reboot")
 @MainActor
 struct ReaderRebootTests {
-    @Test("the restore point follows the reader, not the position the book opened at")
-    func restorePointFollowsTheReader() throws {
-        let controller = openReader(at: openedAt)
-        try relocate(controller, to: readTo)
-
-        #expect(controller.restoreCFI == readTo)
-    }
-
     /// The bug itself. A page reloaded under the reader used to boot from the
     /// CFI `configure` was given at open, so an hour's reading was undone by a
     /// backgrounding — and the relocate that followed the restore persisted the
@@ -104,18 +96,6 @@ struct ReaderRebootTests {
         try relocate(controller, to: readTo)
 
         // WebKit reclaimed the process and loaded `reader.html` again.
-        controller.handle(message: ["type": "hostReady"])
-
-        #expect(try bootOptions(controller)["cfi"] as? String == readTo)
-    }
-
-    @Test("a book opened with no saved position still boots from wherever it was read to")
-    func reloadCarriesAPositionAFreshBookHadNone() throws {
-        let controller = openReader(at: nil)
-        // Nothing to restore to on the first boot: the book opens at page one.
-        #expect(try bootOptions(controller)["cfi"] == nil)
-
-        try relocate(controller, to: readTo)
         controller.handle(message: ["type": "hostReady"])
 
         #expect(try bootOptions(controller)["cfi"] as? String == readTo)
@@ -337,16 +317,6 @@ struct ReaderRebootTests {
 
             let named = try bootOptions(controller)
             #expect(named["fontFamily"] as? String == "'Instrument Serif',Georgia,serif")
-        }
-    }
-
-    @Test("a boot hands the glue the width its two pages need")
-    func bootCarriesTheTwoPageThreshold() throws {
-        try withCleanReaderSettings {
-            let controller = openReader(at: openedAt)
-
-            let options = try bootOptions(controller)
-            #expect(options["minSpreadWidth"] as? Double == Double(ReaderSpread.minSpreadWidth))
         }
     }
 

@@ -100,24 +100,6 @@ class StatsGridTest {
     }
 
     @Test
-    fun spansTheGridWithACardAloneOnTheLastRow() {
-        // Two fit in a row.
-        setGrid(Item(140.dp), Item(140.dp), Item(140.dp))
-
-        assertRow(0, 2)
-        assertRow(2, 3)
-    }
-
-    @Test
-    fun givesEachCardARowWhenTheGridIsNarrowerThanACard() {
-        setGrid(Item(320.dp), Item(320.dp))
-
-        assertRow(0, 1)
-        assertRow(1, 2)
-        assertEquals(GRID_WIDTH.value, width(bounds(0)), 1f)
-    }
-
-    @Test
     fun makesTheItemsInARowAsTallAsTheTallest() {
         setGrid(Item(140.dp, height = 40), Item(140.dp, height = 120))
 

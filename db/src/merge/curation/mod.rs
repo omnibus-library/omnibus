@@ -24,7 +24,8 @@ use super::MergeError;
 mod tests;
 
 /// A `book_read_status` row without its book or surrogate id. Snapshots written
-/// before the automatic mark existed lack `auto_started`, read as explicit.
+/// before the automatic mark existed lack `auto_started`, read as explicit, and
+/// ones from before reads were recorded lack the summary columns and the choice.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, sqlx::FromRow)]
 pub(super) struct ReadStatusRow {
     pub user_id: i64,
@@ -33,6 +34,29 @@ pub(super) struct ReadStatusRow {
     pub finished_at: Option<i64>,
     #[serde(default)]
     pub auto_started: bool,
+    #[serde(default)]
+    #[sqlx(default)]
+    pub chosen: Option<String>,
+    #[serde(default)]
+    #[sqlx(default)]
+    pub chosen_at: Option<i64>,
+    #[serde(default)]
+    #[sqlx(default)]
+    pub started_at: Option<i64>,
+    #[serde(default)]
+    #[sqlx(default)]
+    pub stopped_at: Option<i64>,
+    #[serde(default)]
+    #[sqlx(default)]
+    pub read_count: i64,
+}
+
+/// An open read the merge closed as DNF because the reader had one open on each
+/// book, and the end it gave it, so undo can reopen it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub(super) struct ClosedRead {
+    pub id: i64,
+    pub ended_at: i64,
 }
 
 /// A `reviews` row without its book or surrogate id. Snapshots written before
@@ -180,6 +204,8 @@ pub(super) struct CurationSnapshot {
     pub source_ratings: Vec<ReviewRow>,
     pub target_ratings: Vec<ReviewRow>,
     pub merged_ratings: Vec<ReviewRow>,
+    #[serde(default)]
+    pub closed_open_reads: Vec<ClosedRead>,
 }
 
 impl CurationSnapshot {
@@ -414,8 +440,9 @@ async fn load_status(
     book_uuid: &str,
 ) -> Result<Vec<ReadStatusRow>, sqlx::Error> {
     sqlx::query_as(
-        "SELECT user_id, status, updated_at, finished_at, auto_started FROM book_read_status
-          WHERE book_uuid = ? ORDER BY user_id",
+        "SELECT user_id, status, updated_at, finished_at, auto_started, chosen, chosen_at,
+                started_at, stopped_at, read_count
+           FROM book_read_status WHERE book_uuid = ? ORDER BY user_id",
     )
     .bind(book_uuid)
     .fetch_all(&mut **tx)
@@ -465,13 +492,19 @@ async fn restore_status(
         for row in rows {
             sqlx::query(
                 "INSERT INTO book_read_status
-                     (user_id, book_uuid, status, updated_at, finished_at, auto_started)
-                 VALUES (?, ?, ?, ?, ?, ?)
+                     (user_id, book_uuid, status, updated_at, finished_at, auto_started,
+                      chosen, chosen_at, started_at, stopped_at, read_count)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                  ON CONFLICT(user_id, book_uuid) DO UPDATE SET
                    status = excluded.status,
                    updated_at = excluded.updated_at,
                    finished_at = excluded.finished_at,
-                   auto_started = excluded.auto_started",
+                   auto_started = excluded.auto_started,
+                   chosen = excluded.chosen,
+                   chosen_at = excluded.chosen_at,
+                   started_at = excluded.started_at,
+                   stopped_at = excluded.stopped_at,
+                   read_count = excluded.read_count",
             )
             .bind(row.user_id)
             .bind(book_uuid)
@@ -479,6 +512,11 @@ async fn restore_status(
             .bind(row.updated_at)
             .bind(row.finished_at)
             .bind(row.auto_started)
+            .bind(&row.chosen)
+            .bind(row.chosen_at)
+            .bind(row.started_at)
+            .bind(row.stopped_at)
+            .bind(row.read_count)
             .execute(&mut **tx)
             .await?;
         }

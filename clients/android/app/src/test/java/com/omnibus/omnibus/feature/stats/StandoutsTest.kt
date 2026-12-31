@@ -12,6 +12,7 @@ import com.omnibus.omnibus.data.stats.randomRankedTime
 import com.omnibus.omnibus.data.stats.randomStatsSummary
 import com.omnibus.omnibus.testing.randomLong
 import com.omnibus.omnibus.testing.randomString
+import com.omnibus.omnibus.testing.seeded
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.booleans.shouldBeFalse
 import io.kotest.matchers.booleans.shouldBeTrue
@@ -280,7 +281,7 @@ class StandoutsTest : DescribeSpec({
     describe("the lead") {
 
         it("is only the first tile shown, whichever standouts the range has") {
-            checkAll(arbitrary { randomStatsSummary() }) { summary ->
+            checkAll(seeded(), arbitrary { randomStatsSummary() }) { summary ->
                 val tiles = standouts(summary).tiles
 
                 tiles.map { it.lead } shouldBe tiles.indices.map { it == 0 }

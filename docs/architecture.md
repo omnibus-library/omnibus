@@ -146,7 +146,7 @@ too:
 - `/api/ebooks/{uuid}/images/signed` — exempted from the gate and authenticated
   by a per-image HMAC link (`backend::ebooks::images`).
 - `/share/reviews/{token}` (with its `/cover` and `/images/{name}`, and the
-  ungated brand mark at `/share/stoat.png`) — a
+  ungated brand mark at `/share/stoat.svg`) — a
   reader's public link to their own review, authenticated by nothing but the
   random token, and only while an admin has review links on (off by default)
   and the public server URL is set. It shows the review's stars and text and
@@ -186,6 +186,15 @@ No single module owns these, so a change to any one surface has to keep them:
 - **Derived-byte caches.** Thumbnails, the KEPUB cache and the export-EPUB cache
   all invalidate on `books.last_modified`, so every metadata or cover write must
   bump it (`touch_book_last_modified`) or all three serve stale bytes.
+- **Club access and shared notes.** Every club route and MCP club tool resolves
+  the caller through `db::clubs::resolve` (a private club an outsider asks for
+  is a plain 404, and the `clubs_enabled` switch answers `clubs_disabled`), and
+  every read of another reader's highlight goes through `db::shared_notes`'s
+  gate, which unlocks a note only once the reader's floored place passes its
+  rounded-up one, or, for the EPUB reader alone, once it is on the page showing.
+  Kobo and KOReader feeds stay filtered to the owner, and an
+  audience change never touches `annotations.updated_at`, so devices never see
+  a share as an edit.
 - **Optional binaries.** Calibre and kepubify degrade rather than fail the
   boot: one startup warning, then conversion is disabled or the download falls
   back to plain EPUB.
@@ -260,7 +269,8 @@ minute; the page says so when the limit is hit) and reads each changed file from
 `main`; a PR closed unmerged shows a notice.
 [`specs-preview.yml`](../.github/workflows/specs-preview.yml) posts one sticky
 comment of preview links on a same-repo PR that changes `openspec/changes/**` or
-`openspec/specs/**`, and adds the `openspec` label the home page lists open PRs by.
+`openspec/specs/**`, and adds the `openspec` label the home page lists open PRs by;
+a PR whose only spec edit is a change's `tasks.md` gets neither.
 A capability folder named `changes` or starting `pr-` would collide with those
 routes, so `site_specs.py check` (CI, and every publish) rejects it.
 `just site-specs-test` runs the script's and the renderer's suites.

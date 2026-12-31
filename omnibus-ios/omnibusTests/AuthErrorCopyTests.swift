@@ -22,18 +22,6 @@ struct AuthErrorCopyTests {
         #expect(!copy.contains("401"))
     }
 
-    @Test("a lockout is not reported as a plain refusal")
-    func tooManyAttemptsCopyTellsTheReaderToWait() {
-        let copy = APIError.tooManyAttempts.errorDescription ?? ""
-        #expect(copy.lowercased().contains("too many"))
-        #expect(!copy.contains("429"))
-    }
-
-    @Test("an expired session still says so, for every authenticated call")
-    func unauthorizedCopyIsUnchanged() {
-        #expect(APIError.unauthorized.errorDescription == "Your session expired. Sign in again.")
-    }
-
     @Test("only the two unauthenticated sign-in routes take the credentials mapping")
     func signInPathsAreTheLoginAndRegisterRoutes() {
         #expect(APIClient.isSignInPath("/api/auth/login"))

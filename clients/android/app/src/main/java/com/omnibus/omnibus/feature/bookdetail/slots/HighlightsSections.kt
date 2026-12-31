@@ -6,6 +6,4 @@ import com.omnibus.omnibus.feature.bookdetail.BookDetailSection
 internal val highlightsSections: List<BookDetailSection> = listOfNotNull(
     // #110 Highlights List
     com.omnibus.omnibus.feature.bookdetail.highlights.HighlightsSection,
-    // #112 Journal List
-    com.omnibus.omnibus.feature.bookdetail.journal.JournalSection,
 )

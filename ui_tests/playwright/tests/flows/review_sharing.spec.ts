@@ -108,7 +108,7 @@ test.describe("review sharing", () => {
 
     await test.step("create the link from the reader's review", async () => {
       await readerBookDetailPage.goto(uuid);
-      await readerBookDetailPage.openTab("Reviews");
+      await readerBookDetailPage.openTab("Reviews & Journal");
       await reviews.openShareDialog();
       await readerExpectMutation(reviewSharing.create(uuid), () =>
         reviews.createLink(),
@@ -184,7 +184,7 @@ test.describe("review sharing", () => {
     await test.step("give the reader a review and open its share dialog", async () => {
       await presetReview(uuid, { body_md: REVIEW_TEXT }, "reader");
       await readerBookDetailPage.goto(uuid);
-      await readerBookDetailPage.openTab("Reviews");
+      await readerBookDetailPage.openTab("Reviews & Journal");
       await readerBookDetailPage.forceServerError(create);
       await reviews.openShareDialog();
     });

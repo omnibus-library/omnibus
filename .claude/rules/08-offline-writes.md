@@ -93,9 +93,10 @@ Queued (iOS `OpKind`):
 | `playback_rate:<uuid>` | audiobook speed | yes |
 | `rating:<uuid>` | set / clear rating — replay only, queued before reviews | yes |
 | `review:<uuid>` | review stars, text, notes, spoiler flag; delete | patches merge per field; a delete replaces them |
-| `read_status:<uuid>` | unread / reading / finished | yes |
+| `read_status:<uuid>` | a status choice (six statuses), its time, the read handle | yes, but a choice that closes a read (finished, DNF) stays queued, in order, and Reading / Rereading never replaces a queued Unread / Want to read |
+| `read:<uuid>` | delete one read, by server id or read handle | no |
 | `session` | session reports | no |
-| `highlight` | create, colour, note, delete | no |
+| `highlight` | create (with its audience), colour, note, delete | no |
 | `bookmark` | create, delete | no |
 | `journal` | create, update, delete | no |
 | `shelf_membership` | shelf delete, add books, remove book | no |
@@ -128,6 +129,8 @@ Not queued, by test:
 | Wishlist **remove** | none, on its own — held back to match its add (below) |
 | `POST /api/physical/{uuid}/wishlist` (Undo of a Wishlists-screen remove) | none, on its own — the other half of the remove pair (below) |
 | `POST /api/scan/wishlist` (Wishlists-screen Add sheet) | 3 — payload comes from the server's lookup |
+| `PUT /api/highlights/{id}/audience`, `PUT /api/highlights/audience` (share or unshare after the fact) | 4 — the server may refuse the club (not reading the book, you've left), so a queued "shared" would be a promise; the reader needs the answer now |
+| `POST /api/books/{uuid}/notes/quoted` (assistant-written note) | MCP only; no client queues it |
 | `POST /api/shelves/preview` | not a mutation; a read wearing POST |
 | `POST /api/books/{uuid}/requests`, `POST /api/requests` (start a book request, both routes) | 2 — commands |
 | `POST /api/requests/{id}/choose`, `/swap`, `/retry` (choose, choose another, try again) | 2 — commands |
@@ -135,6 +138,21 @@ Not queued, by test:
 | `POST` / `DELETE /api/requests/{id}/cover` (take or keep the downloaded cover) | 2 — commands |
 
 These writes go directly to the server and surface failures.
+
+The reading-state rows carry a **read handle** (`ReadHandleStore`): one UUID per
+book, sent as `read_client_id` on every status, position and session write and
+replaced whenever the read it named closes or is deleted — or a listed read
+already carries it before a write that may record one — so a read opened
+offline has a name before the server gives it an id, and the delete button is
+never offered for a read without one. That is what lets
+`read:<uuid>` pass test 3: a delete names its read by id, or by handle when the
+server hasn't seen it. It passes the others as content state (the reader's own
+history), an assertion (deleting a deleted read changes nothing, so a replay
+lands the same), and representable (the replica predicts the status the reads
+left derive to, `ReadRules`, and takes the server's answer once it syncs).
+**Reread** is not a command: it is a `read_status:` choice plus, ticked, one
+ordinary `progress:` write per format at the start, which commute in either
+order.
 
 The wishlist remove is the one entry here that passes all four tests: it names
 its target with a uuid the device already holds and carries no payload. It

@@ -14,7 +14,7 @@ const BOOKS: GoalField = {
   kind: "books",
   label: "Books this year",
   unit: "book",
-  hint: "Counts a book once, the day you finish it.",
+  hint: "Rereads count toward it.",
   max: 10000,
   testId: "goal-books",
 };

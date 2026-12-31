@@ -3,7 +3,7 @@ package com.omnibus.omnibus.feature.bookdetail.reviews.sheet
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
-import androidx.test.espresso.Espresso
+import com.omnibus.omnibus.testing.pressBack
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -38,7 +38,7 @@ class ReviewDiscardDialogTest {
         rule.onNodeWithTag(ReviewSheetTestTags.DISCARD).performClick()
         assertEquals(1, discards)
 
-        Espresso.pressBack()
+        rule.pressBack()
         assertEquals(2, keeps)
         assertEquals(1, discards)
     }

@@ -1,5 +1,6 @@
 package com.omnibus.omnibus.testing
 
+import io.kotest.property.PropTestConfig
 import io.kotest.property.RandomSource
 import kotlin.random.Random
 import kotlin.time.Duration
@@ -14,6 +15,9 @@ val TEST_SEED: Long = Random.nextLong().also { println("TEST_SEED=$it") }
 val TEST_RANDOM: Random = Random(TEST_SEED)
 
 val TEST_RANDOM_SOURCE: RandomSource = RandomSource.seeded(TEST_SEED)
+
+/** The config every `checkAll` over an `Arb` passes, so its values come from [TEST_SEED] and a failure replays. */
+fun seeded(iterations: Int? = null): PropTestConfig = PropTestConfig(seed = TEST_SEED, iterations = iterations)
 
 private const val ALPHANUMERIC = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
 

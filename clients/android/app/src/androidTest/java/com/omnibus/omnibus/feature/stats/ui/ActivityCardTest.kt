@@ -80,16 +80,6 @@ class ActivityCardTest {
     }
 
     @Test
-    fun holdsTheLabelTheChartAndTheLegend() {
-        setCard()
-
-        val card = bounds(ActivityChartTestTags.CARD)
-        assertInside(bounds(ActivityChartTestTags.LABEL), card)
-        assertInside(bounds(ActivityChartTestTags.SCROLLER), card)
-        assertInside(bounds(ActivityChartTestTags.LEGEND), card)
-    }
-
-    @Test
     fun putsTheLabelAtTheTopLeftAboveTheChart() {
         setCard()
 
@@ -103,10 +93,18 @@ class ActivityCardTest {
     }
 
     @Test
-    fun endsTheLegendUnderTheEndOfAChartThatFits() {
+    fun aChartThatFitsFillsItsCellFromTheLeadingEdgeWithTheLegendUnderItsEnd() {
         setWideCard()
 
+        assertEquals("the card should fill its cell", width(bounds(HOST)), width(bounds(ActivityChartTestTags.CARD)), 1f)
         assertEquals(
+            "the chart should start at the leading edge, with the label",
+            bounds(ActivityChartTestTags.LABEL).left.value,
+            bounds(ActivityChartTestTags.GRID).left.value,
+            1f,
+        )
+        assertEquals(
+            "the legend should end under the chart's end",
             bounds(ActivityChartTestTags.SCROLLER).right.value,
             bounds(ActivityChartTestTags.LEGEND).right.value,
             1f,
@@ -114,14 +112,16 @@ class ActivityCardTest {
     }
 
     @Test
-    fun endsTheLegendUnderTheEndOfAChartThatScrolls() {
+    fun aChartThatScrollsFillsItsCellWithTheLegendUnderItsEnd() {
         setCard(fraction = NARROW)
 
         assertTrue(
             "the chart should be wider than the space it has",
             width(bounds(ActivityChartTestTags.GRID)) > width(bounds(ActivityChartTestTags.SCROLLER)),
         )
+        assertEquals("the card should fill its cell", width(bounds(HOST)), width(bounds(ActivityChartTestTags.CARD)), 1f)
         assertEquals(
+            "the legend should end under the chart's end",
             bounds(ActivityChartTestTags.SCROLLER).right.value,
             bounds(ActivityChartTestTags.LEGEND).right.value,
             1f,
@@ -129,45 +129,14 @@ class ActivityCardTest {
     }
 
     @Test
-    fun fillsItsCellWhenTheChartFits() {
-        setWideCard()
-
-        assertEquals(width(bounds(HOST)), width(bounds(ActivityChartTestTags.CARD)), 1f)
-    }
-
-    @Test
-    fun putsAChartThatFitsAtTheLeadingEdge() {
-        setWideCard()
-
-        assertEquals(
-            bounds(ActivityChartTestTags.LABEL).left.value,
-            bounds(ActivityChartTestTags.GRID).left.value,
-            1f,
-        )
-    }
-
-    @Test
-    fun fillsTheWidthWhenTheChartOverflows() {
-        setCard(fraction = NARROW)
-
-        assertEquals(width(bounds(HOST)), width(bounds(ActivityChartTestTags.CARD)), 1f)
-    }
-
-    @Test
-    fun growsTheSquaresToFillATallerRow() {
+    fun inATallerRowTheSquaresGrowAndTheLegendStaysUnderTheChart() {
         // As tall as the window, which is far taller than the card needs on any device.
-        setCard(height = Modifier.fillMaxHeight())
-
-        val squares = height(bounds(ActivityChartTestTags.GRID)) - MONTH_LABELS_AT_MOST
-        assertTrue("seven 11dp squares and their gaps are 95dp; these are $squares", squares > 95f * 1.5f)
-    }
-
-    @Test
-    fun keepsTheLegendUnderTheChartInATallerRow() {
         setCard(height = Modifier.fillMaxHeight())
 
         val chart = bounds(ActivityChartTestTags.GRID)
         val legend = bounds(ActivityChartTestTags.LEGEND)
+        val squares = height(chart) - MONTH_LABELS_AT_MOST
+        assertTrue("seven 11dp squares and their gaps are 95dp; these are $squares", squares > 95f * 1.5f)
         assertTrue("the legend should be below the chart", legend.top >= chart.bottom)
         assertInside(legend, bounds(ActivityChartTestTags.CARD))
     }

@@ -4,7 +4,7 @@
 //! [`sessionize`], for one user and optionally one book.
 
 use omnibus_shared::{SessionCursor, SessionFormat, SessionLogEntry, SessionLogPage};
-use sqlx::{Row, SqlitePool};
+use sqlx::{Row, SqliteConnection, SqlitePool};
 
 use super::{sessionize, StatsError};
 
@@ -148,6 +148,51 @@ pub async fn session_log(
         entries,
         next_before,
     })
+}
+
+/// One stitched sitting on one book, whatever its length.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BookSitting {
+    pub started_at: i64,
+    pub ended_at: i64,
+    pub secs: i64,
+    pub format: SessionFormat,
+}
+
+/// Every stitched sitting `user_id` recorded on canonical `book_uuid`, built from the
+/// session rows starting at or after `since`, oldest first and unfiltered by length.
+/// Takes a connection so a write transaction can ask mid-write.
+pub async fn book_sittings(
+    conn: &mut SqliteConnection,
+    user_id: i64,
+    book_uuid: &str,
+    since: i64,
+) -> Result<Vec<BookSitting>, sqlx::Error> {
+    let rows = "SELECT book_uuid, started_at, ended_at, seconds_read AS secs, 0 AS is_audio \
+                  FROM reading_sessions WHERE user_id = ?1 AND book_uuid = ?2 AND started_at >= ?3 \
+                UNION ALL \
+                SELECT book_uuid, started_at, ended_at, seconds_listened, 1 \
+                  FROM listening_sessions \
+                 WHERE user_id = ?1 AND book_uuid = ?2 AND started_at >= ?3";
+    let sql = format!(
+        "SELECT started_at, ended_at, secs, min_audio, max_audio FROM ({}) ORDER BY started_at",
+        sessionize::stitched(rows)
+    );
+    let rows = sqlx::query(&sql)
+        .bind(user_id)
+        .bind(book_uuid)
+        .bind(since)
+        .fetch_all(conn)
+        .await?;
+    Ok(rows
+        .into_iter()
+        .map(|r| BookSitting {
+            started_at: r.get("started_at"),
+            ended_at: r.get("ended_at"),
+            secs: r.get("secs"),
+            format: session_format(r.get("min_audio"), r.get("max_audio")),
+        })
+        .collect())
 }
 
 /// Which tables fed a stitched sitting, from the stitch's `is_audio` bounds.

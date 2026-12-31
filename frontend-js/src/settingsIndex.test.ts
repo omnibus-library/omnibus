@@ -31,6 +31,13 @@ describe("matchingSettings", () => {
     expect(labels("smtp", true)).toEqual(["Email delivery (SMTP)"]);
   });
 
+  it.each(["delete account", "remove account", "close account"])(
+    "finds deleting your account by %s",
+    (words) => {
+      expect(labels(words, false)).toEqual(["Delete account"]);
+    },
+  );
+
   it("hides server settings from members", () => {
     expect(labels("smtp", false)).toEqual([]);
   });

@@ -1,5 +1,6 @@
 package com.omnibus.omnibus.feature.reader.ui.curl
 
+import com.omnibus.omnibus.testing.seeded
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.floats.plusOrMinus
 import io.kotest.matchers.nulls.shouldBeNull
@@ -36,7 +37,7 @@ class CurlLayoutTest : DescribeSpec({
     describe("the flap bounds") {
         context("for a single page") {
             it("TC-313: is the whole stage, whatever the spine") {
-                checkAll(arbCurlRect(), Arb.numericFloat(-2f, 3f)) { bounds, fraction ->
+                checkAll(seeded(), arbCurlRect(), Arb.numericFloat(-2f, 3f)) { bounds, fraction ->
                     CurlLayout.Single.flapBounds(bounds, spineAt(bounds, fraction)) shouldBe bounds
                 }
             }
@@ -45,7 +46,7 @@ class CurlLayoutTest : DescribeSpec({
         context("for a spread") {
             // Fractions 0 and 1 are excluded: the spine lands on an edge there and the band is the whole stage.
             it("TC-313: is centred on the spine, half as wide as the nearer edge") {
-                checkAll(arbCurlRect(), Arb.numericFloat(0.01f, 0.99f)) { bounds, fraction ->
+                checkAll(seeded(), arbCurlRect(), Arb.numericFloat(0.01f, 0.99f)) { bounds, fraction ->
                     val spine = spineAt(bounds, fraction)
                     val band = CurlLayout.Spread.flapBounds(bounds, spine)
                     val tolerance = 1e-3f * bounds.width
@@ -56,7 +57,7 @@ class CurlLayoutTest : DescribeSpec({
             }
 
             it("TC-313: spans the full height of the stage") {
-                checkAll(arbCurlRect(), Arb.numericFloat(0.01f, 0.99f)) { bounds, fraction ->
+                checkAll(seeded(), arbCurlRect(), Arb.numericFloat(0.01f, 0.99f)) { bounds, fraction ->
                     val band = CurlLayout.Spread.flapBounds(bounds, spineAt(bounds, fraction))
 
                     band.top shouldBe bounds.top
@@ -66,7 +67,7 @@ class CurlLayoutTest : DescribeSpec({
 
             context("when the spine is not inside the stage") {
                 it("TC-313: is the whole stage") {
-                    checkAll(arbCurlRect(), Arb.numericFloat(-2f, 3f).filter { it <= 0f || it >= 1.01f }) { bounds, fraction ->
+                    checkAll(seeded(), arbCurlRect(), Arb.numericFloat(-2f, 3f).filter { it <= 0f || it >= 1.01f }) { bounds, fraction ->
                         CurlLayout.Spread.flapBounds(bounds, spineAt(bounds, fraction)) shouldBe bounds
                     }
                 }
@@ -74,7 +75,7 @@ class CurlLayoutTest : DescribeSpec({
 
             context("when there is no spine") {
                 it("TC-313: is the whole stage") {
-                    checkAll(arbCurlRect()) { bounds ->
+                    checkAll(seeded(), arbCurlRect()) { bounds ->
                         CurlLayout.Spread.flapBounds(bounds, null) shouldBe bounds
                     }
                 }
@@ -85,7 +86,7 @@ class CurlLayoutTest : DescribeSpec({
     describe("the turning page") {
         context("for a single page") {
             it("TC-313: is the whole stage") {
-                checkAll(arbCurlRect()) { bounds ->
+                checkAll(seeded(), arbCurlRect()) { bounds ->
                     CurlLayout.Single.turning(bounds, spineAt(bounds, 0.5f)) shouldBe bounds
                 }
             }
@@ -93,7 +94,7 @@ class CurlLayoutTest : DescribeSpec({
 
         context("for a spread") {
             it("TC-313: is the right page, from the spine to the right edge") {
-                checkAll(arbCurlRect(), Arb.numericFloat(0.01f, 0.99f)) { bounds, fraction ->
+                checkAll(seeded(), arbCurlRect(), Arb.numericFloat(0.01f, 0.99f)) { bounds, fraction ->
                     val spine = spineAt(bounds, fraction)
                     val page = CurlLayout.Spread.turning(bounds, spine)
                     val tolerance = 1e-3f * bounds.width

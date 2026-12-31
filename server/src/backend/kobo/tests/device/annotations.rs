@@ -269,6 +269,7 @@ async fn sync_now_lands_a_web_highlight_on_the_same_words_in_the_downloaded_kepu
         &omnibus.pool,
         omnibus.user_id,
         &omnibus_shared::CreateHighlight {
+            audience: None,
             book_uuid: uuid.clone(),
             epub_cfi_range: "epubcfi(/6/4!/4/4,/1:22,/1:55)".into(),
             color: HighlightColor::Green,

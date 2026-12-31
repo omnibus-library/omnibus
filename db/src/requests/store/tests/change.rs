@@ -28,15 +28,32 @@ mod cancel {
     }
 
     #[tokio::test]
-    async fn refuses_a_request_that_is_stuck_cancelled_fully_downloaded_or_ready() {
+    async fn moves_a_stuck_request_to_cancelled_when_it_found_nothing() {
         let pool = pool().await;
         let id = start_looking(&pool).await;
-        for (state, progress) in [
-            ("stuck", "NULL"),
-            ("cancelled", "NULL"),
-            ("on_its_way", "1"),
-            ("ready", "1"),
-        ] {
+        update(
+            &pool,
+            id,
+            "state = 'stuck', stuck_reason = 'not_found', stuck_detail = 'No match on any indexer'",
+        )
+        .await;
+
+        cancel(&pool, id, 1, NOW).await.unwrap();
+
+        let row = state_of(&pool, id).await;
+        assert_eq!(row.state, RequestState::Cancelled);
+        assert_eq!(row.prior_state, Some(RequestState::Stuck));
+        assert_eq!(row.cancelled_by, Some(1));
+        assert_eq!(row.cancel_at, Some(NOW + CANCEL_GRACE_SECS));
+        assert_eq!(row.stuck_reason, Some(StuckReason::NotFound));
+        assert_eq!(row.stuck_detail.as_deref(), Some("No match on any indexer"));
+    }
+
+    #[tokio::test]
+    async fn refuses_a_request_already_cancelled_fully_downloaded_or_ready() {
+        let pool = pool().await;
+        let id = start_looking(&pool).await;
+        for (state, progress) in [("cancelled", "NULL"), ("on_its_way", "1"), ("ready", "1")] {
             sqlx::query(&format!(
                 "UPDATE book_requests SET state = '{state}', progress = {progress} WHERE id = ?"
             ))
@@ -103,6 +120,68 @@ mod undo_cancel {
         assert_eq!(restored.prior_state, None);
         assert_eq!(restored.cancelled_by, None);
         assert_eq!(restored.cancel_at, None);
+    }
+
+    #[tokio::test]
+    async fn restores_a_stuck_request_with_its_reason_and_detail() {
+        let pool = pool().await;
+        let id = start_looking(&pool).await;
+        update(
+            &pool,
+            id,
+            "state = 'stuck', stuck_reason = 'not_found', stuck_detail = 'No match on any indexer'",
+        )
+        .await;
+        cancel(&pool, id, 1, NOW).await.unwrap();
+
+        let restored = undo_cancel(&pool, id, NOW + 7, 5).await.unwrap();
+
+        assert_eq!(restored.state, RequestState::Stuck);
+        assert_eq!(restored.stuck_reason, Some(StuckReason::NotFound));
+        assert_eq!(
+            restored.stuck_detail.as_deref(),
+            Some("No match on any indexer")
+        );
+        assert_eq!(restored.prior_state, None);
+        assert_eq!(restored.cancelled_by, None);
+        assert_eq!(restored.cancel_at, None);
+    }
+
+    #[tokio::test]
+    async fn restores_a_stuck_request_when_a_new_request_for_the_book_is_live() {
+        let pool = pool().await;
+        let id = start_looking(&pool).await;
+        set_state(&pool, id, "stuck").await;
+        cancel(&pool, id, 1, NOW).await.unwrap();
+        let ada = state_of(&pool, id).await.user_id;
+        let again = start(&pool, ada, "book-1", RequestKind::Ebook, 5)
+            .await
+            .unwrap();
+
+        let restored = undo_cancel(&pool, id, NOW + 1, 5).await.unwrap();
+
+        assert!(again.created);
+        assert_eq!(restored.state, RequestState::Stuck);
+        let new = state_of(&pool, again.request.id).await;
+        assert_eq!(new.state, RequestState::Looking);
+    }
+
+    #[tokio::test]
+    async fn restores_a_stuck_request_when_the_reader_holds_the_live_limit() {
+        let pool = pool().await;
+        let id = start_looking(&pool).await;
+        set_state(&pool, id, "stuck").await;
+        cancel(&pool, id, 1, NOW).await.unwrap();
+        let ada = state_of(&pool, id).await.user_id;
+        for n in 2..4 {
+            start(&pool, ada, &format!("book-{n}"), RequestKind::Ebook, 5)
+                .await
+                .unwrap();
+        }
+
+        let restored = undo_cancel(&pool, id, NOW + 1, 2).await.unwrap();
+
+        assert_eq!(restored.state, RequestState::Stuck);
     }
 
     #[tokio::test]

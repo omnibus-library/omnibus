@@ -7,7 +7,6 @@
 //  from here on purpose.
 
 import SwiftUI
-import UIKit
 
 struct CarModeView: View {
     let book: Book
@@ -16,8 +15,8 @@ struct CarModeView: View {
     @Environment(\.palette) private var palette
     @Environment(\.dismiss) private var dismiss
 
-    /// What the idle timer was set to before Car Mode took it over.
-    @State private var wasIdleTimerDisabled = false
+    /// What this screen holds the screen on as, so a second Car Mode can't release it.
+    @State private var awakeID = UUID()
 
     var body: some View {
         VStack(spacing: Spacing.lg) {
@@ -32,15 +31,8 @@ struct CarModeView: View {
         .background(palette.bg0Color.ignoresSafeArea())
         // A driver isn't going to tap every 30 seconds to keep the screen up,
         // and a dark screen is the whole reason they'd look down at all.
-        //
-        // Restored to what it was rather than to `false`: the flag is
-        // process-wide, so hard-clearing it on exit would stamp on any other
-        // surface that had a reason to hold the screen awake.
-        .onAppear {
-            wasIdleTimerDisabled = UIApplication.shared.isIdleTimerDisabled
-            UIApplication.shared.isIdleTimerDisabled = true
-        }
-        .onDisappear { UIApplication.shared.isIdleTimerDisabled = wasIdleTimerDisabled }
+        .onAppear { ScreenAwake.shared.hold(awakeID) }
+        .onDisappear { ScreenAwake.shared.release(awakeID) }
     }
 
     private var header: some View {

@@ -44,6 +44,9 @@ env:
 jobs:
   build:
     name: build ${{ matrix.platform }}
+    # Android releases (android-vX.Y.Z) share this repo's Releases page but
+    # ship an APK, not an image; merge needs build, so this skips both.
+    if: ${{ github.event_name != 'release' || startsWith(github.event.release.tag_name, 'v') }}
     runs-on: ${{ matrix.runner }}
     strategy:
       # fail-fast: false lets a healthy arch leg finish (and warm its cache)
@@ -104,10 +107,11 @@ jobs:
           build-args: |
             OMNIBUS_VERSION=${{ inputs.tag || github.ref_name }}
           outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
-          # Scope the layer cache per arch so the two legs don't clobber each
-          # other's cache entries.
+          # Scope the layer cache per arch so the two legs don't clobber each other.
+          # `mode=min` keeps only the final image's layers: `COPY . .` remakes the
+          # builder stage every release, so its gigabytes would only evict other caches.
           cache-from: type=gha,scope=${{ env.PLATFORM_PAIR }}
-          cache-to: type=gha,mode=max,scope=${{ env.PLATFORM_PAIR }}
+          cache-to: type=gha,mode=min,scope=${{ env.PLATFORM_PAIR }}
 
       - name: Export digest
         run: |

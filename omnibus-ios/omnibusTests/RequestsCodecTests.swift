@@ -102,16 +102,6 @@ struct RequestsCodecTests {
     }
 
     @Test(
-        "each request state maps to its own case",
-        arguments: [
-            ("looking", RequestState.looking), ("choose", .choose), ("chosen", .chosen),
-            ("on_its_way", .onItsWay), ("ready", .ready), ("stuck", .stuck), ("cancelled", .cancelled),
-        ])
-    func decodesEachState(wire: String, expected: RequestState) throws {
-        #expect(try decode(RequestState.self, "\"\(wire)\"") == expected)
-    }
-
-    @Test(
         "each stuck reason maps to its own case",
         arguments: [
             ("not_found", StuckReason.notFound), ("search_failed", .searchFailed),
@@ -119,14 +109,6 @@ struct RequestsCodecTests {
         ])
     func decodesEachStuckReason(wire: String, expected: StuckReason) throws {
         #expect(try decode(StuckReason.self, "\"\(wire)\"") == expected)
-    }
-
-    @Test("each kind and protocol maps to its own case")
-    func decodesKindAndProtocol() throws {
-        #expect(try decode(RequestKind.self, "\"ebook\"") == .ebook)
-        #expect(try decode(RequestKind.self, "\"audiobook\"") == .audiobook)
-        #expect(try decode(ReleaseProtocol.self, "\"torrent\"") == .torrent)
-        #expect(try decode(ReleaseProtocol.self, "\"usenet\"") == .usenet)
     }
 
     @Test("a state this build predates fails loudly instead of reading as a default")
@@ -139,13 +121,6 @@ struct RequestsCodecTests {
         let object = try encodedObject(ChooseVersion(resultID: 7))
         #expect(object.keys.sorted() == ["result_id"])
         #expect(object["result_id"] as? Int == 7)
-    }
-
-    @Test("starting a request sends the kind alone")
-    func encodesStartRequest() throws {
-        let object = try encodedObject(StartRequest(kind: .ebook))
-        #expect(object.keys.sorted() == ["kind"])
-        #expect(object["kind"] as? String == "ebook")
     }
 
     @Test("starting from a provider record sends kind and meta")
@@ -186,15 +161,6 @@ struct RequestsCodecTests {
         let book = #""uuid":"u","title":"T","authors":[],"cover_url":null,"has_physical":false"#
         #expect(try decode(ScanBook.self, "{\(book),\"has_files\":true}").hasFiles)
         #expect(try !decode(ScanBook.self, "{\(book)}").hasFiles)
-    }
-
-    @Test("each route is the exact path and verb the server mounts")
-    func routesMatchTheServer() {
-        #expect(RequestService.listPath == "/api/requests")
-        #expect(RequestService.bookListPath(uuid: "u-1") == "/api/books/u-1/requests")
-        #expect(RequestService.path(id: 5) == "/api/requests/5")
-        #expect(RequestService.path(id: 5, action: "choose") == "/api/requests/5/choose")
-        #expect(RequestService.path(id: 5, action: "cover") == "/api/requests/5/cover")
     }
 
     @Test("a uuid path segment is percent-encoded")

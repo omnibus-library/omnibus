@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router";
 import {
+  type AudienceChoice,
   type BookUuid,
   type HighlightColor,
   parseBookUuid,
@@ -9,9 +10,15 @@ import {
 } from "../../api";
 import { useAutoReadStatus } from "../../autoReadStatus";
 import { classes } from "../../classes";
+import {
+  audienceOptions,
+  defaultAudience,
+  useBookClubs,
+} from "../../components/Audience/audience";
 import { PageNotFound } from "../../components/PageState/PageState";
 import { useTheme } from "../../components/Theme/AtriumRoot";
 import { useReadingSession } from "../../readingSession";
+import { useCurrentUser, useOthersHighlights } from "../../session";
 import { bookQuery, progressQuery } from "../BookDetail/queries";
 import { AaPanel } from "./AaPanel";
 import { AnnotationsSheet } from "./AnnotationsSheet";
@@ -24,8 +31,10 @@ import {
   parseRelocate,
   parseSearchResults,
   parseSelection,
+  parseSharedTap,
   parseToc,
   type SearchResult,
+  type SharedLine,
   type TocEntry,
   withReader,
 } from "./epubGlue";
@@ -52,7 +61,9 @@ import {
 } from "./relocate";
 import { SearchPanel } from "./SearchPanel";
 import { SelectionPopover } from "./SelectionPopover";
+import { SharedHighlightsPopover } from "./SharedHighlightsPopover";
 import { SyncHerePill, SyncJumpBanner } from "./SyncBanner";
+import { lineList, useSharedHighlights } from "./sharedHighlights";
 import {
   fileIdParam,
   furtherInPercent,
@@ -83,6 +94,7 @@ const HOOKS = [
   "__omnibusOnSearchResults",
   "__omnibusOnSelection",
   "__omnibusOnSelectionCleared",
+  "__omnibusOnSharedHighlightTap",
   "__omnibusOnToggleChrome",
 ] as const;
 
@@ -119,13 +131,39 @@ function EpubPage({
     markFailed,
     create,
     saveNote,
+    share,
     rowActions,
   } = useHighlights(uuid, epubBridge);
+  const bookClubs = useBookClubs(uuid);
+  // A pick lasts while the popover is up, through handle drags; each dismiss drops it.
+  const [picked, setPicked] = useState<AudienceChoice | null>(null);
+  const audience = picked ?? defaultAudience(bookClubs.reading);
+  const dismissSelection = () => {
+    setSelection(null);
+    setPicked(null);
+  };
+  const { othersHighlights: whose } = useCurrentUser();
+  const saveWhose = useOthersHighlights();
+  const { shown: shared, tint } = useSharedHighlights({
+    uuid,
+    fileId,
+    endCfi: loc.endCfi,
+    whose,
+  });
+  // The dotted line whose readers are listed.
+  const [line, setLine] = useState<SharedLine | null>(null);
+  const listed = line && lineList(line, shared);
+  const opened = listed ? (line?.ids[0] ?? null) : null;
+  useEffect(() => tint(opened), [tint, opened]);
+  const closeLine = () => {
+    setLine(null);
+    surface.current?.focus({ preventScroll: true });
+  };
   // Retry re-runs the whole open: the fetch, the runtime load and the init.
   const [attempt, setAttempt] = useState(0);
 
   useReadingSession(uuid);
-  useAutoReadStatus(uuid, loc.atEnd);
+  useAutoReadStatus(uuid, loc.cfi === null ? null : loc.atEnd);
 
   // The glue is opened after async fetches, so it reads what the reader holds then, not at mount.
   const latest = useRef({ prefs, theme });
@@ -141,6 +179,7 @@ function EpubPage({
     let hold = false;
     let tocNow: TocEntry[] = [];
     let chapter = 0;
+    let shownCfi: string | null = null;
     setStatus("loading");
 
     const hooks = {
@@ -153,6 +192,9 @@ function EpubPage({
           chapter,
         );
         chapter = here;
+        // Another page took the tapped line off the screen; a re-stated place didn't.
+        if (data.cfi !== shownCfi) setLine(null);
+        shownCfi = data.cfi;
         const write = relocateWrite(data.cfi, data.echo, lastPosted, hold);
         ({ lastPosted, hold } = write);
         if (write.post) {
@@ -179,10 +221,19 @@ function EpubPage({
       },
       __omnibusOnSelection(json: string) {
         const picked = parseSelection(json);
-        if (picked) setSelection(picked);
+        if (!picked) return;
+        setLine(null);
+        setSelection(picked);
+      },
+      __omnibusOnSharedHighlightTap(json: string) {
+        const tap = parseSharedTap(json);
+        if (tap) setLine(tap.line);
       },
       // The only dismiss on phones, where the popover has no scrim to tap.
-      __omnibusOnSelectionCleared: () => setSelection(null),
+      __omnibusOnSelectionCleared: () => {
+        setSelection(null);
+        setPicked(null);
+      },
       __omnibusOnToggleChrome: () => setChromeHidden((hidden) => !hidden),
     } satisfies Record<(typeof HOOKS)[number], (json: string) => void>;
     for (const name of HOOKS) window[name] = hooks[name];
@@ -248,12 +299,13 @@ function EpubPage({
 
   const back = () => navigate(`/books/${uuid}`, { replace: true });
   const turn = (direction: "prev" | "next") => {
-    setSelection(null);
+    dismissSelection();
     withReader((glue) => glue[direction]());
   };
   // Opening a tool closes whatever else is open.
   const toggle = (tool: Panel) => {
     setTarget(null);
+    setLine(null);
     setPanel((open) => (open === tool ? null : tool));
   };
   function changePref<K extends PrefName>(name: K, value: ReaderPrefs[K]) {
@@ -268,17 +320,25 @@ function EpubPage({
   };
 
   const highlightSelection = (
-    picked: PassageSelection,
+    chosen: PassageSelection,
     color: HighlightColor,
     after: "note" | "quote" | null,
   ) => {
-    setSelection(null);
-    create({ anchor: picked.cfiRange, color, text: picked.text }, after);
+    dismissSelection();
+    create(
+      { anchor: chosen.cfiRange, color, text: chosen.text, audience },
+      after,
+    );
   };
   const rows = rowActions(
     () => setPanel(null),
     () => surface.current?.focus(),
   );
+  const sharing = {
+    clubs: bookClubs.reading,
+    named: bookClubs.mine,
+    onShare: share,
+  };
 
   const labels = formatProgressLabels(loc);
   // While a jump is in flight the outgoing chapter is blanked rather than shown stale.
@@ -298,7 +358,8 @@ function EpubPage({
           e.target instanceof HTMLElement &&
           e.target.closest("input, textarea");
         if (e.key === "Escape") {
-          if (selection) setSelection(null);
+          if (selection) dismissSelection();
+          else if (listed) closeLine();
           else if (target) setTarget(null);
           else if (panel) setPanel(null);
           else back();
@@ -347,24 +408,41 @@ function EpubPage({
       {selection && (
         <SelectionPopover
           rect={selection.rect}
-          onDismiss={() => setSelection(null)}
+          onDismiss={dismissSelection}
           onHighlight={(color) => highlightSelection(selection, color, null)}
           onNote={() => highlightSelection(selection, "amber", "note")}
           onQuote={() => highlightSelection(selection, "amber", "quote")}
           onCopy={() => {
             epubBridge.copy(selection.text);
-            setSelection(null);
+            dismissSelection();
           }}
           onShare={() => {
             withReader((glue) => glue.shareText(selection.text));
-            setSelection(null);
+            dismissSelection();
           }}
+          audience={{
+            options: audienceOptions(bookClubs.reading),
+            value: audience,
+            onChange: setPicked,
+          }}
+        />
+      )}
+      {line && listed && (
+        <SharedHighlightsPopover
+          // A tap on another line places and focuses the list afresh.
+          key={line.ids.join()}
+          line={line}
+          list={listed}
+          own={held.find((h) => h.anchor === line.own) ?? null}
         />
       )}
       {panel === "aa" && (
         <AaPanel
           prefs={prefs}
           onChange={changePref}
+          othersHighlights={whose}
+          onOthersHighlights={(next) => saveWhose.mutate(next)}
+          othersFailed={saveWhose.isError}
           onClose={() => setPanel(null)}
         />
       )}
@@ -382,7 +460,7 @@ function EpubPage({
         />
       )}
       {panel === "highlights" && (
-        <HighlightsDrawer highlights={highlights} {...rows} />
+        <HighlightsDrawer highlights={highlights} sharing={sharing} {...rows} />
       )}
       {panel === "bookmarks" && (
         <BookmarksDrawer
@@ -399,6 +477,7 @@ function EpubPage({
           position={loc.cfi}
           label={chapterTitle}
           highlights={highlights}
+          sharing={sharing}
           {...rows}
         />
       )}

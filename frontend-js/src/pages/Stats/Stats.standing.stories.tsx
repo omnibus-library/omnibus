@@ -661,3 +661,11 @@ export const MonthlyChartHoldsItsSpaceWithoutMonths: Story = {
     ).toHaveLength(1);
   },
 };
+
+export const GoalSaysRereadsCount: Story = {
+  play: async ({ canvas }) => {
+    await expect(
+      await canvas.findByTestId("stats-goal-rereads"),
+    ).toHaveTextContent("Rereads count toward it.");
+  },
+};

@@ -6,6 +6,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.dataStoreFile
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -84,6 +85,7 @@ class DefaultPendingOpeningStore internal constructor(
                         // #374
                         val removed = opening.removedLibraryId
                         if (removed != null) this[REMOVED_LIBRARY_ID] = removed else remove(REMOVED_LIBRARY_ID)
+                        if (opening.accountDeleted) this[ACCOUNT_DELETED] = true else remove(ACCOUNT_DELETED)
                     }
                 }
             } catch (error: IOException) {
@@ -100,6 +102,7 @@ class DefaultPendingOpeningStore internal constructor(
                         remove(LIBRARY_ID)
                         remove(KIND)
                         remove(REMOVED_LIBRARY_ID) // #374
+                        remove(ACCOUNT_DELETED)
                     }
                 }
             } catch (error: IOException) {
@@ -112,7 +115,8 @@ class DefaultPendingOpeningStore internal constructor(
     private fun Preferences.toOpening(): PendingOpening? {
         val libraryId = this[LIBRARY_ID] ?: return null
         val kind = SwitchKind.entries.firstOrNull { it.name == this[KIND] } ?: return null
-        return PendingOpening(libraryId, kind, this[REMOVED_LIBRARY_ID]) // #374
+        // An opening saved by an older build has no flag, so it reads as an account that wasn't deleted.
+        return PendingOpening(libraryId, kind, this[REMOVED_LIBRARY_ID], this[ACCOUNT_DELETED] ?: false) // #374
     }
 
     private companion object {
@@ -121,5 +125,6 @@ class DefaultPendingOpeningStore internal constructor(
         val LIBRARY_ID = stringPreferencesKey("library_id")
         val KIND = stringPreferencesKey("kind")
         val REMOVED_LIBRARY_ID = stringPreferencesKey("removed_library_id") // #374
+        val ACCOUNT_DELETED = booleanPreferencesKey("account_deleted")
     }
 }

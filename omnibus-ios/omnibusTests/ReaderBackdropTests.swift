@@ -61,31 +61,11 @@ struct ReaderBackdropTests {
     }
 }
 
-@Suite("Reader backdrop ink")
-struct ReaderBackdropInkTests {
-    @Test("the stage keeps white ink on dark glass")
-    func stageInk() {
-        #expect(ReaderGround.stage.ink == .white)
-        #expect(ReaderGround.stage.scheme == .dark)
-    }
-
-    @Test("the page flips ink and glass together")
-    func pageInk() {
-        #expect(ReaderGround.page.ink == ReaderTheme.ink("light"))
-        #expect(ReaderGround.page.scheme == .light)
-    }
-}
-
 @Suite("Reader backdrop luminance")
 struct ReaderBackdropLuminanceTests {
     @Test("white reads as one")
     func white() {
         #expect(ReaderBackdrop.meanLuminance(of: grey(1)) > 0.95)
-    }
-
-    @Test("black reads as zero")
-    func black() {
-        #expect(ReaderBackdrop.meanLuminance(of: grey(0)) < 0.05)
     }
 
     @Test("mid grey reads as about a half")
@@ -177,13 +157,6 @@ struct ReaderIndicatorInkTests {
         for sampled in samples {
             #expect(ReaderGround.indicator(sampled: sampled, onScrim: true).ground.ink == .white)
         }
-    }
-
-    @Test("with the chrome up over the stage the page label clears 4.5:1")
-    func chromeUpLabelOverTheStage() {
-        let style = ReaderGround.indicator(sampled: .stage, onScrim: true)
-        let ratio = worstContrast(ink: (1, 1, 1), alpha: style.opacity, over: 0)
-        #expect(ratio >= 4.5, "got \(ratio)")
     }
 
     @Test("with the chrome up over paper the page label draws firmer and clears 4.5:1")

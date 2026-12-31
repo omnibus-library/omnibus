@@ -10,7 +10,7 @@ type SheetProps = {
   label: string;
   /** Escape, the backdrop or a Close button asked to leave; the owner decides, then sets `closing`. */
   onDismiss: () => void;
-  /** True plays the exit; `onClosed` runs when it ends, at once under reduced motion. */
+  /** True plays the exit; `onClosed` runs when it ends, straight away under reduced motion, never inside React's commit. */
   closing: boolean;
   onClosed: () => void;
   busy?: boolean;
@@ -40,8 +40,11 @@ export function Sheet({
   });
   useEffect(() => {
     if (!closing) return;
-    if (prefersReducedMotion()) return closed.current();
-    const exited = setTimeout(() => closed.current(), EXIT_MS);
+    // A timer even with no exit to play: what the owner runs on close may flushSync, which React refuses inside an effect.
+    const exited = setTimeout(
+      () => closed.current(),
+      prefersReducedMotion() ? 0 : EXIT_MS,
+    );
     return () => clearTimeout(exited);
   }, [closing]);
   return (

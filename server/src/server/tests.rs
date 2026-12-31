@@ -1,5 +1,6 @@
 //! Tests for the router's limiter wiring: the auth limiter
-//! `build_router_limiters` hands `build_router` follows the rate-limit switch.
+//! `build_router_limiters` hands `build_router` follows the rate-limit switch
+//! and covers the credential-checking account delete route.
 
 use std::net::IpAddr;
 
@@ -24,4 +25,11 @@ async fn build_router_limiters_auth_blocks_after_max_when_rate_limits_are_enforc
         assert!(limiters.auth.allow(loopback()).await);
     }
     assert!(!limiters.auth.allow(loopback()).await);
+}
+
+#[test]
+fn build_router_limiters_auth_prefixes_cover_the_account_delete_route() {
+    let limiters = build_router_limiters(rate_limit::RateLimits::Enforced);
+
+    assert!(limiters.auth_prefixes.contains(&"/api/auth/account"));
 }

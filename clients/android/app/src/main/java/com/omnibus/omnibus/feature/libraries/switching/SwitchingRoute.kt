@@ -9,17 +9,23 @@ import kotlinx.serialization.Serializable
  * route, restored with [atOpening] so it shows the Opening stage until the shell takes over.
  *
  * For [SwitchKind.RemoveActive] (#374), before the restart [toLibraryId] is the library being removed; the view model
- * picks the library to open.
+ * picks the library to open. With [accountDeleted] the server has deleted that library's account, so nothing is synced.
  */
 @Serializable
 data class SwitchingRoute(
     val toLibraryId: String,
     val kind: SwitchKind = SwitchKind.Switch,
     val atOpening: Boolean = false,
+    val accountDeleted: Boolean = false,
 ) : NavKey
 
 // #374
-/** Opens the switching screen to remove [libraryId], the active library, unless a switching screen is already on top. */
-internal fun MutableList<NavKey>.openRemoveActive(libraryId: String) {
-    if (lastOrNull() !is SwitchingRoute) add(SwitchingRoute(libraryId, kind = SwitchKind.RemoveActive))
+/**
+ * Opens the switching screen to remove [libraryId], the active library, unless a switching screen is already on top.
+ * [accountDeleted] says the server has deleted its account, so the removal skips the sync.
+ */
+internal fun MutableList<NavKey>.openRemoveActive(libraryId: String, accountDeleted: Boolean = false) {
+    if (lastOrNull() !is SwitchingRoute) {
+        add(SwitchingRoute(libraryId, kind = SwitchKind.RemoveActive, accountDeleted = accountDeleted))
+    }
 }

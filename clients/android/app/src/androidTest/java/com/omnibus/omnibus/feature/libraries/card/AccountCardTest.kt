@@ -91,6 +91,7 @@ class AccountCardTest {
         rule.onNodeWithText("You", useUnmergedTree = true).assertExists()
         rule.onNodeWithTag(YouScreenTestTags.REQUESTS_ROW).assertExists()
 
+        // Scenario: home-screen › Requests off
         rule.runOnIdle { uiState.value = YouUIState(showsRequests = false, library = home) }
 
         rule.onNodeWithTag(AccountCardTestTags.CARD).assertExists()

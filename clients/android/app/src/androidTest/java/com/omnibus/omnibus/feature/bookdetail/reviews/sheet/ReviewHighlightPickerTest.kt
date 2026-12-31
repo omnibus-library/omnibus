@@ -5,13 +5,17 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
 import com.omnibus.omnibus.data.highlights.HighlightColor
 import com.omnibus.omnibus.feature.bookdetail.highlights.HighlightRowModel
 import com.omnibus.omnibus.feature.bookdetail.highlights.HighlightsTestTags
@@ -92,5 +96,21 @@ class ReviewHighlightPickerTest {
         rule.onNodeWithTag(HighlightsTestTags.row(2L)).performClick()
 
         assertEquals(2L, picked)
+    }
+
+    @Test
+    fun tappingBetweenTwoRows_picksNothing() {
+        var picked = -1L
+        show(
+            mutableStateOf(PickerContent.Loaded(listOf(row(1L, "One", null), row(2L, "Two", null)))),
+            onPick = { picked = it },
+        )
+
+        // The card's ten dp gap is below its bounds; half of it is a tap clear of both rows.
+        rule.onNodeWithTag(HighlightsTestTags.row(1L)).performTouchInput {
+            click(Offset(centerX, height + 5.dp.toPx()))
+        }
+
+        assertEquals(-1L, picked)
     }
 }

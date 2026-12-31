@@ -2,7 +2,9 @@
 //! in what order. Pure: it reads only the results, the book's title and author, and the kind.
 //!
 //! A result is dropped (kept, flagged `rejected`) when it cannot be the book or cannot be
-//! used. The rest are scored as one weighted sum, so the weights are a tuned set: a closer
+//! used. It can be the book when its title matches the full title or the short title; only
+//! the full title scores, so a sibling that shares the short title is kept but never badged.
+//! The rest are scored as one weighted sum, so the weights are a tuned set: a closer
 //! title match outweighs any format, and format outweighs language, retail, seeders and
 //! size, in that order. Only a strong top result is badged the best match. What counts as
 //! usable (category, size, format, a multi-file pack) is a per-kind [`Profile`].
@@ -16,6 +18,7 @@ use crate::metadata_lookup::{score_title_match, MIN_RELEVANCE_SCORE};
 use crate::normalize::{normalize_author, normalize_title};
 
 use super::prowlarr::ProwlarrRelease;
+use super::search::queries::short_title;
 
 /// Books are Newznab category 7000 and the 7xxx family under it.
 const BOOK_CATEGORIES: std::ops::Range<i64> = 7000..8000;
@@ -210,6 +213,7 @@ pub fn rank(
     convertible: bool,
 ) -> Vec<Ranked> {
     let profile = profile(kind);
+    let short = short_title(title);
     let author_tokens: Vec<String> = normalize_author(author)
         .unwrap_or_default()
         .split(' ')
@@ -218,7 +222,17 @@ pub fn rank(
         .collect();
     let (kept, rejected): (Vec<Ranked>, Vec<Ranked>) = releases
         .into_iter()
-        .map(|release| assess(release, title, &author_tokens, profile, wanted, convertible))
+        .map(|release| {
+            assess(
+                release,
+                title,
+                short,
+                &author_tokens,
+                profile,
+                wanted,
+                convertible,
+            )
+        })
         .partition(|r| !r.rejected);
     let median = median_size(&kept);
     let mut ranked: Vec<Ranked> = kept
@@ -241,6 +255,7 @@ pub fn rank(
 fn assess(
     release: ProwlarrRelease,
     title: &str,
+    short: Option<&str>,
     author_tokens: &[String],
     profile: &Profile,
     wanted: ReleaseProtocol,
@@ -260,7 +275,10 @@ fn assess(
             .size_bytes
             .is_some_and(|s| !profile.sizes.contains(&s))
         || matches!(format, Format::Unreadable);
-    let wrong_book = title_score < MIN_RELEVANCE_SCORE
+    let is_match = |score: f64| score >= MIN_RELEVANCE_SCORE;
+    let matches_short =
+        short.is_some_and(|short| is_match(score_title_match(short, &release.title)));
+    let wrong_book = !(is_match(title_score) || matches_short)
         || (!author_tokens.is_empty() && !author_tokens.iter().any(|t| words.contains(t)));
     let cause = if wrong_category {
         Some(Rejection::Category)

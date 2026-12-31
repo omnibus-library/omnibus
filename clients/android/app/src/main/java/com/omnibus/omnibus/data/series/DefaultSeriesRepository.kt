@@ -5,6 +5,7 @@ import com.omnibus.omnibus.data.library.remote.LibraryJson
 import com.omnibus.omnibus.data.library.remote.SeriesBooksResponseDto
 import com.omnibus.omnibus.data.network.OmnibusHttpClient
 import com.omnibus.omnibus.data.series.remote.SeriesDetailDto
+import com.omnibus.omnibus.data.series.remote.SeriesInProgressDto
 import com.omnibus.omnibus.data.series.remote.SeriesJson
 import com.omnibus.omnibus.di.IoDispatcher
 import kotlin.coroutines.cancellation.CancellationException
@@ -21,6 +22,14 @@ class DefaultSeriesRepository @Inject constructor(
     @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher,
     private val omnibusHttpClient: OmnibusHttpClient,
 ) : SeriesRepository {
+
+    override suspend fun inProgress(): SeriesInProgressResult = when (val read = readPath(IN_PROGRESS) { body ->
+        LibraryJson.decodeFromString<List<SeriesInProgressDto>>(body).map { it.toDomain() }
+    }) {
+        is Read.Ok -> SeriesInProgressResult.Success(read.value)
+        is Read.Failed -> SeriesInProgressResult.Failure(read.error)
+        Read.NoServer -> SeriesInProgressResult.NoServer
+    }
 
     override suspend fun getSeries(seriesId: Long): SeriesResult = when (val read = read(seriesId) { body ->
         SeriesJson.decodeFromString<SeriesDetailDto>(body).books.map { it.toMember() }.inSeriesOrder()
@@ -41,9 +50,12 @@ class DefaultSeriesRepository @Inject constructor(
     }
 
     /** One GET of series [seriesId], reduced to [decode]'s value or a [SeriesError]. */
-    private suspend fun <T> read(seriesId: Long, decode: (body: String) -> T): Read<T> = withContext(ioDispatcher) {
+    private suspend fun <T> read(seriesId: Long, decode: (body: String) -> T): Read<T> = readPath(seriesId.toString(), decode)
+
+    /** One GET of `api/series/[segment]`, reduced to [decode]'s value or a [SeriesError]. */
+    private suspend fun <T> readPath(segment: String, decode: (body: String) -> T): Read<T> = withContext(ioDispatcher) {
         val builder = omnibusHttpClient.request(SERIES_PATH) ?: return@withContext Read.NoServer
-        val url = builder.build().url.newBuilder().addPathSegment(seriesId.toString()).build()
+        val url = builder.build().url.newBuilder().addPathSegment(segment).build()
         val request = builder.url(url).get().build()
 
         try {
@@ -58,14 +70,14 @@ class DefaultSeriesRepository @Inject constructor(
         } catch (ex: CancellationException) {
             throw ex
         } catch (ex: IOException) {
-            Log.w(TAG, "Unable to reach the server for series $seriesId", ex)
+            Log.w(TAG, "Unable to reach the server for series $segment", ex)
             Read.Failed(SeriesError.Unreachable)
         } catch (ex: IllegalArgumentException) {
             // SerializationException is a subtype, so a body that doesn't decode lands here too.
             Log.w(TAG, "Unexpected series response", ex)
             Read.Failed(SeriesError.UnexpectedResponse)
         } catch (ex: Exception) {
-            Log.e(TAG, "Unexpected failure reading series $seriesId", ex)
+            Log.e(TAG, "Unexpected failure reading series $segment", ex)
             Read.Failed(SeriesError.UnexpectedResponse)
         }
     }
@@ -80,6 +92,7 @@ class DefaultSeriesRepository @Inject constructor(
     internal companion object {
         const val TAG = "DefaultSeriesRepository"
         const val SERIES_PATH = "api/series"
+        const val IN_PROGRESS = "in-progress"
         const val HTTP_UNAUTHORIZED = 401
         const val HTTP_NOT_FOUND = 404
     }

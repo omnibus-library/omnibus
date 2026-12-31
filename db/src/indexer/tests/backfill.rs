@@ -695,7 +695,11 @@ async fn backfill_thumbs_reports_progress_only_for_stale_covers_in_a_mixed_libra
 /// Index one EPUB from `bytes` with no cover (the shape a scan produced
 /// before the extractor learned the legacy declaration) and return its
 /// library path and uuid.
-async fn seed_coverless_epub(pool: &SqlitePool, tag: &str, dir: &std::path::Path) -> String {
+pub(super) async fn seed_coverless_epub(
+    pool: &SqlitePool,
+    tag: &str,
+    dir: &std::path::Path,
+) -> String {
     crate::replace_books(
         pool,
         dir.to_str().unwrap(),

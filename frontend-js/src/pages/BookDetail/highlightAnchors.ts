@@ -1,9 +1,4 @@
-import {
-  type Chapter,
-  cfiSpineOrdinal,
-  chapterIndexForCfi,
-  lastIndexWhere,
-} from "./readout";
+import { type Chapter, cfiSpineOrdinal, chapterIndexForCfi } from "./readout";
 
 /** Most quads one highlight anchor carries; past it the anchor names the page alone. */
 export const MAX_QUADS = 60;
@@ -31,22 +26,16 @@ export function pdfAnchorPage(anchor: string): number | null {
 const titled = (chapter: Chapter | undefined) => chapter?.title.trim() || null;
 
 /**
- * Where a passage sits, as the reader names it: the chapter's title (a TOC counts
- * front matter, so its ordinal would disagree), else "Section N" or "Page N".
- * `null` when the anchor has no readable position.
+ * Where a passage sits, as the reader names it: an EPUB chapter's title (a TOC counts
+ * front matter, so its ordinal would disagree), else "Section N"; a PDF anchor is always
+ * "Page N", since `chapters` is the EPUB's. `null` when the anchor has no readable position.
  */
 export function highlightLocator(
   anchor: string,
   chapters: readonly Chapter[],
 ): string | null {
   const page = pdfAnchorPage(anchor);
-  if (page !== null) {
-    // A PDF's structure holds one entry per page, so an entry's spine index is its page.
-    return (
-      titled(chapters[lastIndexWhere(chapters, (c) => c.spineIndex <= page)]) ??
-      `Page ${page + 1}`
-    );
-  }
+  if (page !== null) return `Page ${page + 1}`;
   const at = chapterIndexForCfi(chapters, anchor);
   const title = at === null ? null : titled(chapters[at]);
   if (title) return title;

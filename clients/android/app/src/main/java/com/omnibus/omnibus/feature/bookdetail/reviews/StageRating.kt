@@ -40,7 +40,6 @@ import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.omnibus.omnibus.R
-import com.omnibus.omnibus.data.library.Book
 import com.omnibus.omnibus.feature.bookdetail.BookDetailSection
 import com.omnibus.omnibus.feature.bookdetail.BookDetailSectionContext
 import com.omnibus.omnibus.feature.bookdetail.reviews.mine.rememberReviewSavePulse
@@ -70,7 +69,7 @@ internal object StageRatingSection : BookDetailSection {
     @Composable
     override fun Content(context: BookDetailSectionContext, modifier: Modifier) {
         if (!showsReviews(context.book)) return
-        val viewModel = householdReviewsViewModel(context.book)
+        val viewModel = householdReviewsViewModel(context.book.uuid)
         val pulse = rememberReviewSavePulse(context.book.uuid)
         LaunchedEffect(context.reloadKey) { viewModel.reload(context.reloadKey) }
         val state by viewModel.uiState.collectAsState()
@@ -89,10 +88,10 @@ internal object StageRatingSection : BookDetailSection {
  * so both sections see the same instance in the same nav entry.
  */
 @Composable
-internal fun householdReviewsViewModel(book: Book): HouseholdReviewsViewModel =
+internal fun householdReviewsViewModel(bookUuid: String): HouseholdReviewsViewModel =
     hiltViewModel<HouseholdReviewsViewModel, HouseholdReviewsViewModel.Factory>(
-        key = "household-reviews-${book.uuid}",
-        creationCallback = { it.create(book.uuid) },
+        key = "household-reviews-$bookUuid",
+        creationCallback = { it.create(bookUuid) },
     )
 
 /**

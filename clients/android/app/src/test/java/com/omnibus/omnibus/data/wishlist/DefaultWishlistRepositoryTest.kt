@@ -11,6 +11,7 @@ import com.omnibus.omnibus.testing.ScriptedServer
 import com.omnibus.omnibus.testing.dropped
 import com.omnibus.omnibus.testing.mockAndroidLog
 import com.omnibus.omnibus.testing.nextRequest
+import com.omnibus.omnibus.testing.pausedDispatcher
 import com.omnibus.omnibus.testing.randomBoolean
 import com.omnibus.omnibus.testing.randomLong
 import com.omnibus.omnibus.testing.randomString
@@ -30,10 +31,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.test.TestDispatcher
 import mockwebserver3.MockResponse
 import okhttp3.HttpUrl
 
@@ -75,6 +75,13 @@ class DefaultWishlistRepositoryTest : DescribeSpec({
         script.answer("GET", reply(entry))
         repository.refresh(uuid)
         nextRequest()
+    }
+
+    /** [load] for a repository whose IO runs on [io], which holds each request until the test runs it. */
+    fun ScriptedServer.load(repository: WishlistRepository, io: TestDispatcher, uuid: String, entry: WishlistEntry) {
+        script.answer("GET", reply(entry))
+        scope.launch(Dispatchers.Unconfined) { repository.refresh(uuid) }
+        io.scheduler.runCurrent()
     }
 
     beforeSpec { mockAndroidLog() }
@@ -289,16 +296,15 @@ class DefaultWishlistRepositoryTest : DescribeSpec({
                 withScriptedServer {
                     val uuid = randomString()
                     val entry = randomWishlistEntry()
-                    val gate = CountDownLatch(1)
-                    script.answer("GET", reply(entry), gate)
-                    val repository = threadedSut()
+                    val io = pausedDispatcher()
+                    script.answer("GET", reply(entry))
+                    val repository = sut(url, ioDispatcher = io)
 
-                    val collector = scope.launch { repository.getWishlistFlow(uuid).collect {} }
-                    nextRequest()
-                    collector.cancelAndJoin()
-                    gate.countDown()
+                    val collector = scope.launch(Dispatchers.Unconfined) { repository.getWishlistFlow(uuid).collect {} }
+                    collector.cancel()
+                    io.scheduler.runCurrent()
 
-                    withTimeout(5_000) { repository.getWishlistFlow(uuid).first { it == WishlistState.Present(entry) } }
+                    repository.cachedState(uuid) shouldBe WishlistState.Present(entry)
                     server.requestCount shouldBe 1
                 }
             }
@@ -358,21 +364,22 @@ class DefaultWishlistRepositoryTest : DescribeSpec({
             it("#317 TC-34: the next collector fetches the entry again rather than joining the forgotten read") {
                 withScriptedServer {
                     val uuid = randomString()
-                    val gate = CountDownLatch(1)
-                    val repository = threadedSut()
-                    load(repository, uuid, randomWishlistEntry())
-                    script.answer("GET", reply(randomWishlistEntry()), gate)
+                    val io = pausedDispatcher()
+                    val repository = sut(url, ioDispatcher = io)
+                    load(repository, io, uuid, randomWishlistEntry())
+                    script.answer("GET", reply(randomWishlistEntry()))
                     script.answer("GET", reply(200, "null"))
 
-                    val read = scope.async { repository.refresh(uuid) }
-                    nextRequest()
+                    val read = scope.async(Dispatchers.Unconfined) { repository.refresh(uuid) }
                     repository.invalidate(uuid)
-                    val collected = scope.async { repository.getWishlistFlow(uuid).first { it == WishlistState.Absent } }
-                    nextRequest()
-                    gate.countDown()
-                    read.await()
+                    val collected = scope.async(Dispatchers.Unconfined) {
+                        repository.getWishlistFlow(uuid).first { it == WishlistState.Absent }
+                    }
+                    io.scheduler.runCurrent()
 
-                    withTimeout(5_000) { collected.await() } shouldBe WishlistState.Absent
+                    read.isCompleted shouldBe true
+                    collected.isCompleted shouldBe true
+                    server.requestCount shouldBe 3
                 }
             }
         }
@@ -503,19 +510,57 @@ class DefaultWishlistRepositoryTest : DescribeSpec({
             it("#119 TC-14: lets the removal finish") {
                 withScriptedServer {
                     val uuid = randomString()
-                    val gate = CountDownLatch(1)
-                    val repository = threadedSut()
-                    load(repository, uuid, randomWishlistEntry())
-                    script.answer("DELETE", removed(), gate)
+                    val io = pausedDispatcher()
+                    val repository = sut(url, ioDispatcher = io)
+                    load(repository, io, uuid, randomWishlistEntry())
+                    script.answer("DELETE", removed())
 
-                    val caller = scope.launch { repository.removeFromWishlist(uuid) }
-                    nextRequest()
-                    caller.cancelAndJoin()
-                    gate.countDown()
+                    val caller = scope.launch(Dispatchers.Unconfined) { repository.removeFromWishlist(uuid) }
+                    caller.cancel()
+                    io.scheduler.runCurrent()
 
-                    withTimeout(5_000) { repository.getWishlistFlow(uuid).first { it == WishlistState.Absent } }
+                    repository.cachedState(uuid) shouldBe WishlistState.Absent
                 }
             }
+        }
+    }
+
+    describe("the books the reader wants") {
+        val wanted = """
+            [{"book":{"id":1,"unique_identifier":"u-1","filename":"a.epub","title":"Dune","formats":null},
+              "added_at":1,"wanted_by":[{"id":3,"name":"Jordan"}],"holdings":[]},
+             {"book":{"id":2,"unique_identifier":"u-2","filename":"b.epub","title":"Emma"},
+              "added_at":2,"wanted_by":[{"id":3,"name":"Jordan"}],"holdings":[{"format":"EPUB","count":1}]}]
+        """
+
+        it("GETs api/wishlists, marking a book the library holds as arrived") {
+            withScriptedServer {
+                script.answer(200, wanted)
+
+                val result = sut(url).wanted()
+
+                val books = (result as WishlistListResult.Success).books
+                books.map { it.book.uuid to it.arrived } shouldBe listOf("u-1" to false, "u-2" to true)
+                nextRequest().url.toString().substringAfter("/api/") shouldBe "wishlists"
+            }
+        }
+
+        it("fails for a 401 and for a body that isn't the wishlist") {
+            withScriptedServer {
+                script.answer(401, "")
+                val expired = sut(url).wanted()
+                script.answer(200, """{"books":[]}""")
+                val unexpected = sut(url).wanted()
+
+                listOf(expired, unexpected) shouldBe listOf(
+                    WishlistListResult.Failed(WishlistError.SessionExpired),
+                    WishlistListResult.Failed(WishlistError.UnexpectedResponse),
+                )
+            }
+        }
+
+        it("answers NoServer when no server is saved") {
+            sut(baseUrl = null).wanted() shouldBe WishlistListResult.NoServer
         }
     }
 })

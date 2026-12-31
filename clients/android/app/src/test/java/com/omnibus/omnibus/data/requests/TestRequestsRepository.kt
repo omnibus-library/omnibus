@@ -58,6 +58,8 @@ class TestRequestsRepository : RequestsRepository {
 
     override suspend fun request(id: Long) = reply<BookRequest>("request", true, id)
 
+    override suspend fun summary(scope: RequestScope) = reply<RequestSummary>("summary", true, scope)
+
     override suspend fun wanters(uuid: String) = reply<List<Wanter>>("wanters", true, uuid)
 
     override suspend fun start(uuid: String, kind: RequestKind) = reply<BookRequest>("start", false, uuid, kind)

@@ -16,7 +16,7 @@ use axum::{
 use omnibus_db::{
     self as db, kobo::KoboBookState, kosync::KosyncDocument, progress::ProgressError,
 };
-use omnibus_shared::{ProgressFormat, ProgressUpdate, EPUB_CFI_MAX_LEN};
+use omnibus_shared::{ProgressFormat, ProgressUpdate, ReadOrigin, EPUB_CFI_MAX_LEN};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use sqlx::SqlitePool;
@@ -140,6 +140,7 @@ pub(super) async fn put_progress(
         kobo_location: None,
         book_file_id: held,
         client_updated_at: None,
+        read_client_id: None,
     };
     // BEGIN IMMEDIATE avoids a stale-snapshot 517 on concurrent writers (#1862).
     let mut tx = match state.pool().begin_with("BEGIN IMMEDIATE").await {
@@ -152,6 +153,7 @@ pub(super) async fn put_progress(
         &update,
         held.and(Some(progress.as_str())),
         Some(percentage),
+        ReadOrigin::Kosync,
     )
     .await
     {
@@ -159,15 +161,6 @@ pub(super) async fn put_progress(
         Err(ProgressError::BookNotFound) => return accepted_unstored(&document),
         Err(ProgressError::Sqlx(e)) => return internal("kosync upsert_progress", e),
     };
-    let started = db::read_status::start_unread_at_tx(
-        &mut tx,
-        user.0,
-        &stored.book_uuid,
-        stored.client_updated_at,
-    );
-    if let Err(e) = started.await {
-        return internal("kosync start_unread", e);
-    }
     if let Err(e) = tx.commit().await {
         return internal("kosync put_progress commit", e);
     }

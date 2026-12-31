@@ -47,7 +47,10 @@ internal fun groupLabel(key: RequestGroupKey, wording: RequestWording = RequestW
 }
 
 /** The group a request files its book under. A pick still to make needs only a reader who can choose. */
-internal fun groupOf(request: BookRequest, viewer: RequestViewer): RequestGroupKey = when (request.state) {
+internal fun groupOf(request: BookRequest, viewer: RequestViewer): RequestGroupKey = groupOfState(request.state, viewer)
+
+/** The group a request in [state] files its book under, for counts that know a state and not a request. */
+internal fun groupOfState(state: RequestState, viewer: RequestViewer): RequestGroupKey = when (state) {
     RequestState.Choose -> if (viewer.canChoose) RequestGroupKey.NeedsYou else RequestGroupKey.Looking
     RequestState.Looking -> RequestGroupKey.Looking
     RequestState.Chosen, RequestState.OnItsWay -> RequestGroupKey.OnItsWay
@@ -83,7 +86,7 @@ internal fun mainRequest(listings: List<RequestListing>, viewer: RequestViewer):
 
 /** Where a request stands, after its format. A phone drops the group's own word, so a download reads "62%". */
 private fun whereItStands(request: BookRequest, group: RequestGroupKey, wording: RequestWording): String = when (request.state) {
-    RequestState.Choose -> if (group == RequestGroupKey.NeedsYou) wording.chooseAVersion else wording.choosingAVersion
+    RequestState.Choose -> if (group == RequestGroupKey.NeedsYou) wording.chooseAVersion else wording.waitingForAnAdmin
     RequestState.Looking -> wording.lookingForAVersion
     RequestState.Chosen -> wording.onItsWayLower
     RequestState.OnItsWay -> downloadPercent(request)?.let { "$it%" } ?: wording.onItsWayLower

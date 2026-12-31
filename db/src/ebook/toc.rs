@@ -87,7 +87,16 @@ pub fn extract_structure<R: Read + Seek>(doc: &mut EpubDoc<R>) -> Option<EpubStr
         .unwrap_or_default();
     let mut chapters = resolve_chapters(&spine, raw);
     place_shared_anchors(doc, &idrefs, &mut chapters);
+    sort_reading_order(&mut chapters, |c| c.spine_index);
     Some(EpubStructure { spine, chapters })
+}
+
+/// Sorts chapters into reading order by spine item, keeping the TOC's order inside one item. A
+/// TOC may point an entry at an item out of order, such as a Contents page at the back of the
+/// file, and every percent the chapters are drawn or measured on runs in spine order.
+pub fn sort_reading_order<T>(chapters: &mut [T], spine_index: impl Fn(&T) -> i64) {
+    // A stable sort: entries sharing an item keep their TOC order.
+    chapters.sort_by_key(spine_index);
 }
 
 /// Fill `anchor_path` for every chapter that shares its spine item with

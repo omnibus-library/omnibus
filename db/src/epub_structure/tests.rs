@@ -84,6 +84,43 @@ async fn replace_structure_stores_a_chapter_anchor_path() {
 }
 
 #[tokio::test]
+async fn get_chapters_returns_rows_stored_in_toc_order_in_reading_order() {
+    let pool = init_db("sqlite::memory:").await.unwrap();
+    let file_id = seeded_file_id(&pool).await;
+    let chapter = |ordinal: i64, title: &str, spine_index: i64| TocChapter {
+        ordinal,
+        title: title.into(),
+        href: format!("c{spine_index}.xhtml"),
+        spine_index,
+        start_chars: 40 * spine_index,
+        anchor_path: None,
+    };
+    let mut structure = sample_structure();
+    // Stored as extraction wrote them before it sorted: a Contents page at the back, listed first.
+    structure.chapters = vec![
+        chapter(0, "Contents", 1),
+        chapter(1, "Chapter One", 0),
+        chapter(2, "Chapter One, Part Two", 0),
+    ];
+
+    replace_structure(&pool, file_id, &structure).await.unwrap();
+
+    let chapters = get_chapters(&pool, file_id).await.unwrap();
+    let order: Vec<(&str, i64)> = chapters
+        .iter()
+        .map(|c| (c.title.as_str(), c.ordinal))
+        .collect();
+    assert_eq!(
+        order,
+        [
+            ("Chapter One", 1),
+            ("Chapter One, Part Two", 2),
+            ("Contents", 0)
+        ]
+    );
+}
+
+#[tokio::test]
 async fn structure_rows_cascade_away_with_their_book_file() {
     // The Changed sync path deletes + re-inserts `book_files`; the cascade
     // is what invalidates stale structure, so prove it fires.

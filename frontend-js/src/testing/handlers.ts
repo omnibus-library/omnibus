@@ -1,5 +1,5 @@
 import { delay, HttpResponse, http } from "msw";
-import type { FilterClause, FilterField } from "../api";
+import { type FilterClause, type FilterField, legacyStatus } from "../api";
 import {
   getGetAlignmentMockHandler200,
   getGetAuthorByIdMockHandler200,
@@ -9,6 +9,7 @@ import {
   getGetBookInsightsMockHandler200,
   getGetBookReviewsMockHandler200,
   getGetCoverPaletteMockHandler200,
+  getGetEbookChaptersMockHandler200,
   getGetGenresMockHandler200,
   getGetHighlightsMockHandler200,
   getGetJournalEntriesMockHandler200,
@@ -69,11 +70,13 @@ import {
   type SeriesSummary,
   type SessionLogEntry,
   SetStackSeries,
+  type SharedNote,
   type Shelf,
   type ShelfSummary,
   type TagWeight,
   UndoMergeRequest,
   UpdateCopyNoteRequest,
+  UpdateHighlightColor,
   UpdateJournalEntry,
   UpdateShelfRequest,
   type WishlistEntry,
@@ -85,6 +88,7 @@ import {
   aWireAlignment,
   aWireAuthor,
   aWireBookReviews,
+  aWireChapterList,
   aWireJournalEntry,
   aWireProgress,
   aWireReadStatus,
@@ -148,19 +152,23 @@ function carried(book: EbookMetadata, field: FilterField): string[] {
     case "format":
       return book.formats ?? [];
     case "shelf":
+    case "status":
       return [];
   }
 }
 
 /** Whether `book` passes every clause, as the server decides: any value matches, exclude inverts. */
 function passes(book: EbookMetadata, clauses: FilterClause[]): boolean {
-  return clauses
-    .filter((c) => c.field !== "shelf")
-    .every((c) => {
-      const held = carried(book, c.field);
-      const hit = c.values.some((v) => held.some((h) => sameName(h, v)));
-      return c.mode === "include" ? hit : !hit;
-    });
+  return (
+    clauses
+      // Shelf and status are per reader, which a book alone can't answer.
+      .filter((c) => c.field !== "shelf" && c.field !== "status")
+      .every((c) => {
+        const held = carried(book, c.field);
+        const hit = c.values.some((v) => held.some((h) => sameName(h, v)));
+        return c.mode === "include" ? hit : !hit;
+      })
+  );
 }
 
 /**
@@ -681,6 +689,7 @@ export function bookDetailHandlers(book: EbookMetadata) {
     getGetReadStatusMockHandler200(null),
     getGetProgressMockHandler200(aWireProgress()),
     getGetAlignmentMockHandler200(aWireAlignment()),
+    getGetEbookChaptersMockHandler200(aWireChapterList()),
     getGetBookReviewsMockHandler200(aWireBookReviews()),
     getGetSessionLogMockHandler200({ entries: [] }),
     getGetHighlightsMockHandler200([]),
@@ -802,14 +811,22 @@ export function reviewShareHandlers(
   ];
 }
 
-/** The passages `GET` lists and `DELETE` removes, starting at `initial`; each deleted id lands in `deleted`. */
+/** The passages `GET` lists, `PATCH` recolours and `DELETE` removes, starting at `initial`; each deleted id lands in `deleted` and each recolour in `recolored`. */
 export function highlightsHandlers(
   initial: Highlight[],
   deleted: number[] = [],
+  recolored: { id: number; color: string }[] = [],
 ) {
   let current = initial;
   return [
     http.get("/api/highlights/book/:uuid", () => HttpResponse.json(current)),
+    http.patch("/api/highlights/:id/color", async ({ params, request }) => {
+      const id = Number(params.id);
+      const { color } = UpdateHighlightColor.parse(await request.json());
+      recolored.push({ id, color });
+      current = current.map((h) => (h.id === id ? { ...h, color } : h));
+      return new HttpResponse(null, { status: 204 });
+    }),
     http.delete("/api/highlights/:id", ({ params }) => {
       const id = Number(params.id);
       deleted.push(id);
@@ -1071,20 +1088,6 @@ export function deletionHandlers(
   ];
 }
 
-/** `GET /api/stats/sessions` in pages of `pageSize`, the cursor being the offset of the next page. */
-export function sessionLogHandler(entries: SessionLogEntry[], pageSize = 2) {
-  return http.get("/api/stats/sessions", ({ request }) => {
-    const start = Number(
-      new URL(request.url).searchParams.get("before") ?? "0",
-    );
-    const end = start + pageSize;
-    return HttpResponse.json({
-      entries: entries.slice(start, end),
-      next_before: end < entries.length ? String(end) : null,
-    });
-  });
-}
-
 /**
  * The read status `GET` and `PUT` keep between them, starting at `initial`;
  * a `PUT` answers the record it stored and appends its body to `writes`.
@@ -1092,7 +1095,7 @@ export function sessionLogHandler(entries: SessionLogEntry[], pageSize = 2) {
  */
 export function readStatusHandlers(
   initial: ReadStatusRecord | null,
-  writes: { status: string }[] = [],
+  writes: { book_uuid?: string; status: string }[] = [],
   reads = { count: 0 },
 ) {
   let current = initial;
@@ -1103,10 +1106,15 @@ export function readStatusHandlers(
     }),
     http.put("/api/read-status", async ({ request }) => {
       const body = PutReadStatusBody.parse(await request.json());
-      writes.push(body);
+      const status = body.reading_status ?? body.status ?? "unread";
+      writes.push({ book_uuid: body.book_uuid, status });
       current = aWireReadStatus({
-        ...body,
-        finished_at: body.status === "finished" ? nowSecs() : null,
+        book_uuid: body.book_uuid,
+        status: legacyStatus(status),
+        reading_status: status,
+        finished_at: status === "finished" ? nowSecs() : null,
+        has_finished_read:
+          status === "finished" || current?.has_finished_read === true,
       });
       return HttpResponse.json(current);
     }),
@@ -1178,6 +1186,22 @@ export function paletteHandler(
       ? new HttpResponse("failed with 500", { status: 500 })
       : HttpResponse.json(full);
   });
+}
+
+/** `GET /api/books/{uuid}/shared-notes`: other readers' unlocked `notes` on any book, and `locked` more ahead; none by default. */
+export function sharedNotesHandler(notes: SharedNote[] = [], locked = 0) {
+  return http.get("/api/books/:uuid/shared-notes", () =>
+    HttpResponse.json({ notes, locked_count: locked }),
+  );
+}
+
+/** The top bar's read of your clubs: none, so the Clubs link shows; `disabled` answers as the server does with clubs off. */
+export function clubsNavHandler(disabled = false) {
+  return http.get("/api/clubs", () =>
+    disabled
+      ? new HttpResponse("clubs_disabled", { status: 403 })
+      : HttpResponse.json([]),
+  );
 }
 
 /** `GET /api/auth/registration`: whether self-registration is open. */

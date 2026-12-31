@@ -69,6 +69,29 @@ mod cancelled_downloads {
     }
 
     #[tokio::test]
+    async fn removes_the_download_of_a_request_cancelled_from_stuck() {
+        let pool = pool().await;
+        let id = on_its_way(&pool, "ada", 0.4, NOW - 60).await;
+        update(
+            &pool,
+            id,
+            "state = 'stuck', stuck_reason = 'stopped_moving', stuck_detail = 'No progress'",
+        )
+        .await;
+        let ada = row(&pool, id).await.user_id;
+        store::cancel(&pool, id, ada, NOW).await.unwrap();
+        let client = StubClient::new().with_status(&hash(id), 0.4, "stalledDL");
+
+        tick(&pool, &client, NOW + store::CANCEL_GRACE_SECS).await;
+
+        let remove = Call::Remove {
+            hash: hash(id),
+            delete_files: true,
+        };
+        assert!(client.calls().contains(&remove));
+    }
+
+    #[tokio::test]
     async fn only_clears_the_grace_of_a_cancelled_request_that_never_reached_the_client() {
         let pool = pool().await;
         let id = seed(&pool, "ada", "cancelled").await;

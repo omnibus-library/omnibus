@@ -1,8 +1,5 @@
 package com.omnibus.omnibus.feature.reader.ui
 
-import android.view.View
-import android.view.ViewGroup
-import android.webkit.WebView
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -18,7 +15,6 @@ import com.omnibus.omnibus.feature.reader.ReaderBookState
 import com.omnibus.omnibus.feature.reader.ReaderUIState
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
 import java.io.ByteArrayInputStream
-import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.runBlocking
@@ -33,8 +29,9 @@ import org.junit.Rule
 import org.junit.Test
 
 /**
- * Saved highlights drawn on the page once it is ready, and kept drawn through a font change and a renderer reboot. Runs
- * the whole screen, so the ViewModel's `pageHighlights` reach the controller through [ReaderScreenContent].
+ * Saved highlights drawn on the page once it is ready, and kept drawn through a font change. Runs the whole screen, so
+ * the ViewModel's `pageHighlights` reach the controller through [ReaderScreenContent]. The repaint after a renderer
+ * reboot is ReaderControllerTest's (#54 TC-14).
  */
 class ReaderHighlightMarksTest {
 
@@ -44,18 +41,14 @@ class ReaderHighlightMarksTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val epub = TestEpub.build()
     private val messages = mutableListOf<ReaderEvent>()
-    private val bookOpens = AtomicInteger()
     private val assetLoaderFactory = ReaderAssetLoaderFactory(
         context,
         Dispatchers.Unconfined,
-        BookFileSource {
-            bookOpens.incrementAndGet()
-            BookFileResult.Opened(ByteArrayInputStream(epub), epub.size.toLong())
-        },
+        BookFileSource { BookFileResult.Opened(ByteArrayInputStream(epub), epub.size.toLong()) },
     )
 
     @Test
-    fun issue54_tc21_aSavedHighlightIsDrawnOnceThroughFontAndRendererChanges() {
+    fun issue54_tc21_aSavedHighlightIsDrawnOnceThroughAFontChange() {
         val controller = ReaderController()
         var state by mutableStateOf(ReaderUIState(book = ReaderBookState.Ready(title = "Test Book")))
         rule.setContent {
@@ -107,15 +100,6 @@ class ReaderHighlightMarksTest {
         rule.waitUntil(timeoutMillis = 15_000) { bodyFontSize(controller) == target }
         call(controller, ReaderScripts.WHEN_SETTLED)
         assertEquals("a font change should keep exactly one mark", 1, markCount(controller))
-
-        val opensBefore = bookOpens.get()
-        // `chrome://crash` kills the renderer process, which is what the platform reports as gone.
-        rule.runOnUiThread { findWebView()!!.loadUrl("chrome://crash") }
-        rule.waitUntil(timeoutMillis = 30_000) {
-            bookOpens.get() > opensBefore && controller.status == ReaderLoadStatus.Ready
-        }
-        call(controller, ReaderScripts.WHEN_SETTLED)
-        assertEquals("the reboot should draw exactly one mark", 1, markCount(controller))
     }
 
     private fun selections(): List<SelectionData> = synchronized(messages) {
@@ -141,14 +125,6 @@ class ReaderHighlightMarksTest {
             controller,
             "parseInt(getComputedStyle(document.querySelector('iframe').contentDocument.body).fontSize)",
         ).jsonPrimitive.int
-
-    private fun findWebView(view: View = rule.activity.window.decorView): WebView? {
-        if (view is WebView) return view
-        if (view is ViewGroup) {
-            for (i in 0 until view.childCount) findWebView(view.getChildAt(i))?.let { return it }
-        }
-        return null
-    }
 
     private fun JsonObject.number(key: String): Double = getValue(key).jsonPrimitive.double
 

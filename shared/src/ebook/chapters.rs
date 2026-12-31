@@ -37,6 +37,8 @@ pub struct ChapterListResponse {
     /// The number of spine documents. Text can be read at spine indexes from 0 to one
     /// less than this. 0 when `has_text` is false.
     pub spine_count: i64,
+    /// In reading order: by spine document, in table-of-contents order inside one. A table
+    /// of contents can list an entry out of that order, which `ordinal` keeps.
     pub chapters: Vec<ChapterListEntry>,
 }
 

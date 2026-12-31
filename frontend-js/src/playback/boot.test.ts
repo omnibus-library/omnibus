@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ListeningResume } from "../api";
 import {
   bootResumePosition,
+  createMoveWatch,
   createPositionSaver,
   loadLocalPosition,
   loadLocalRate,
@@ -142,6 +143,32 @@ describe("needsReload", () => {
   it("keeps playing for the same file or a bare relink", () => {
     expect(needsReload(booted, "book-a", 917)).toBe(false);
     expect(needsReload(booted, "book-a", null)).toBe(false);
+  });
+});
+
+describe("createMoveWatch", () => {
+  it("has not moved while the playhead stays within two seconds of where it was first heard", () => {
+    const watch = createMoveWatch();
+    watch.heard(21_420);
+    watch.heard(21_421.5);
+
+    expect(watch.moved()).toBe(false);
+  });
+
+  it("has moved once the playhead goes more than two seconds either way", () => {
+    const forward = createMoveWatch();
+    forward.heard(600);
+    forward.heard(602.5);
+    const back = createMoveWatch();
+    back.heard(21_420);
+    back.heard(0);
+
+    expect(forward.moved()).toBe(true);
+    expect(back.moved()).toBe(true);
+  });
+
+  it("stays moved when carried over from the file before", () => {
+    expect(createMoveWatch(true).moved()).toBe(true);
   });
 });
 

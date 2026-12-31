@@ -61,6 +61,7 @@ fn direct_user(id: i64) -> AuthUser {
         book_detail_scroll_stops: false,
         stack_series: false,
         share_stats: true,
+        others_highlights: Default::default(),
         stats_exclusions: Default::default(),
         session_id: 1,
         session_kind: SessionKind::Bearer,
@@ -177,6 +178,24 @@ async fn api_create_smart_without_rules_returns_422() {
     let body = serde_json::json!({
         "kind": "smart", "name": "Empty", "visibility": "private",
         "match_mode": "any", "rules": [],
+    });
+    let res = app
+        .oneshot(req("POST", "/api/shelves", Some(&token), Some(body)))
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::UNPROCESSABLE_ENTITY);
+}
+
+#[tokio::test]
+async fn api_create_smart_with_an_unknown_status_value_returns_422() {
+    let (app, _s, pool) = fixture().await;
+    let user = auth_test_support::create_user(&pool, "alice").await;
+    let token = auth_test_support::bearer_token(&pool, user.id).await;
+
+    let body = serde_json::json!({
+        "kind": "smart", "name": "Paused", "visibility": "private",
+        "match_mode": "any",
+        "rules": [{ "field": "status", "op": "is", "value": "paused" }],
     });
     let res = app
         .oneshot(req("POST", "/api/shelves", Some(&token), Some(body)))

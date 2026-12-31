@@ -28,7 +28,11 @@ import kotlinx.coroutines.launch
  * @property needsYou How many books wait on the reader to pick a version. Zero shows no pill.
  * @property library The active library for the account card, or null when there is none or it can't be read.
  */
-data class YouUIState(val showsRequests: Boolean? = null, val needsYou: Int = 0, val library: Library? = null)
+data class YouUIState(
+    val showsRequests: Boolean? = null,
+    val needsYou: Int = 0,
+    val library: Library? = null,
+)
 
 /** Owns the You root's account card, Requests row and its "N needs you" pill. */
 @HiltViewModel

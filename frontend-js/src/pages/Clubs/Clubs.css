@@ -1,0 +1,411 @@
+/* The Clubs page, and the pieces the club page shares with it: the club thumb, dialogs and form. */
+.clubs-page {
+  max-width: 1328px;
+  margin: 0 auto;
+  padding: 32px 0 60px;
+}
+.clubs-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+.clubs-head .btn svg {
+  margin-right: 6px;
+}
+.clubs-section {
+  margin-top: 44px;
+}
+.atrium .clubs-section-title {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 0 0 18px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line-2);
+  font-family: var(--serif);
+  font-weight: 600;
+  font-size: 31px;
+  --lh: 1.1;
+  line-height: var(--lh);
+}
+.clubs-count {
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--ink-3);
+}
+.atrium .clubs-section-note,
+.atrium .clubs-empty-line {
+  margin: -6px 0 14px;
+  color: var(--ink-2);
+  font-size: 13px;
+}
+.atrium .clubs-error {
+  margin: 6px 0 0;
+  color: var(--bad);
+  font-size: 13px;
+}
+
+/* ---------- A club's picture ---------- */
+.club-thumb {
+  flex: none;
+  width: 56px;
+}
+.clubs-card .club-thumb {
+  width: 92px;
+}
+.club-thumb-plate {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 2 / 3;
+  border-radius: 2px 4px 4px 2px;
+  background: var(--cover-fallback-bg, var(--bg-2));
+  color: var(--cover-fallback-ink, var(--ink-3));
+}
+
+/* ---------- The mono line over a name ---------- */
+.atrium .clubs-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin: 0;
+}
+.clubs-meta span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.clubs-mine {
+  color: var(--accent);
+}
+
+/* ---------- Invitations ---------- */
+.clubs-invites,
+.clubs-grid,
+.clubs-open-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.clubs-invites {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.clubs-invite {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 20px;
+  background: var(--bg-1);
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-lg);
+}
+.clubs-invite-body {
+  flex: 1;
+  min-width: 0;
+}
+.clubs-invite-actions {
+  display: flex;
+  gap: 10px;
+}
+.atrium .clubs-card-name,
+.atrium .clubs-open-name {
+  margin: 4px 0 6px;
+  font-family: var(--serif);
+  font-weight: 600;
+  font-size: 26px;
+  --lh: 1.15;
+  line-height: var(--lh);
+}
+.clubs-card-name a,
+.clubs-open-name a {
+  color: inherit;
+  text-decoration: none;
+}
+.atrium .clubs-card-book {
+  margin: 0;
+  color: var(--ink-0);
+  font-size: 14px;
+}
+.atrium .clubs-card-sub {
+  margin: 4px 0 0;
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
+/* ---------- Your clubs ---------- */
+.clubs-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 480px), 1fr));
+  gap: 18px;
+}
+.clubs-card {
+  display: flex;
+  gap: 22px;
+  height: 100%;
+  padding: 22px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-lg);
+  background: var(--bg-1);
+  color: inherit;
+  text-decoration: none;
+  transition: border-color 0.15s;
+}
+/* A club takes its current book's colour, faintly, from the corner the cover sits in. */
+.clubs-card[data-tinted] {
+  background:
+    radial-gradient(
+      120% 140% at 0% 0%,
+      color-mix(in oklch, var(--accent) 18%, transparent),
+      transparent 60%
+    ),
+    var(--bg-1);
+}
+@media (hover: hover) {
+  .clubs-card:hover {
+    border-color: var(--line);
+  }
+}
+.clubs-card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.clubs-card-body {
+  flex: 1;
+  min-width: 0;
+}
+.clubs-strip {
+  position: relative;
+  height: 2px;
+  margin: 26px 6px 16px;
+  background: var(--line-2);
+}
+.clubs-strip-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--accent);
+}
+.clubs-dot {
+  position: absolute;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  translate: -50% -50%;
+  background: var(--bg-3);
+  border: 2px solid var(--bg-1);
+}
+.clubs-dot.is-you {
+  background: var(--accent);
+}
+.clubs-empty {
+  padding: 28px 0;
+}
+.clubs-empty p {
+  color: var(--ink-2);
+}
+
+/* ---------- Open clubs ---------- */
+.clubs-open-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+  gap: 14px;
+}
+.clubs-open {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 18px;
+  background: var(--bg-1);
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-lg);
+}
+.clubs-open-body {
+  flex: 1;
+  min-width: 0;
+}
+.atrium .clubs-open-name {
+  font-size: 22px;
+  margin: 0;
+}
+
+/* ---------- Offline ---------- */
+.clubs-offline {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 22vh 0;
+  text-align: center;
+  color: var(--ink-1);
+}
+.clubs-offline p {
+  margin: 0 0 10px;
+}
+.atrium .clubs-offline-title {
+  margin: 0;
+  font-family: var(--serif);
+  font-weight: 600;
+  font-size: 31px;
+  color: var(--ink-0);
+}
+
+/* ---------- Dialogs ---------- */
+.mg-modal.club-dialog {
+  width: min(460px, 100%);
+  overflow-y: auto;
+}
+.mg-modal.club-dialog.is-wide {
+  width: min(560px, 100%);
+}
+.club-dialog-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 26px 28px 24px;
+}
+.club-dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.atrium .club-dialog-title {
+  margin: 0;
+  font-family: var(--serif);
+  font-weight: 600;
+  font-size: 27px;
+  --lh: 1.15;
+  line-height: var(--lh);
+}
+.atrium .club-dialog-copy {
+  margin: -8px 0 0;
+  color: var(--ink-2);
+  font-size: 14px;
+}
+.atrium .club-dialog-error {
+  margin: 0;
+  color: var(--bad);
+  font-size: 13px;
+}
+.club-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+.club-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.club-field-head {
+  display: flex;
+  justify-content: space-between;
+}
+.club-field-head label,
+.club-field-label {
+  color: var(--ink-2);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+.club-field-count {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: var(--ink-3);
+}
+.club-input {
+  width: 100%;
+  padding: 0.55rem 0.75rem;
+  background: var(--bg-1);
+  border: 1px solid var(--line-2);
+  border-radius: 8px;
+  color: var(--ink-0);
+  font: inherit;
+  resize: vertical;
+}
+.club-input:focus {
+  border-color: var(--accent);
+  outline: 2px solid color-mix(in oklch, var(--accent) 55%, transparent);
+}
+.club-toggle {
+  display: inline-flex;
+  gap: 4px;
+  padding: 3px;
+  width: fit-content;
+  background: var(--bg-0);
+  border: 1px solid var(--line-2);
+  border-radius: 10px;
+}
+.club-toggle-btn {
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.club-toggle-btn[aria-pressed="true"] {
+  background: var(--bg-2);
+  color: var(--ink-0);
+}
+.club-toggle-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* A searchable list in a dialog: a reader to invite, a book to pick. */
+.club-search {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 50vh;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.club-search-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line-2);
+}
+.club-search-row .club-thumb {
+  width: 34px;
+}
+.club-search-text {
+  flex: 1;
+  min-width: 0;
+}
+.atrium .club-search-title {
+  margin: 0;
+  font-weight: 600;
+  font-size: 14px;
+}
+.atrium .club-search-sub {
+  margin: 2px 0 0;
+  color: var(--ink-2);
+  font-size: 12px;
+}
+
+@media (max-width: 720px) {
+  .clubs-invite {
+    flex-wrap: wrap;
+  }
+  .clubs-invite-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+  .clubs-card {
+    gap: 16px;
+    padding: 16px;
+  }
+  .clubs-card .club-thumb {
+    width: 64px;
+  }
+}

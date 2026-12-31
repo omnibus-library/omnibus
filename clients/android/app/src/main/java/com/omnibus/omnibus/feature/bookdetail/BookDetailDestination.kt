@@ -2,6 +2,7 @@ package com.omnibus.omnibus.feature.bookdetail
 
 import androidx.navigation3.runtime.NavKey
 import com.omnibus.omnibus.data.library.FacetKind
+import com.omnibus.omnibus.feature.bookdetail.reviews.all.HouseholdReviewsRoute
 import com.omnibus.omnibus.feature.bookdetail.stub.BookDetailPlaceholderRoute
 import com.omnibus.omnibus.feature.bookdetail.ui.BookDetailRoute
 import com.omnibus.omnibus.feature.requests.BookRequestRoute
@@ -44,6 +45,9 @@ sealed interface BookDetailDestination {
     /** Opens the book's request page. */
     data class Request(val bookUuid: String) : BookDetailDestination
 
+    /** Opens the full list of the household's reviews of the book. */
+    data class HouseholdReviews(val bookUuid: String) : BookDetailDestination
+
     data object Settings : BookDetailDestination
 
     data class ExternalUrl(val url: String) : BookDetailDestination
@@ -60,6 +64,7 @@ internal fun BookDetailDestination.shellRoute(titles: PlaceholderTitles): NavKey
     is BookDetailDestination.Reader, is BookDetailDestination.Player, is BookDetailDestination.ExternalUrl -> null
     is BookDetailDestination.Book -> BookDetailRoute(bookUuid)
     is BookDetailDestination.Request -> BookRequestRoute(bookUuid)
+    is BookDetailDestination.HouseholdReviews -> HouseholdReviewsRoute(bookUuid)
     is BookDetailDestination.Author -> BookDetailPlaceholderRoute(name)
     is BookDetailDestination.Series -> SeriesDetailsRoute(seriesId, name)
     is BookDetailDestination.Genre -> FacetBooksRoute(FacetKind.Genre, name)

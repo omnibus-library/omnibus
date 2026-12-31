@@ -10,8 +10,8 @@ use crate::books::resolve_book_id_by_uuid_exec;
 use crate::sync::upsert_fts;
 
 use super::{
-    invalidate_export_epub_cache_for, touch_book_last_modified, upsert_overrides_row,
-    MetadataOverridesError,
+    invalidate_export_epub_cache_for, refresh_accent_for_uuid, touch_book_last_modified,
+    upsert_overrides_row, MetadataOverridesError,
 };
 
 /// Clear a book's cover override, reverting `cover_url` to the scanned original
@@ -67,6 +67,7 @@ pub async fn clear_cover_override(
     // check in `rewritten_epub_path` already handles via the `last_modified`
     // bump.
     invalidate_export_epub_cache_for(cleared_book_id).await;
+    refresh_accent_for_uuid(pool, book_uuid).await;
     Ok(())
 }
 

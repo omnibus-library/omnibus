@@ -23,6 +23,7 @@ internal data class ShelfDto(
     val coverUuids: List<String> = emptyList(),
     @SerialName("owner_has_avatar")
     val ownerHasAvatar: Boolean = false,
+    val favorite: Boolean = false,
 ) {
     fun toDomain(): Shelf = Shelf(
         id = id,
@@ -38,5 +39,6 @@ internal data class ShelfDto(
         accent = accent,
         bookCount = bookCount,
         ownerHasAvatar = ownerHasAvatar,
+        favorite = favorite,
     )
 }

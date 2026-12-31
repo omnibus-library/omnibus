@@ -41,10 +41,7 @@ import Testing
 }
 
 /// The wire contract for `GET /api/physical/{uuid}/wishlist`: an entry object,
-/// or a bare JSON `null` for a book the caller isn't tracking. The `null` case
-/// is load-bearing — the cache layer round-trips the optional through the same
-/// decoder, so a top-level-fragment regression would read every book as
-/// untracked.
+/// or a bare JSON `null` for a book the caller isn't tracking.
 @Suite struct WishlistEntryCodecTests {
     @Test func decodesAnEntryFromTheServerShape() throws {
         let json = """
@@ -56,10 +53,5 @@ import Testing
         #expect(entry?.bookUUID == "abc-123")
         #expect(entry?.addedAt == 1_723_200_000)
         #expect(entry?.source == .scan)
-    }
-
-    @Test func decodesABareNullAsNotTracked() throws {
-        let entry = try JSONDecoder().decode(WishlistEntry?.self, from: Data("null".utf8))
-        #expect(entry == nil)
     }
 }

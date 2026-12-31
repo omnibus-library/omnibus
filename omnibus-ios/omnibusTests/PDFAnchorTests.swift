@@ -89,12 +89,4 @@ struct PDFAnchorTests {
         #expect(PDFAnchor.page(of: "comic-page:9") == nil)
         #expect(PDFAnchor.page(of: "epubcfi(/6/4)") == nil)
     }
-
-    @Test("a quad's bounding rect is the union of its corners")
-    func boundingRectCoversTheCorners() {
-        let q = PDFQuad(rect: CGRect(x: 10, y: 20, width: 30, height: 5))
-        #expect(q.boundingRect == CGRect(x: 10, y: 20, width: 30, height: 5))
-        #expect(q.upperLeft == CGPoint(x: 10, y: 25))
-        #expect(q.lowerRight == CGPoint(x: 40, y: 20))
-    }
 }

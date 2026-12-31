@@ -2,6 +2,7 @@
 //! modules below; the `StatEntry` / DB-row builders and the on-disk ebook
 //! seeder they share live here.
 
+mod accents;
 mod backfill;
 mod cbz;
 mod diff;

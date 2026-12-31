@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { loginHref, safeNext } from "./safeNext";
+import { isSignedOutPath, loginHref, safeNext } from "./safeNext";
 
 describe("safeNext", () => {
   it.each(["/books/abc", "/settings?section=logs", "/"])(
@@ -34,4 +34,20 @@ describe("loginHref", () => {
   it("leaves the library out of the link", () => {
     expect(loginHref("/")).toBe("/login");
   });
+});
+
+describe("isSignedOutPath", () => {
+  it.each(["/login", "/register", "/connect"])(
+    "counts %s as signed out",
+    (path) => {
+      expect(isSignedOutPath(path)).toBe(true);
+    },
+  );
+
+  it.each(["/", "/settings", "/login/help"])(
+    "counts %s as signed in",
+    (path) => {
+      expect(isSignedOutPath(path)).toBe(false);
+    },
+  );
 });

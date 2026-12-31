@@ -1,6 +1,7 @@
 package com.omnibus.omnibus.feature.reader.ui
 
 import com.omnibus.omnibus.testing.randomInt
+import com.omnibus.omnibus.testing.seeded
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.comparables.shouldBeGreaterThan
 import io.kotest.matchers.comparables.shouldBeGreaterThanOrEqualTo
@@ -79,7 +80,7 @@ class ReaderContextLayoutTest : DescribeSpec({
         }
 
         it("TC-1: stays between 0.3 and 0.8 for any area and reserved space") {
-            checkAll(Arb.pair(areas, areas), Arb.pair(reserved, reserved)) { (width, height), (top, bottom) ->
+            checkAll(seeded(), Arb.pair(areas, areas), Arb.pair(reserved, reserved)) { (width, height), (top, bottom) ->
                 val scale = contextCardScale(width.toFloat(), height.toFloat(), top.toFloat(), bottom.toFloat())
 
                 scale shouldBeGreaterThanOrEqualTo 0.3f
@@ -89,7 +90,7 @@ class ReaderContextLayoutTest : DescribeSpec({
 
         context("with reserved space up to 30% of the height") {
             it("TC-1: fits the card between the reserved space") {
-                checkAll(Arb.pair(areas, areas), Arb.pair(Arb.int(0..30), Arb.int(0..30))) { (width, height), (topPercent, bottomPercent) ->
+                checkAll(seeded(), Arb.pair(areas, areas), Arb.pair(Arb.int(0..30), Arb.int(0..30))) { (width, height), (topPercent, bottomPercent) ->
                     val top = height * topPercent / 100f
                     val bottom = height * bottomPercent / 100f
                     val scale = contextCardScale(width.toFloat(), height.toFloat(), top, bottom)
@@ -102,7 +103,7 @@ class ReaderContextLayoutTest : DescribeSpec({
 
     describe("the card layout") {
         it("TC-2: keeps the area's aspect ratio") {
-            checkAll(Arb.pair(areas, areas), Arb.pair(reserved, reserved)) { (width, height), (top, bottom) ->
+            checkAll(seeded(), Arb.pair(areas, areas), Arb.pair(reserved, reserved)) { (width, height), (top, bottom) ->
                 val card = layoutOf(width, height, top, bottom).card
 
                 (card.width / card.height) shouldBe ((width.toFloat() / height.toFloat()) plusOrMinus 1e-3f)
@@ -110,7 +111,7 @@ class ReaderContextLayoutTest : DescribeSpec({
         }
 
         it("TC-2: centres the card horizontally") {
-            checkAll(Arb.pair(areas, areas), Arb.pair(reserved, reserved)) { (width, height), (top, bottom) ->
+            checkAll(seeded(), Arb.pair(areas, areas), Arb.pair(reserved, reserved)) { (width, height), (top, bottom) ->
                 val card = layoutOf(width, height, top, bottom).card
 
                 (card.left + card.width / 2f) shouldBe (width / 2f plusOrMinus 1e-2f)
@@ -118,13 +119,13 @@ class ReaderContextLayoutTest : DescribeSpec({
         }
 
         it("TC-2: puts the card's top at the reserved top") {
-            checkAll(Arb.pair(areas, areas), Arb.pair(reserved, reserved)) { (width, height), (top, bottom) ->
+            checkAll(seeded(), Arb.pair(areas, areas), Arb.pair(reserved, reserved)) { (width, height), (top, bottom) ->
                 layoutOf(width, height, top, bottom).card.top shouldBe top.toFloat()
             }
         }
 
         it("TC-2: sits each peek the gap beyond the card's side") {
-            checkAll(Arb.pair(areas, areas), Arb.pair(reserved, reserved)) { (width, height), (top, bottom) ->
+            checkAll(seeded(), Arb.pair(areas, areas), Arb.pair(reserved, reserved)) { (width, height), (top, bottom) ->
                 val layout = layoutOf(width, height, top, bottom)
 
                 layout.previous.right shouldBe (layout.card.left - gap plusOrMinus 1e-2f)
@@ -133,7 +134,7 @@ class ReaderContextLayoutTest : DescribeSpec({
         }
 
         it("TC-2: gives each peek the card's size") {
-            checkAll(Arb.pair(areas, areas), Arb.pair(reserved, reserved)) { (width, height), (top, bottom) ->
+            checkAll(seeded(), Arb.pair(areas, areas), Arb.pair(reserved, reserved)) { (width, height), (top, bottom) ->
                 val layout = layoutOf(width, height, top, bottom)
 
                 layout.previous.width shouldBe (layout.card.width plusOrMinus 1e-2f)

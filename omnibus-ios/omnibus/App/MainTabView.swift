@@ -1,5 +1,5 @@
 //  MainTabView.swift
-//  The signed-in shell: four native tabs, one NavigationStack each (so every
+//  The signed-in shell: native tabs, one NavigationStack each (so every
 //  push gets interactive swipe-back for free). On a compact iPhone the system
 //  tab bar is hidden and replaced by `OmnibusTabBar` in a bottom safe-area
 //  inset, with the audiobook mini player stacked directly above it; where the
@@ -14,6 +14,8 @@ enum Destination: Hashable {
     case author(id: Int64)
     case series(id: Int64)
     case seriesIndex
+    /// Stats, pushed from Home or You.
+    case stats
     case shelves
     case shelf(id: Int64)
     case wishlists
@@ -38,12 +40,29 @@ enum Destination: Hashable {
     /// The palette's own `total` matches for `query`, fetched whole.
     case taxonomyMatching(SearchFacet, query: String, total: UInt32)
     case searchResults(query: String)
+    /// Every household review of one book, full width: the row's "See all".
+    case householdReviews(uuid: String)
+    /// Your clubs, invitations and open clubs, pushed from You while clubs are in beta.
+    case clubs
+    case club(id: Int64)
+    /// One of a club's full lists, pushed from its page.
+    case clubList(ClubListRoute)
 
     /// Whether this screen draws its own bottom-edge chrome, so the tab bar
     /// and mini player must step aside for it.
     var hidesTabBar: Bool {
-        if case .book = self { return true }
-        return false
+        switch self {
+        case .book, .club: true
+        default: false
+        }
+    }
+
+    /// A clubs screen, which goes away when an admin turns clubs off.
+    var isClubScreen: Bool {
+        switch self {
+        case .clubs, .club, .clubList: true
+        default: false
+        }
     }
 }
 
@@ -63,7 +82,7 @@ extension [Destination] {
     }
 }
 
-/// The four tabs' navigation stacks, held together so the tab → stack mapping
+/// The tabs' navigation stacks, held together so the tab → stack mapping
 /// is one nameable thing rather than a `switch` buried in a view.
 ///
 /// Worth a type of its own because a transposed case in the subscript type
@@ -71,25 +90,25 @@ extension [Destination] {
 /// go missing on one and linger on another. `tabPathsSubscriptReadsEachTabsOwnStack`
 /// is what actually pins it.
 struct TabPaths: Equatable {
+    var home: [Destination] = []
     var library: [Destination] = []
     var search: [Destination] = []
-    var stats: [Destination] = []
     var you: [Destination] = []
 
     subscript(tab: AppTab) -> [Destination] {
         get {
             switch tab {
+            case .home: home
             case .library: library
             case .search: search
-            case .stats: stats
             case .you: you
             }
         }
         set {
             switch tab {
+            case .home: home = newValue
             case .library: library = newValue
             case .search: search = newValue
-            case .stats: stats = newValue
             case .you: you = newValue
             }
         }
@@ -101,7 +120,9 @@ struct MainTabView: View {
     @Environment(AudioPlayer.self) private var player
     @Environment(\.palette) private var palette
 
-    @State private var selection: AppTab = .library
+    @State private var selection: AppTab = .home
+    private var clubs = ClubsAvailability.shared
+    private var connectivity = Connectivity.shared
     @State private var addSheetPresented = false
     @State private var reselect = TabReselect()
     // One navigation path per tab, owned here rather than by each tab root:
@@ -142,6 +163,20 @@ struct MainTabView: View {
             .environment(\.openDestination) { if paths[tab].last != $0 { paths[tab].append($0) } }
     }
 
+    @ViewBuilder
+    private func content(of tab: AppTab) -> some View {
+        switch tab {
+        case .home:
+            tabRoot(.home, HomeView(path: $paths.home, isSelected: selection == .home))
+        case .library:
+            tabRoot(.library, LibraryView(addSheetPresented: $addSheetPresented, path: $paths.library, isSelected: selection == .library))
+        case .search:
+            tabRoot(.search, SearchTab(path: $paths.search))
+        case .you:
+            tabRoot(.you, AccountView(path: $paths.you))
+        }
+    }
+
     /// The selection the system bar drives, which reports a tap on the open tab as a reselect.
     private var tabSelection: Binding<AppTab> {
         Binding(
@@ -155,17 +190,10 @@ struct MainTabView: View {
     var body: some View {
         // Titled and iconed for the system's own bar, for where it takes over.
         TabView(selection: tabSelection) {
-            Tab(AppTab.library.label, systemImage: AppTab.library.icon, value: AppTab.library) {
-                tabRoot(.library, LibraryView(addSheetPresented: $addSheetPresented, path: $paths.library))
-            }
-            Tab(AppTab.search.label, systemImage: AppTab.search.icon, value: AppTab.search) {
-                tabRoot(.search, SearchTab(path: $paths.search))
-            }
-            Tab(AppTab.stats.label, systemImage: AppTab.stats.icon, value: AppTab.stats) {
-                tabRoot(.stats, StatsView(path: $paths.stats))
-            }
-            Tab(AppTab.you.label, systemImage: AppTab.you.icon, value: AppTab.you) {
-                tabRoot(.you, AccountView(path: $paths.you))
+            ForEach(AppTab.allCases, id: \.self) { tab in
+                Tab(tab.label, systemImage: tab.icon, value: tab) {
+                    content(of: tab)
+                }
             }
         }
         // `TabView` keeps tab state and lazy loading; only its chrome is
@@ -191,7 +219,7 @@ struct MainTabView: View {
                         MiniPlayerBar()
                             .transition(.move(edge: .bottom).combined(with: .opacity))
                     }
-                    OmnibusTabBar(selection: $selection) { tab in
+                    OmnibusTabBar(tabs: AppTab.allCases, selection: $selection) { tab in
                         reselect.fire(tab)
                     }
                 }
@@ -213,13 +241,16 @@ struct MainTabView: View {
             // else the epub.js host. A book carrying an EPUB keeps it as its
             // primary read, matching the web and the server's `/file`
             // resolution.
-            if session.book.opensAsComic {
-                ComicReaderView(book: session.book)
-            } else if session.book.opensAsPDF {
-                PDFReaderView(book: session.book)
-            } else {
-                ReaderView(book: session.book)
+            Group {
+                if session.book.opensAsComic {
+                    ComicReaderView(book: session.book)
+                } else if session.book.opensAsPDF {
+                    PDFReaderView(book: session.book)
+                } else {
+                    ReaderView(book: session.book)
+                }
             }
+            .keepsScreenAwakeWhileReading()
         }
         .fullScreenCover(item: playerBinding) { session in
             PlayerView(book: session.book, fileID: session.fileID)
@@ -234,9 +265,22 @@ struct MainTabView: View {
                 dismissButton: .default(Text("OK"))
             )
         }
+        // Whether clubs are on is the server's to say; asked on launch and whenever it comes back.
+        // You's Clubs row follows the answer, and a club screen left open is closed.
+        .task { await clubs.probe() }
+        .onChange(of: connectivity.isOnline) { _, online in
+            if online { Task { await clubs.probe() } }
+        }
+        .onChange(of: clubs.isAvailable) { _, available in
+            guard !available else { return }
+            for tab in AppTab.allCases {
+                if let first = paths[tab].firstIndex(where: \.isClubScreen) { paths[tab].removeSubrange(first...) }
+            }
+        }
         .onChange(of: Presentation.shared.requestedTab) { _, tab in
             guard let tab else { return }
             Presentation.shared.requestedTab = nil
+            paths[tab] = []
             selection = tab
         }
         #if DEBUG
@@ -314,6 +358,15 @@ struct ReaderSession: Identifiable, Equatable {
     var id: String { book.uuid }
 }
 
+extension Binding where Value == Bool {
+    /// Whether a one-shot ask, such as Presentation's `searchFocusRequested`, was set, clearing it so it is taken once.
+    func take() -> Bool {
+        guard wrappedValue else { return false }
+        wrappedValue = false
+        return true
+    }
+}
+
 /// Global presentation state for the two full-screen surfaces. Kept out of
 /// `AppState` so a reader open doesn't invalidate every view observing auth.
 @Observable
@@ -338,6 +391,15 @@ final class Presentation {
     /// A tab something behind a sheet needs the reader on. Taken and cleared by
     /// the tab view, the only thing that knows which tab is up.
     var requestedTab: AppTab?
+
+    /// A sort the Library should open in, set by Home's Library widget; taken and cleared by the Library.
+    var requestedLibrarySort: LibrarySortPreference?
+
+    /// Whether Search should come up with its field ready to type in, set by Home's Search widget; taken by Search.
+    var searchFocusRequested = false
+
+    /// Whether Requests should come up with the Request a book sheet, set by Home's Requests widget; taken by Requests.
+    var requestSheetRequested = false
 
     /// A book the reader or player was asked for and can't have. Presented as
     /// an alert rather than opened, so the answer arrives on the tap instead of
@@ -402,6 +464,8 @@ struct DestinationRouter: ViewModifier {
                 SeriesDetailView(id: id)
             case .seriesIndex:
                 SeriesIndexView()
+            case .stats:
+                StatsView()
             case .shelves:
                 ShelvesView()
             case let .shelf(id):
@@ -445,6 +509,15 @@ struct DestinationRouter: ViewModifier {
                 TaxonomyMatchesView(facet: facet, query: query, total: total)
             case let .searchResults(query):
                 SearchResultsView(query: query, title: "“\(query)”")
+            case let .householdReviews(uuid):
+                HouseholdReviewsView(uuid: uuid)
+            case .clubs:
+                ClubsView()
+            case let .club(id):
+                ClubDetailView(id: id)
+                    .id(id)
+            case let .clubList(route):
+                ClubListScreen(route: route)
             }
         }
     }

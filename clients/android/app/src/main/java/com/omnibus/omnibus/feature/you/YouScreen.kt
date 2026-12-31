@@ -51,23 +51,26 @@ import com.omnibus.omnibus.ui.theme.uiTextStyle
 internal object YouScreenTestTags {
     const val REQUESTS_ROW = "you-requests-row"
     const val REQUESTS_PILL = "you-requests-pill"
+    const val STATS_ROW = "you-stats-row"
     const val LIBRARIES_ROW = "you-libraries-row"
 }
 
 /**
  * The You tab's root: the masthead, the account card for the active library, then the Requests row with its
- * "N needs you" pill when the server has book requests on for the reader, then the Libraries row. Tapping the card
- * opens the library switcher.
+ * "N needs you" pill when the server has book requests on for the reader, then the Stats row and the Libraries row.
+ * Tapping the card opens the library switcher.
  *
  * Stateful wrapper that feeds [YouScreenContent] from [YouViewModel] and hosts the switcher sheet.
  *
  * @param onOpenRequests Called when the Requests row is tapped.
+ * @param onOpenStats Called when the Stats row is tapped.
  * @param onOpenManageLibraries Called when the Libraries row is tapped, or "Manage libraries" in the switcher.
  * @param onAddLibrary Called when "Add library" in the switcher is tapped (#371). The sheet closes first.
  */
 @Composable
 fun YouScreen(
     onOpenRequests: () -> Unit,
+    onOpenStats: () -> Unit,
     modifier: Modifier = Modifier,
     onOpenManageLibraries: () -> Unit = {},
     onSwitchTo: (libraryId: String) -> Unit = {},
@@ -88,6 +91,7 @@ fun YouScreen(
         onOpenRequests = onOpenRequests,
         modifier = modifier,
         onOpenSwitcher = { showsSwitcher = true },
+        onOpenStats = onOpenStats,
         onOpenManageLibraries = onOpenManageLibraries,
     )
 
@@ -107,9 +111,10 @@ fun YouScreen(
 
 /**
  * The You root's layout, without the ViewModel. Internal so screenshot tests can render each state. The Requests row
- * waits for the session, so while it's unknown the root shows the masthead and the card only.
+ * waits for the session, so while it's unknown the root leaves it out.
  *
  * @param onOpenSwitcher Called when the account card is tapped.
+ * @param onOpenStats Called when the Stats row is tapped.
  * @param onOpenManageLibraries Called when the Libraries row is tapped.
  */
 @Composable
@@ -119,6 +124,7 @@ internal fun YouScreenContent(
     onOpenRequests: () -> Unit,
     modifier: Modifier = Modifier,
     onOpenSwitcher: () -> Unit = {},
+    onOpenStats: () -> Unit = {},
     onOpenManageLibraries: () -> Unit = {},
 ) {
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
@@ -136,6 +142,11 @@ internal fun YouScreenContent(
                     pill = needsYouPill(uiState.needsYou, wording),
                 )
             }
+            YouRow(
+                label = stringResource(R.string.you_stats_row),
+                testTag = YouScreenTestTags.STATS_ROW,
+                onClick = onOpenStats,
+            )
             YouRow(
                 label = stringResource(R.string.libraries_manage_you_row),
                 testTag = YouScreenTestTags.LIBRARIES_ROW,

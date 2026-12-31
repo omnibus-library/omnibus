@@ -26,11 +26,41 @@ describe("tally", () => {
       finished: 1,
       reading: 1,
       unread: 1,
+      dnf: 0,
+    });
+  });
+});
+
+describe("tally across the six statuses", () => {
+  it("counts a reread as finished, Want to read as unread and DNF apart", () => {
+    const books = ["a", "b", "c", "d"].map(book);
+    const states = new Map([
+      ["a", state("rereading", 20)],
+      ["b", state("want_to_read")],
+      ["c", state("dnf", 34)],
+      ["d", state("finished")],
+    ]);
+
+    expect(tally(books, states)).toEqual({
+      finished: 2,
+      reading: 0,
+      unread: 1,
+      dnf: 1,
     });
   });
 });
 
 describe("currentBook", () => {
+  it("counts a reread as in progress and passes over a DNF book", () => {
+    const books = [book("a"), book("b")];
+    const states = new Map([
+      ["a", state("rereading", 10, 5)],
+      ["b", state("dnf", 80, 9)],
+    ]);
+
+    expect(currentBook(books, states)?.book.uuid).toBe("a");
+  });
+
   it("is the book in progress read last", () => {
     const books = [book("a"), book("b"), book("c")];
     const states = new Map([
@@ -87,6 +117,9 @@ describe("tileBar", () => {
     ["reading with no percent", state("reading"), 3],
     ["reading at the very start", state("reading", 1), 3],
     ["unread", state("unread"), null],
+    ["rereading with a percent", state("rereading", 20), 20],
+    ["stopped DNF", state("dnf", 34), 34],
+    ["want to read", state("want_to_read"), null],
     ["no state", undefined, null],
   ])("draws %s as %s", (_condition, bookState, width) => {
     expect(tileBar(bookState)).toBe(width);

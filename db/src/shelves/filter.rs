@@ -1,9 +1,10 @@
 //! Library filter clauses → SQL: each [`FilterClause`] becomes an `IN`/`NOT IN`
 //! over the smart-rule engine's per-field membership, so a filtered page and a
 //! smart shelf rule on the same value always agree. A shelf clause resolves
-//! only to shelves its [`Viewer`] can see. Used by the keyset page and `shelf_page`.
+//! only to shelves its [`Viewer`] can see, and a status clause reads the
+//! viewer's own statuses. Used by the keyset page and `shelf_page`.
 
-use omnibus_shared::{FilterClause, FilterField, FilterMode, RuleField, ViewFilters};
+use omnibus_shared::{status_token, FilterClause, FilterField, FilterMode, RuleField, ViewFilters};
 
 use super::rules::name_membership;
 pub(crate) use super::rules::{bind_all, Bind, Predicate};
@@ -48,6 +49,7 @@ fn clause_sql(clause: &FilterClause, viewer: Viewer) -> Option<(String, Vec<Bind
     };
     match clause.field {
         FilterField::Shelf => shelf_sql(not, &values, viewer),
+        FilterField::Status => status_sql(not, &values, viewer),
         FilterField::Tag => name_sql(not, RuleField::Tag, &values),
         FilterField::Genre => name_sql(not, RuleField::Genre, &values),
         FilterField::Author => name_sql(not, RuleField::Author, &values),
@@ -90,6 +92,28 @@ fn shelf_sql(not: &str, values: &[&str], viewer: Viewer) -> Option<(String, Vec<
             Bind::Int(viewer.user_id),
             Bind::Int(i64::from(viewer.is_admin)),
         ])
+        .collect();
+    Some((sql, binds))
+}
+
+/// `IN`/`NOT IN` over the viewer's status for the book, a missing row reading as
+/// `unread`; values that aren't statuses are dropped.
+fn status_sql(not: &str, values: &[&str], viewer: Viewer) -> Option<(String, Vec<Bind>)> {
+    let tokens: Vec<&str> = values
+        .iter()
+        .filter_map(|v| status_token(v))
+        .map(|s| s.as_str())
+        .collect();
+    if tokens.is_empty() {
+        return None;
+    }
+    let placeholders = vec!["?"; tokens.len()].join(", ");
+    let sql = format!(
+        "COALESCE((SELECT rs.status FROM book_read_status rs \
+         WHERE rs.book_uuid = b.uuid AND rs.user_id = ?), 'unread') {not}IN ({placeholders})"
+    );
+    let binds = std::iter::once(Bind::Int(viewer.user_id))
+        .chain(tokens.iter().map(|t| Bind::Text((*t).to_string())))
         .collect();
     Some((sql, binds))
 }

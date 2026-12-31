@@ -13,7 +13,7 @@ import com.omnibus.omnibus.data.libraries.Library
 import com.omnibus.omnibus.feature.libraries.switcher.LibraryRowTestTags
 import com.omnibus.omnibus.feature.libraries.switcher.LibrarySwitcherLayout
 import com.omnibus.omnibus.feature.libraries.switcher.LibrarySwitcherTestTags
-import com.omnibus.omnibus.feature.libraries.switcher.closeOnCurrent
+import com.omnibus.omnibus.feature.libraries.switcher.switchOrClose
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -39,7 +39,7 @@ class LibrarySwitcherManageActionTest {
             OmnibusTheme(darkTheme = true) {
                 LibrarySwitcherLayout(
                     libraries = three,
-                    onLibraryClick = ::closeOnCurrent,
+                    onLibraryClick = { library, close -> switchOrClose(library, close) {} },
                     onDismiss = { calls += "dismiss" },
                     centered = false,
                     onManageLibraries = { calls += "manage" },

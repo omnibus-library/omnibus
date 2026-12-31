@@ -87,45 +87,18 @@ class ShellMiniPlayerStripTest {
     @get:Rule
     val rule = createComposeRule()
 
-    // #286 TC-12 (R2)
+    // #286 TC-12 (R2), TC-16a (R6, R13)
     @Test
-    fun issue286_tc12_expandedShowsEveryControl() {
-        rule.setStrip(playing.copy(percentListened = 35), mutableStateOf(false), StripCalls())
+    fun issue286_tc16a_expandedShowsEveryControlAndEachTapReachesItsOwnAction() {
+        val calls = StripCalls()
+        rule.setStrip(playing.copy(percentListened = 35), mutableStateOf(false), calls)
         rule.waitForIdle()
 
         rule.onAllNodesWithTag(MiniPlayerTestTags.STRIP_EXPANDED).assertCountEquals(1)
         rule.onAllNodesWithTag(MiniPlayerTestTags.STRIP_COLLAPSED).assertCountEquals(0)
-        listOf(MiniPlayerTestTags.BACK_15, MiniPlayerTestTags.PLAY_PAUSE, MiniPlayerTestTags.STOP).forEach {
-            rule.onAllNodesWithTag(it).assertCountEquals(1)
-        }
         val text = rule.onNodeWithTag(MiniPlayerTestTags.BODY).fetchSemanticsNode().config[SemanticsProperties.Text].map { it.text }
         assertTrue("the body reads the title: $text", "Mini Title" in text)
         assertTrue("the body reads the subtitle: $text", text.any { it.startsWith("Chapter 7") })
-    }
-
-    // #286 TC-13 (R3)
-    @Test
-    fun issue286_tc13_collapsedShowsTitlePlayAndClose() {
-        rule.setStrip(playing.copy(percentListened = 35), mutableStateOf(true), StripCalls())
-        rule.waitForIdle()
-
-        rule.onAllNodesWithTag(MiniPlayerTestTags.STRIP_COLLAPSED).assertCountEquals(1)
-        rule.onAllNodesWithTag(MiniPlayerTestTags.STRIP_EXPANDED).assertCountEquals(0)
-        rule.onAllNodesWithTag(MiniPlayerTestTags.BACK_15).assertCountEquals(0)
-        listOf(MiniPlayerTestTags.PLAY_PAUSE, MiniPlayerTestTags.STOP).forEach {
-            rule.onAllNodesWithTag(it).assertCountEquals(1)
-        }
-        val text = rule.onNodeWithTag(MiniPlayerTestTags.BODY).fetchSemanticsNode().config[SemanticsProperties.Text].map { it.text }
-        assertTrue("the body reads the title: $text", "Mini Title" in text)
-        assertTrue("the body reads no subtitle: $text", text.none { it.startsWith("Chapter 7") })
-    }
-
-    // #286 TC-16a (R6, R13)
-    @Test
-    fun issue286_tc16a_expandedTapsReachTheirOwnAction() {
-        val calls = StripCalls()
-        rule.setStrip(playing, mutableStateOf(false), calls)
-        rule.waitForIdle()
 
         rule.onNodeWithTag(MiniPlayerTestTags.BODY).performClick()
         rule.onNodeWithTag(MiniPlayerTestTags.BACK_15).performClick()
@@ -133,30 +106,36 @@ class ShellMiniPlayerStripTest {
         rule.onNodeWithTag(MiniPlayerTestTags.STOP).performClick()
         rule.waitForIdle()
 
-        assertEquals(1, calls.expands)
-        assertEquals("book-1", calls.expandedUuid)
-        assertEquals(1, calls.skips)
-        assertEquals(1, calls.toggles)
-        assertEquals(1, calls.stops)
+        assertEquals("the body opens the player once", 1, calls.expands)
+        assertEquals("the body opens this book", "book-1", calls.expandedUuid)
+        assertEquals("back 15 skips once", 1, calls.skips)
+        assertEquals("play/pause toggles once", 1, calls.toggles)
+        assertEquals("stop fires once", 1, calls.stops)
     }
 
-    // #286 TC-16b (R6, R13)
+    // #286 TC-13 (R3), TC-16b (R6, R13)
     @Test
-    fun issue286_tc16b_collapsedTapsReachTheirOwnAction() {
+    fun issue286_tc16b_collapsedShowsTitlePlayAndCloseAndEachTapReachesItsOwnAction() {
         val calls = StripCalls()
-        rule.setStrip(playing, mutableStateOf(true), calls)
+        rule.setStrip(playing.copy(percentListened = 35), mutableStateOf(true), calls)
         rule.waitForIdle()
+
+        rule.onAllNodesWithTag(MiniPlayerTestTags.STRIP_COLLAPSED).assertCountEquals(1)
+        rule.onAllNodesWithTag(MiniPlayerTestTags.STRIP_EXPANDED).assertCountEquals(0)
+        rule.onAllNodesWithTag(MiniPlayerTestTags.BACK_15).assertCountEquals(0)
+        val text = rule.onNodeWithTag(MiniPlayerTestTags.BODY).fetchSemanticsNode().config[SemanticsProperties.Text].map { it.text }
+        assertTrue("the body reads the title: $text", "Mini Title" in text)
+        assertTrue("the body reads no subtitle: $text", text.none { it.startsWith("Chapter 7") })
 
         rule.onNodeWithTag(MiniPlayerTestTags.BODY).performClick()
         rule.onNodeWithTag(MiniPlayerTestTags.PLAY_PAUSE).performClick()
         rule.onNodeWithTag(MiniPlayerTestTags.STOP).performClick()
         rule.waitForIdle()
 
-        assertEquals(1, calls.expands)
-        assertEquals("book-1", calls.expandedUuid)
-        assertEquals(0, calls.skips)
-        assertEquals(1, calls.toggles)
-        assertEquals(1, calls.stops)
+        assertEquals("the body opens the player once", 1, calls.expands)
+        assertEquals("the body opens this book", "book-1", calls.expandedUuid)
+        assertEquals("play/pause toggles once", 1, calls.toggles)
+        assertEquals("stop fires once", 1, calls.stops)
     }
 
     // #286 TC-22 (R18)
@@ -174,16 +153,6 @@ class ShellMiniPlayerStripTest {
         assertEquals("35 percent listened", body.config.getOrNull(SemanticsProperties.StateDescription))
     }
 
-    // #286 TC-22 (R12, R18)
-    @Test
-    fun issue286_tc22_unknownProgressHasNoStateDescription() {
-        rule.setStrip(playing.copy(percentListened = null), mutableStateOf(false), StripCalls())
-        rule.waitForIdle()
-
-        val body = rule.onNodeWithTag(MiniPlayerTestTags.BODY).fetchSemanticsNode()
-        assertNull(body.config.getOrNull(SemanticsProperties.StateDescription))
-    }
-
     // #286 TC-23 (R19)
     @Test
     fun issue286_tc23_controlsAreAtLeast48dp() {
@@ -197,12 +166,16 @@ class ShellMiniPlayerStripTest {
         rule.assertTargetsAtLeast48dp(MiniPlayerTestTags.PLAY_PAUSE, MiniPlayerTestTags.STOP)
     }
 
-    // #286 TC-24 (R12)
+    // #286 TC-22 (R12, R18), TC-24 (R12)
     @Test
-    fun issue286_tc24_unknownProgressHidesTheLine() {
+    fun issue286_tc24_unknownProgressHidesTheLineAndItsDescription() {
         val collapsed = mutableStateOf(false)
         rule.setStrip(playing.copy(percentListened = null), collapsed, StripCalls())
         rule.waitForIdle()
+        assertNull(
+            "the body should read no progress",
+            rule.onNodeWithTag(MiniPlayerTestTags.BODY).fetchSemanticsNode().config.getOrNull(SemanticsProperties.StateDescription),
+        )
         rule.onAllNodesWithTag(MiniPlayerTestTags.PROGRESS_FILL).assertCountEquals(0)
         rule.onAllNodesWithTag(MiniPlayerTestTags.PLAY_PAUSE).assertCountEquals(1)
 

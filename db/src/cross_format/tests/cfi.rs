@@ -118,6 +118,7 @@ async fn resume_candidate_audio_target_derives_the_fraction_from_the_stored_cfi(
             kobo_location: None,
             book_file_id: None,
             client_updated_at: Some(2_000),
+            read_client_id: None,
         },
     )
     .await

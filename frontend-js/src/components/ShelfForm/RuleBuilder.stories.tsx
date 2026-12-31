@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
-import { expect, waitFor } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 import type {
   MatchMode,
   RulePreviewRequest,
@@ -201,7 +201,7 @@ export const StatusField: Story = {
       canvas
         .getByRole("combobox", { name: "Condition operator" })
         .querySelectorAll("option"),
-    ).toHaveLength(1);
+    ).toHaveLength(2);
     await waitFor(() =>
       expect(sent.at(-1)?.rules).toEqual([
         { field: "status", op: "is", value: "finished" },
@@ -241,5 +241,34 @@ export const RemoveCondition: Story = {
     await expect(
       canvas.getAllByRole("combobox", { name: "Condition field" }),
     ).toHaveLength(2);
+  },
+};
+
+export const StatusFieldOffersIsNot: Story = {
+  args: {
+    initial: [{ ...BLANK_DRAFT, field: "status", op: "is", value: "finished" }],
+  },
+  beforeEach({ msw }) {
+    msw.use(previewHandler([], aWireRulePreview()));
+  },
+  play: async ({ canvas }) => {
+    const op = canvas.getByRole("combobox", { name: "Condition operator" });
+    await expect(
+      [...(op as HTMLSelectElement).options].map((o) => o.value),
+    ).toEqual(["is", "is_not"]);
+    const value = canvas.getByRole("combobox", { name: "Condition value" });
+    await expect(
+      [...(value as HTMLSelectElement).options].map((o) => o.textContent),
+    ).toEqual([
+      "Unread",
+      "Want to read",
+      "Reading",
+      "Rereading",
+      "Finished",
+      "DNF",
+    ]);
+    await expect(
+      within(value).getByRole("option", { name: "Did not finish" }),
+    ).toHaveTextContent("DNF");
   },
 };

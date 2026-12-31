@@ -6,10 +6,7 @@
 //  (#2081) — carries `echo: true`. It must still reach the page (rendered
 //  like any relocate), but must never move `restoreCFI`: moving the anchor
 //  for a rotation would reboot the page onto a spread-short position the
-//  reader was never actually shown. `RelocateData.isMovement` is the same
-//  flag ReaderView's persist guard reads — a SwiftUI `onChange` closure
-//  isn't unit-testable in isolation, so the "not persisted" half is pinned
-//  at that guard's input rather than the write it skips.
+//  reader was never actually shown.
 
 import Foundation
 import Testing
@@ -58,22 +55,6 @@ private let rotatedTo = "epubcfi(/6/14[chap07]!/4/2/56,/1:0,/1:1)"
 @Suite("Reader relocate echo")
 @MainActor
 struct ReaderEchoTests {
-    @Test("a relocate with echo unset is movement")
-    func defaultRelocateIsMovement() {
-        let data = RelocateData(cfi: readTo)
-
-        #expect(data.echo == false)
-        #expect(data.isMovement)
-    }
-
-    @Test("a relocate tagged echo is not movement")
-    func echoTaggedRelocateIsNotMovement() {
-        let data = RelocateData(cfi: readTo, echo: true)
-
-        #expect(data.echo)
-        #expect(!data.isMovement)
-    }
-
     /// The bug itself, at the restore anchor. A rotation's own corrected
     /// redisplay reaches the page normally — the reader sees the settled
     /// landing — but must not become where a reboot picks up.

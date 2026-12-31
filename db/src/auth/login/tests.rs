@@ -214,3 +214,191 @@ async fn login_disclosure_cap_holds_under_concurrent_attempts() {
     }
     assert_eq!(disclosed as i64, LOCKOUT_DISCLOSURE_ATTEMPTS);
 }
+
+async fn lock_state(p: &SqlitePool, user_id: i64) -> (i64, Option<i64>) {
+    sqlx::query_as("SELECT failed_login_count, locked_until FROM users WHERE id = ?")
+        .bind(user_id)
+        .fetch_one(p)
+        .await
+        .unwrap()
+}
+
+#[tokio::test]
+async fn confirm_password_accepts_the_correct_password() {
+    let p = pool().await;
+    let u = create_user(&p, "alice", "hunter2-real-long").await.unwrap();
+    let _ = confirm_password(&p, u.id, "wrong!").await;
+    let _ = confirm_password(&p, u.id, "wrong!").await;
+
+    confirm_password(&p, u.id, "hunter2-real-long")
+        .await
+        .unwrap();
+
+    assert_eq!(lock_state(&p, u.id).await, (0, None));
+}
+
+#[tokio::test]
+async fn confirm_password_returns_user_not_found_for_a_missing_row() {
+    let p = pool().await;
+
+    let err = confirm_password(&p, 9999, "hunter2-real-long")
+        .await
+        .unwrap_err();
+
+    assert!(matches!(err, AuthError::UserNotFound), "got {err:?}");
+}
+
+#[tokio::test]
+async fn confirm_password_counts_a_wrong_password_toward_the_lockout() {
+    let p = pool().await;
+    let u = create_user(&p, "alice", "hunter2-real-long").await.unwrap();
+
+    let err = confirm_password(&p, u.id, "not-the-password")
+        .await
+        .unwrap_err();
+
+    assert!(matches!(err, AuthError::InvalidCredentials), "got {err:?}");
+    assert_eq!(lock_state(&p, u.id).await, (1, None));
+}
+
+#[tokio::test]
+async fn confirm_password_locks_after_the_threshold() {
+    let p = pool().await;
+    let u = create_user(&p, "alice", "hunter2-real-long").await.unwrap();
+    for _ in 0..LOCKOUT_MIN_AFTER {
+        let _ = confirm_password(&p, u.id, "not-the-password").await;
+    }
+
+    let err = verify_login(&p, "alice", "hunter2-real-long")
+        .await
+        .unwrap_err();
+
+    assert!(
+        matches!(err, AuthError::AccountLocked { .. }),
+        "got {err:?}"
+    );
+}
+
+/// Unlike `verify_login`, a signed-in caller is told about the lock whatever
+/// they type, and typing never counts: the window is fixed and disclosed.
+#[tokio::test]
+async fn confirm_password_returns_locked_without_checking_password_while_locked() {
+    let p = pool().await;
+    let u = create_user(&p, "alice", "hunter2-real-long").await.unwrap();
+    let until = lock_account(&p, u.id).await;
+
+    for password in ["hunter2-real-long", "not-the-password"] {
+        let err = confirm_password(&p, u.id, password).await.unwrap_err();
+        assert!(
+            matches!(err, AuthError::AccountLocked { until_unix } if until_unix == until),
+            "got {err:?} for {password}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn confirm_password_does_not_move_the_lock_window() {
+    let p = pool().await;
+    let u = create_user(&p, "alice", "hunter2-real-long").await.unwrap();
+    let until = lock_account(&p, u.id).await;
+
+    for password in ["not-the-password", "hunter2-real-long", "not-the-password"] {
+        let _ = confirm_password(&p, u.id, password).await;
+    }
+
+    assert_eq!(lock_state(&p, u.id).await, (LOCKOUT_MIN_AFTER, Some(until)));
+}
+
+#[tokio::test]
+async fn confirm_password_counts_from_zero_once_the_lock_has_elapsed() {
+    let p = pool().await;
+    let u = create_user(&p, "alice", "hunter2-real-long").await.unwrap();
+    for _ in 0..LOCKOUT_MIN_AFTER {
+        let _ = confirm_password(&p, u.id, "not-the-password").await;
+    }
+    sqlx::query("UPDATE users SET locked_until = 1 WHERE id = ?")
+        .bind(u.id)
+        .execute(&p)
+        .await
+        .unwrap();
+
+    let err = confirm_password(&p, u.id, "still-wrong").await.unwrap_err();
+
+    assert!(matches!(err, AuthError::InvalidCredentials), "got {err:?}");
+    assert_eq!(lock_state(&p, u.id).await, (1, None));
+}
+
+/// Eight wrong passwords at once, each past its read of the row before any of them writes:
+/// every one must still count, so the lock lands.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn confirm_password_counts_every_concurrent_wrong_password() {
+    let p = pool().await;
+    let u = create_user(&p, "alice", "hunter2-real-long").await.unwrap();
+
+    let attempts = LOCKOUT_MIN_AFTER + 3;
+    let handles: Vec<_> = (0..attempts)
+        .map(|_| {
+            let p = p.clone();
+            tokio::spawn(async move { confirm_password(&p, u.id, "not-the-password").await })
+        })
+        .collect();
+    for h in handles {
+        let _ = h.await.unwrap();
+    }
+
+    let (failed, locked) = lock_state(&p, u.id).await;
+    assert!(failed >= LOCKOUT_MIN_AFTER, "counted only {failed}");
+    assert!(locked.is_some(), "the lock never landed");
+}
+
+#[tokio::test]
+async fn confirm_password_propagates_db_error_when_pool_is_closed() {
+    let p = pool().await;
+    let u = create_user(&p, "alice", "hunter2-real-long").await.unwrap();
+    p.close().await;
+
+    let err = confirm_password(&p, u.id, "hunter2-real-long")
+        .await
+        .unwrap_err();
+
+    assert!(matches!(err, AuthError::Internal(_)), "got {err:?}");
+}
+
+#[tokio::test]
+async fn record_failed_attempt_keeps_a_live_lock_where_it_is() {
+    let p = pool().await;
+    let u = create_user(&p, "alice", "hunter2-real-long").await.unwrap();
+    let now = now_unix();
+    sqlx::query("UPDATE users SET failed_login_count = ?, locked_until = ? WHERE id = ?")
+        .bind(LOCKOUT_MIN_AFTER)
+        .bind(now + 600)
+        .bind(u.id)
+        .execute(&p)
+        .await
+        .unwrap();
+
+    record_failed_attempt(&p, u.id, now).await.unwrap();
+
+    assert_eq!(
+        lock_state(&p, u.id).await,
+        (LOCKOUT_MIN_AFTER + 1, Some(now + 600))
+    );
+}
+
+#[tokio::test]
+async fn record_failed_attempt_restarts_the_count_when_the_lock_ends_this_second() {
+    let p = pool().await;
+    let u = create_user(&p, "alice", "hunter2-real-long").await.unwrap();
+    let now = now_unix();
+    sqlx::query("UPDATE users SET failed_login_count = ?, locked_until = ? WHERE id = ?")
+        .bind(LOCKOUT_MIN_AFTER)
+        .bind(now)
+        .bind(u.id)
+        .execute(&p)
+        .await
+        .unwrap();
+
+    record_failed_attempt(&p, u.id, now).await.unwrap();
+
+    assert_eq!(lock_state(&p, u.id).await, (1, None));
+}

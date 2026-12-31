@@ -43,12 +43,17 @@ import com.omnibus.omnibus.ui.theme.OmnibusTheme
 import com.omnibus.omnibus.ui.theme.Spacing
 import kotlinx.coroutines.launch
 
-/** The Search tab's root. [resetKey] is the shell's re-selection count for the tab (C11); a change clears the query. */
+/**
+ * The Search tab's root. [resetKey] is the shell's re-selection count for the tab (C11); a change clears the query.
+ * [focusField] asks for the field to take focus, which Home's Search shortcut does, and [onFieldFocused] says it has.
+ */
 @Composable
 fun SearchScreen(
     resetKey: Int,
     onOpen: (SearchOpen) -> Unit,
     modifier: Modifier = Modifier,
+    focusField: Boolean = false,
+    onFieldFocused: () -> Unit = {},
     viewModel: SearchViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -61,6 +66,8 @@ fun SearchScreen(
         onNoticeShown = viewModel::noticeShown,
         onOpen = onOpen,
         modifier = modifier,
+        focusField = focusField,
+        onFieldFocused = onFieldFocused,
     )
 }
 
@@ -77,9 +84,12 @@ internal fun SearchScreenContent(
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
+    focusField: Boolean = false,
+    onFieldFocused: () -> Unit = {},
 ) {
     val palette = OmnibusTheme.palette
     val scope = rememberCoroutineScope()
+
     val keyboard = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
 
@@ -131,6 +141,8 @@ internal fun SearchScreenContent(
                     onValueChange = onQueryChange,
                     onClear = onClear,
                     modifier = Modifier.background(palette.bg0).padding(horizontal = Spacing.screen, vertical = Spacing.sm),
+                    focusNow = focusField,
+                    onFocused = onFieldFocused,
                 )
             }
             when (val body = uiState.body) {

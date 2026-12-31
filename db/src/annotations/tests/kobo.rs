@@ -305,6 +305,7 @@ async fn served_kobo_annotations_excludes_cfi_only_rows_and_other_users() {
         &pool,
         alice,
         &CreateHighlight {
+            audience: None,
             client_id: None,
             book_uuid: uuid.clone(),
             epub_cfi_range: "epubcfi(/6/4)".into(),

@@ -75,6 +75,10 @@ fn get_info_declares_tools_and_the_confirm_gated_write_surface() {
     assert!(instructions.contains("Read-only"));
     assert!(instructions.contains("confirm=true"));
     assert!(instructions.contains("preview_shelf_rule"));
+    assert!(instructions.contains("share_highlights"));
+    assert!(instructions.contains("write_shared_note"));
+    assert!(instructions.contains("remove_club_suggestion"));
+    assert!(instructions.contains("reading positions are never modified"));
     assert!(instructions.contains("confirm: true"));
     assert!(instructions.contains("propose_metadata_changes"));
     assert!(instructions.contains("merge_books"));
@@ -113,16 +117,13 @@ fn reading_stats_and_reading_sessions_advertise_an_optional_user_id() {
 }
 
 #[test]
-fn get_info_advertises_the_stoat_icon_as_a_png_data_uri() {
+fn get_info_advertises_the_stoat_icon_as_an_svg_data_uri() {
     let info = offline_server().get_info();
     let icons = info.server_info.icons.expect("serverInfo.icons declared");
     assert_eq!(icons.len(), 1);
-    assert!(icons[0].src.starts_with("data:image/png;base64,"));
-    assert_eq!(icons[0].mime_type.as_deref(), Some("image/png"));
-    assert_eq!(
-        icons[0].sizes.as_deref(),
-        Some(&["128x128".to_string()][..])
-    );
+    assert!(icons[0].src.starts_with("data:image/svg+xml;base64,"));
+    assert_eq!(icons[0].mime_type.as_deref(), Some("image/svg+xml"));
+    assert_eq!(icons[0].sizes.as_deref(), Some(&["any".to_string()][..]));
 }
 
 fn shelf_row(id: i64, kind: &str, name: &str) -> serde_json::Value {

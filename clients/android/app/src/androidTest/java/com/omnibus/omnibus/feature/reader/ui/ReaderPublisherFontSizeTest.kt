@@ -1,8 +1,5 @@
 package com.omnibus.omnibus.feature.reader.ui
 
-import android.view.View
-import android.view.ViewGroup
-import android.webkit.WebView
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -116,7 +113,7 @@ class ReaderPublisherFontSizeTest {
     }
 
     /** The first paragraph's computed font size in px. */
-    private fun paragraphSize(): Double = evaluate(
+    private fun paragraphSize(): Double = rule.evaluate(
         "String(parseFloat(getComputedStyle(document.querySelector('iframe').contentDocument.querySelector('body p')).fontSize))",
     ).trim('"').toDouble()
 
@@ -127,22 +124,6 @@ class ReaderPublisherFontSizeTest {
         } catch (e: Throwable) {
             throw AssertionError("$what was ${paragraphSize()}", e)
         }
-    }
-
-    private fun findWebView(view: View = rule.activity.window.decorView): WebView? {
-        if (view is WebView) return view
-        if (view is ViewGroup) {
-            for (i in 0 until view.childCount) findWebView(view.getChildAt(i))?.let { return it }
-        }
-        return null
-    }
-
-    private fun evaluate(script: String): String {
-        val result = arrayOfNulls<String>(1)
-        rule.runOnUiThread { findWebView()?.evaluateJavascript(script) { result[0] = it } }
-        val deadline = System.currentTimeMillis() + 10_000
-        while (result[0] == null && System.currentTimeMillis() < deadline) Thread.sleep(50)
-        return result[0].orEmpty()
     }
 
     private companion object {

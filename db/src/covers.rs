@@ -2,11 +2,14 @@
 //! `<OMNIBUS_COVERS_DIR>/<uuid>.<ext>` so a backup of the SQLite DB stays
 //! small and covers can be regenerated independently by reindexing.
 //! `books.has_cover` tracks whether a file should exist; a missing file on
-//! disk is treated as "no cover" (404), not an error.
+//! disk is treated as "no cover" (404), not an error. `refresh_accent` keeps
+//! `books.accent_color` in step with whichever cover a book shows, and
+//! `backfill_accents` heals books whose color is missing or follows another cover.
 
 use std::collections::HashMap;
 use std::path::PathBuf;
 
+use anyhow::Context;
 use sqlx::SqlitePool;
 
 /// Errors returned by the on-disk cover read path. The only failure that
@@ -395,6 +398,54 @@ pub async fn get_cover(
         }
     };
     Ok(result)
+}
+
+/// Recompute `books.accent_color` from the cover the book shows now (NULL when it
+/// has none, or none with color). Reads the bytes through [`get_cover`] so the color
+/// can't disagree with the served cover; leaves `last_modified` alone.
+pub async fn refresh_accent(pool: &SqlitePool, book_id: i64) -> Result<(), CoversError> {
+    let cover = get_cover(pool, book_id).await?;
+    let extracted = tokio::task::spawn_blocking(move || {
+        cover.and_then(|(_, bytes)| crate::ebook::extract_accent(&bytes))
+    })
+    .await;
+    // A panic in the decoder must not wipe a good color, so leave the column as it was.
+    let accent = match extracted {
+        Ok(accent) => accent,
+        Err(join_err) => {
+            tracing::warn!(book_id, error = %join_err, "accent extraction task failed");
+            return Ok(());
+        }
+    };
+    sqlx::query("UPDATE books SET accent_color = ? WHERE id = ?")
+        .bind(crate::helpers::sanitize_accent_color(accent.as_deref()))
+        .bind(book_id)
+        .execute(pool)
+        .await?;
+    Ok(())
+}
+
+/// Give every book that shows a cover but has no color one from that cover, and recompute
+/// the color of every book under an uploaded cover (an upload made before colors followed
+/// it left the scanned cover's). Library-wide rather than per scan root: fileless books sit
+/// under a pseudo-root no scan matches.
+pub(crate) async fn backfill_accents(pool: &SqlitePool) -> anyhow::Result<()> {
+    let book_ids: Vec<i64> = sqlx::query_scalar(
+        "SELECT b.id FROM books b
+           LEFT JOIN metadata_overrides mo ON mo.book_uuid = b.uuid
+          WHERE COALESCE(mo.has_cover_override, 0) = 1
+             OR (b.accent_color IS NULL AND b.has_cover = 1)
+          ORDER BY b.id",
+    )
+    .fetch_all(pool)
+    .await
+    .context("list books missing an accent color")?;
+    for book_id in book_ids {
+        if let Err(e) = refresh_accent(pool, book_id).await {
+            tracing::warn!(book_id, error = %e, "accent backfill: refresh failed; skipping");
+        }
+    }
+    Ok(())
 }
 
 /// Return `books.last_modified` (INTEGER unix-seconds since migration 0038) for

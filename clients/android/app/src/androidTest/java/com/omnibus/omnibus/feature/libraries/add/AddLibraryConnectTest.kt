@@ -54,7 +54,7 @@ class AddLibraryConnectTest {
     )
 
     @Test
-    fun issue371_tc18_theCloseButtonIsLabelledAndTappable() {
+    fun issue371_tc18_theCloseButtonIsLabelledTappableAndAboveTheAddressField() {
         var closes = 0
         rule.setContent {
             OmnibusTheme {
@@ -70,6 +70,9 @@ class AddLibraryConnectTest {
             }
         }
 
+        val closeTop = rule.onNodeWithTag(ServerConfigurationTestTags.CLOSE).getUnclippedBoundsInRoot().top
+        val fieldTop = rule.onNodeWithTag(addressField).getUnclippedBoundsInRoot().top
+        assertTrue("the close button is above the address field", closeTop < fieldTop)
         rule.onNodeWithTag(ServerConfigurationTestTags.CLOSE)
             .assertContentDescriptionEquals("Close")
             .assertWidthIsAtLeast(48.dp)
@@ -77,26 +80,6 @@ class AddLibraryConnectTest {
             .performClick()
 
         assertEquals("the close button is tapped once", 1, closes)
-    }
-
-    @Test
-    fun issue371_tc18_theCloseButtonSitsAboveTheAddressField() {
-        rule.setContent {
-            OmnibusTheme {
-                Surface {
-                    ServerConfigurationContent(
-                        modifier = Modifier,
-                        uiState = ServerConfigUIState(),
-                        isAdding = true,
-                        onConfigSubmitted = {},
-                    )
-                }
-            }
-        }
-
-        val closeTop = rule.onNodeWithTag(ServerConfigurationTestTags.CLOSE).getUnclippedBoundsInRoot().top
-        val fieldTop = rule.onNodeWithTag(addressField).getUnclippedBoundsInRoot().top
-        assertTrue("the close button is above the address field", closeTop < fieldTop)
     }
 
     @Test

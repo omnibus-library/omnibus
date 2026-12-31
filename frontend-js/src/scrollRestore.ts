@@ -134,6 +134,19 @@ export function useScrollRestore(ready: boolean, path: string) {
   }, [ready, path]);
 }
 
+/** For a view that changes in place, such as a tab, under the `path` of a `useScrollRestore` called first: on each change after the first, leaves the window where it is and records under the new `path` from there. */
+export function useScrollKeepOnChange(path: string) {
+  const last = useRef(path);
+  useLayoutEffect(() => {
+    if (last.current === path) return;
+    last.current = path;
+    recordPath = path;
+    armedLocation = window.location.pathname;
+    // A view left without scrolling comes back where it was shown, not wherever the next page left the window.
+    positions.set(path, window.scrollY);
+  }, [path]);
+}
+
 /** For a layout that stays mounted while the route changes under it: on each change of `path` after the first, restores its saved offset, or goes to the top if it has none. */
 export function useScrollRestoreOnChange(path: string) {
   const last = useRef(path);

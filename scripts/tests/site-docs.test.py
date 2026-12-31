@@ -40,7 +40,7 @@ def make_site(root: Path) -> Path:
     (site / "src" / "assets" / "fonts").mkdir(parents=True)
     (site / "docs-nav.json").write_text(json.dumps(NAV))
     (site / "src" / "index.html").write_text('<main id="journey"><a href="docs/">Docs</a></main>')
-    (site / "src" / "assets" / "omnibus-stoat.png").write_bytes(b"")
+    (site / "src" / "assets" / "omnibus-stoat.svg").write_bytes(b"")
     (site / "src" / "assets" / "fonts" / "InstrumentSans-Regular.woff2").write_bytes(b"")
     (site / "src" / "docs" / "docs.css").write_text("")
     (site / "src" / "docs" / "docs.js").write_text("")
@@ -112,7 +112,7 @@ class ChromeDepthTests(unittest.TestCase):
     def test_chrome_prefixes_every_link_for_a_page_at_the_site_root(self):
         head = site_docs.render_head("Specs · Omnibus specs", root="", docs="docs/")
         header = site_docs.render_header(root="", docs="docs/", section=("Specs", "specs/"))
-        for want in ('href="assets/omnibus-stoat.png"', 'href="docs/docs.css"', "<title>Specs · Omnibus specs</title>"):
+        for want in ('href="assets/omnibus-stoat.svg"', 'href="docs/docs.css"', "<title>Specs · Omnibus specs</title>"):
             self.assertIn(want, head)
         for want in ('href="index.html"', 'href="index.html#journey"', '<a class="brand-docs" href="specs/">Specs</a>',
                      'href="docs/install.html"'):

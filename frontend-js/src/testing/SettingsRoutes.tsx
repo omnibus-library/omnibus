@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { createMemoryRouter, RouterProvider, useLocation } from "react-router";
+import { createMemoryRouter, useLocation } from "react-router";
+import { RouterProvider } from "react-router/dom";
 import { expect, waitFor } from "storybook/test";
 import { Settings } from "../pages/Settings/Settings";
 

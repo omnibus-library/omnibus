@@ -4,8 +4,9 @@
 //! effective tag/genre/author/series membership, owner-scoped rating/status,
 //! date windows — are documented on each condition helper.
 
-use omnibus_shared::{MatchMode, ReadStatus, RuleField, RuleOp, ShelfRule};
+use omnibus_shared::{MatchMode, ReadingStatus, RuleField, RuleOp, ShelfRule};
 
+use crate::helpers::like_escape;
 // The membership fragments expand the precedence and presence macros at this
 // site, so those must be in scope here too.
 use crate::metadata_overrides::sql::{
@@ -112,29 +113,30 @@ fn condition_sql(rule: &ShelfRule, owner_id: i64) -> Result<(String, Vec<Bind>),
             ))
         }
         RuleField::DateAdded | RuleField::DateUpdated => date_condition(rule, v),
-        RuleField::Status => status_condition(v, owner_id),
+        RuleField::Status => status_condition(v, rule.op, owner_id),
     }
 }
 
-/// Read-state condition over the owner's `book_read_status` rows. `unread`
-/// matches both an explicit `unread` row and the absence of any row (the
-/// convention everywhere read state is consumed), so it is a `NOT EXISTS` over
-/// the two "touched" states; `reading` / `finished` are a plain `EXISTS` on the
-/// matching status. Only the `is` op reaches here (the field accepts no other).
-fn status_condition(v: &str, owner_id: i64) -> Result<(String, Vec<Bind>), ShelfError> {
-    let status = ReadStatus::from_str(v.trim())
-        .ok_or_else(|| ShelfError::InvalidRule(format!("unknown read status {v:?}")))?;
-    let sql = match status {
-        ReadStatus::Unread => "NOT EXISTS (SELECT 1 FROM book_read_status rs \
-             WHERE rs.book_uuid = b.uuid AND rs.user_id = ? \
-               AND rs.status IN ('reading', 'finished'))"
-            .to_string(),
-        ReadStatus::Reading | ReadStatus::Finished => format!(
-            "EXISTS (SELECT 1 FROM book_read_status rs \
-             WHERE rs.book_uuid = b.uuid AND rs.user_id = ? AND rs.status = '{}')",
-            status.as_str()
-        ),
+/// Reading-status condition over the owner's `book_read_status` rows. `unread`
+/// matches an explicit `unread` row or no row at all (the convention everywhere
+/// status is read), so it is a `NOT EXISTS` over every other stored status, Want
+/// to read and DNF included; any other status is a plain `EXISTS`. `is_not` is
+/// the negation of each, so `is not finished` keeps untouched and Rereading books.
+fn status_condition(v: &str, op: RuleOp, owner_id: i64) -> Result<(String, Vec<Bind>), ShelfError> {
+    let status = ReadingStatus::from_str(v.trim())
+        .ok_or_else(|| ShelfError::InvalidRule(format!("unknown reading status {v:?}")))?;
+    let (has_row, cmp) = match status {
+        ReadingStatus::Unread => (false, "<> 'unread'".to_string()),
+        other => (true, format!("= '{}'", other.as_str())),
     };
+    let exists = match (has_row, op == RuleOp::IsNot) {
+        (true, false) | (false, true) => "EXISTS",
+        (true, true) | (false, false) => "NOT EXISTS",
+    };
+    let sql = format!(
+        "{exists} (SELECT 1 FROM book_read_status rs \
+         WHERE rs.book_uuid = b.uuid AND rs.user_id = ? AND rs.status {cmp})"
+    );
     Ok((sql, vec![Bind::Int(owner_id)]))
 }
 
@@ -257,19 +259,6 @@ fn text_condition(rule: &ShelfRule) -> Result<(String, Vec<Bind>), ShelfError> {
     let not = if negate { "NOT " } else { "" };
     // Uncorrelated, so a membership union is built once per query, not per book.
     Ok((format!("b.id {not}IN ({members}{cmp})"), vec![bind]))
-}
-
-/// Escape `LIKE` metacharacters (`\`, `%`, `_`) so user text matches literally.
-/// Pairs with the `ESCAPE '\'` clause in [`text_condition`].
-fn like_escape(v: &str) -> String {
-    let mut out = String::with_capacity(v.len());
-    for c in v.chars() {
-        if matches!(c, '\\' | '%' | '_') {
-            out.push('\\');
-        }
-        out.push(c);
-    }
-    out
 }
 
 fn parse_id(v: &str) -> Result<i64, ShelfError> {
@@ -446,7 +435,7 @@ mod rule_tests {
     }
 
     #[test]
-    fn status_unread_negates_the_touched_states() {
+    fn status_unread_negates_every_other_stored_status() {
         let p = membership_predicate(
             &[rule(RuleField::Status, RuleOp::Is, "unread")],
             MatchMode::Any,
@@ -454,11 +443,34 @@ mod rule_tests {
         )
         .unwrap();
         assert!(p.sql.contains("NOT EXISTS"), "sql was {}", p.sql);
+        assert!(p.sql.contains("rs.status <> 'unread'"), "sql was {}", p.sql);
+    }
+
+    #[test]
+    fn status_is_not_negates_the_is_predicate() {
+        let not_finished = membership_predicate(
+            &[rule(RuleField::Status, RuleOp::IsNot, "finished")],
+            MatchMode::Any,
+            1,
+        )
+        .unwrap();
         assert!(
-            p.sql.contains("('reading', 'finished')"),
+            not_finished.sql.starts_with("(NOT EXISTS"),
             "sql was {}",
-            p.sql
+            not_finished.sql
         );
+        let not_unread = membership_predicate(
+            &[rule(RuleField::Status, RuleOp::IsNot, "unread")],
+            MatchMode::Any,
+            1,
+        )
+        .unwrap();
+        assert!(
+            not_unread.sql.starts_with("(EXISTS"),
+            "sql was {}",
+            not_unread.sql
+        );
+        assert!(not_unread.sql.contains("rs.status <> 'unread'"));
     }
 
     #[test]

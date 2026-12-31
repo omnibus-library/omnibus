@@ -3,9 +3,6 @@ package com.omnibus.omnibus.feature.reader.ui.curl
 import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
-import android.view.View
-import android.view.ViewGroup
-import android.webkit.WebView
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -25,6 +22,9 @@ import com.omnibus.omnibus.feature.reader.ui.ReaderEvent
 import com.omnibus.omnibus.feature.reader.ui.ReaderLoadStatus
 import com.omnibus.omnibus.feature.reader.ui.ReaderWebView
 import com.omnibus.omnibus.feature.reader.ui.TestEpub
+import com.omnibus.omnibus.feature.reader.ui.awaitPageDrawn
+import com.omnibus.omnibus.feature.reader.ui.evaluate
+import com.omnibus.omnibus.feature.reader.ui.findWebView
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
 import java.io.ByteArrayInputStream
 import kotlinx.coroutines.Dispatchers
@@ -56,10 +56,13 @@ class PageCurlTest {
         showReader(controller, reducedMotion = false)
         awaitReady(controller)
         rule.waitUntil(timeoutMillis = 30_000) { curlReady() }
-        val before = movements().size
+        awaitMovementCount(1)
+        val from = movements().lastOrNull()
 
-        repeatGesture(gesture = { tap(0.95f) }) { movements().size > before }
+        rule.awaitPageDrawn()
+        tap(0.95f)
 
+        rule.waitUntil("the tap turns the page", 15_000) { movedFrom(from) }
         rule.waitUntil(timeoutMillis = 15_000) { !coverShown() }
         assertEquals("the tap should play exactly one curl", 1, curlsPlayed())
     }
@@ -70,10 +73,12 @@ class PageCurlTest {
         showReader(controller, reducedMotion = true)
         awaitReady(controller)
         awaitMovementCount(1)
-        val before = movements().size
+        val from = movements().lastOrNull()
 
-        repeatGesture(gesture = { tap(0.95f) }) { movements().size > before }
+        rule.awaitPageDrawn()
+        tap(0.95f)
 
+        rule.waitUntil("the tap turns the page", 15_000) { movedFrom(from) }
         assertFalse("reduced motion should never show a cover", coverEverShown())
         assertEquals("reduced motion should never play a curl", 0, curlsPlayed())
     }
@@ -84,11 +89,13 @@ class PageCurlTest {
         showReader(controller, reducedMotion = false)
         awaitReady(controller)
         rule.waitUntil(timeoutMillis = 30_000) { curlReady() }
-        val before = movements().size
+        awaitMovementCount(1)
+        val from = movements().lastOrNull()
 
-        repeatGesture(gesture = { drag(from = 0.9f to 0.5f, to = 0.2f to 0.5f, steps = 10, stepMs = 15L) }) {
-            movements().size > before
-        }
+        rule.awaitPageDrawn()
+        drag(from = 0.9f to 0.5f, to = 0.2f to 0.5f, steps = 10, stepMs = 15L)
+
+        rule.waitUntil("the swipe turns the page", 15_000) { movedFrom(from) }
 
         rule.waitUntil(timeoutMillis = 15_000) { !coverShown() }
         assertEquals("the swipe should play exactly one curl", 1, curlsPlayed())
@@ -102,9 +109,10 @@ class PageCurlTest {
         rule.waitUntil(timeoutMillis = 30_000) { curlReady() }
         val before = movements().size
 
-        repeatGesture(gesture = { drag(from = 0.9f to 0.5f, to = 0.7f to 0.5f, steps = 20, stepMs = 40L) }) {
-            curlsPlayed() > 0
-        }
+        rule.awaitPageDrawn()
+        drag(from = 0.9f to 0.5f, to = 0.7f to 0.5f, steps = 20, stepMs = 40L)
+
+        rule.waitUntil("the swipe curls the page", 15_000) { curlsPlayed() > 0 }
 
         rule.waitUntil(timeoutMillis = 15_000) { !coverShown() }
         assertEquals("the swipe should have followed the finger", 1, curlsPlayed())
@@ -120,10 +128,8 @@ class PageCurlTest {
         val (pressX, pressY) = glyphOnScreen()
         val before = movements().size
 
-        val longPressDrag = {
-            drag(from = pressX to pressY, to = pressX * 0.5f to pressY, steps = 10, stepMs = 15L, holdMs = 800L)
-        }
-        repeatGesture(gesture = longPressDrag) { selections() > 0 }
+        rule.awaitPageDrawn()
+        drag(from = pressX to pressY, to = pressX * 0.5f to pressY, steps = 10, stepMs = 15L) { selections() > 0 }
 
         assertEquals("a long press should not start a curl", 0, curlsPlayed())
         assertEquals("a long press should not turn the page", before, movements().size)
@@ -166,30 +172,29 @@ class PageCurlTest {
             .mapNotNull { it.cfi }
     }
 
+    /**
+     * Whether the reader has moved off [from], the page it showed. A movement to the same place doesn't count: a turn
+     * can be reported twice, and a late second report of an earlier one would otherwise pass for a new turn.
+     */
+    private fun movedFrom(from: String?): Boolean = movements().lastOrNull().let { it != null && it != from }
+
     private fun awaitMovementCount(count: Int) {
         rule.waitUntil(timeoutMillis = 15_000) { movements().size >= count }
     }
 
     /**
-     * Performs [gesture] until [reacted]. The first touch after a boot can land while the glue is still settling, and
-     * the page reports no signal to wait for, so a touch that gets no reaction is sent again, with a bound.
-     */
-    private fun repeatGesture(gesture: () -> Unit, reacted: () -> Boolean) {
-        repeat(4) {
-            gesture()
-            val deadline = System.currentTimeMillis() + 5_000
-            while (!reacted() && System.currentTimeMillis() < deadline) Thread.sleep(100)
-            if (reacted()) return
-        }
-        error("no reaction among " + synchronized(messages) { messages.map { it.javaClass.simpleName } })
-    }
-
-    /**
      * Drags the frame from [from] to [to] (fractions of its size) in [steps] moves, one [stepMs] apart on the event
-     * clock, after holding the finger down for [holdMs] of real time. The hold is real so the page's own long-press
-     * timer sees it; the frame decides on event times.
+     * clock. With [holdUntil], the finger first stays down until it holds: a long press is the page's own timer
+     * firing, so the press lasts until the page reports it rather than for a guessed time. The frame decides on
+     * event times, which count the hold.
      */
-    private fun drag(from: Pair<Float, Float>, to: Pair<Float, Float>, steps: Int, stepMs: Long, holdMs: Long = 0L) {
+    private fun drag(
+        from: Pair<Float, Float>,
+        to: Pair<Float, Float>,
+        steps: Int,
+        stepMs: Long,
+        holdUntil: (() -> Boolean)? = null,
+    ) {
         val (width, height) = frameSize()
         fun pointAt(fraction: Float): Pair<Float, Float> {
             val x = from.first + (to.first - from.first) * fraction
@@ -199,7 +204,12 @@ class PageCurlTest {
         val downTime = SystemClock.uptimeMillis()
         val (startX, startY) = pointAt(0f)
         dispatch(MotionEvent.ACTION_DOWN, downTime, downTime, startX, startY)
-        if (holdMs > 0) Thread.sleep(holdMs)
+        val holdMs = if (holdUntil == null) {
+            0L
+        } else {
+            rule.waitUntil("the press is held", 15_000, holdUntil)
+            SystemClock.uptimeMillis() - downTime
+        }
         for (step in 1..steps) {
             val (x, y) = pointAt(step.toFloat() / steps)
             dispatch(MotionEvent.ACTION_MOVE, downTime, downTime + holdMs + step * stepMs, x, y)
@@ -262,15 +272,15 @@ class PageCurlTest {
         return played
     }
 
-    /** The frame around the reader's WebView, which holds the curl. */
-    private fun frame(): PageTurnFrame = findWebView()!!.parent as PageTurnFrame
+    /** The frame around the reader's WebView, which holds the curl. Call it on the main thread. */
+    private fun frame(): PageTurnFrame = rule.activity.window.decorView.findWebView()!!.parent as PageTurnFrame
 
     /**
      * The centre of the first glyph on screen, as fractions of the page. A long press selects only on text, so the
      * point comes from the page's own layout rather than a guessed position.
      */
     private fun glyphOnScreen(): Pair<Float, Float> {
-        val raw = evaluate(
+        val raw = rule.evaluate(
             """
             (function () {
               var w = window.innerWidth, h = window.innerHeight;
@@ -301,22 +311,6 @@ class PageCurlTest {
         return x.toFloat() to y.toFloat()
     }
 
-    /** Runs [script] in the reader page and returns its JSON answer. */
-    private fun evaluate(script: String): String {
-        val result = arrayOfNulls<String>(1)
-        rule.runOnUiThread { findWebView()?.evaluateJavascript(script) { result[0] = it } }
-        val deadline = System.currentTimeMillis() + 10_000
-        while (result[0] == null && System.currentTimeMillis() < deadline) Thread.sleep(50)
-        return result[0] ?: error("the page did not answer the script")
-    }
-
-    private fun findWebView(view: View = rule.activity.window.decorView): WebView? {
-        if (view is WebView) return view
-        if (view is ViewGroup) {
-            for (i in 0 until view.childCount) findWebView(view.getChildAt(i))?.let { return it }
-        }
-        return null
-    }
 
     private companion object {
         const val READER = "reader"

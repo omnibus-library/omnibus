@@ -109,15 +109,20 @@ enum BookRequestFlow {
         }
     }
 
+    /// A choose-state request's heading for a reader who can't pick versions.
+    static let adminWaitHeading = "Waiting for an admin"
+
     /// Looking, Choose a version, On its way, Ready; nil for a stuck or cancelled request, which says so in words.
-    static func steps(_ request: BookRequest) -> [Step]? {
+    /// A reader who can't pick versions sees Admin review for the pick, and no count of what the search found.
+    static func steps(_ request: BookRequest, canChoose: Bool) -> [Step]? {
         guard request.state != .stuck, request.state != .cancelled else { return nil }
         let at = stepIndex(request.state)
         func status(_ step: Int) -> Step.Status { step < at ? .done : step == at ? .current : .todo }
-        let found = request.versions.count
+        let found = canChoose ? request.versions.count : 0
+        let pick = !canChoose ? "Admin review" : at > 1 ? "Chose a version" : "Choose a version"
         return [
             Step(label: at > 0 && found > 0 ? "Looking \u{b7} \(found) found" : "Looking", status: status(0)),
-            Step(label: at > 1 ? "Chose a version" : "Choose a version", status: status(1)),
+            Step(label: pick, status: status(1)),
             Step(label: "On its way", status: status(2)),
             Step(label: "Ready", status: status(3)),
         ]
@@ -272,9 +277,9 @@ enum BookRequestFlow {
         return .seconds(max(0, Double(cancelAt) - now.timeIntervalSince1970 - 1.5))
     }
 
-    /// Whether Cancel is offered: any request still going, until its download is complete.
+    /// Whether Cancel is offered: any request still going or stuck, until its download is complete.
     static func isCancellable(_ request: BookRequest) -> Bool {
-        request.state == .onItsWay ? isDownloading(request) : isLive(request.state)
+        request.state == .onItsWay ? isDownloading(request) : isLive(request.state) || request.state == .stuck
     }
 
     /// Whether the viewer may cancel `request`: anyone who can pick versions, or the reader who made it.

@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import brandMark from "../../assets/omnibus-stoat.png";
+import brandMark from "../../assets/omnibus-stoat.svg";
 import "./AuthShell.css";
 
 const SPINES = [
@@ -91,16 +91,25 @@ type AuthShellProps = {
   kicker: string;
   title: ReactNode;
   lede: string;
+  /** A banner above the heading, for something that happened before the reader arrived. */
+  notice?: ReactNode;
   children: ReactNode;
 };
 
 /** The signed-out frame: the shelf art beside a form column. */
-export function AuthShell({ kicker, title, lede, children }: AuthShellProps) {
+export function AuthShell({
+  kicker,
+  title,
+  lede,
+  notice,
+  children,
+}: AuthShellProps) {
   return (
     <div className="auth-shell-grid">
       <ShelfArt />
       <section className="auth-shell-form">
         <div className="auth-shell-form-inner">
+          {notice && <div className="auth-shell-notice">{notice}</div>}
           <div className="auth-shell-kicker">{kicker}</div>
           <h2 className="auth-shell-title">{title}</h2>
           <p className="auth-shell-lede">{lede}</p>

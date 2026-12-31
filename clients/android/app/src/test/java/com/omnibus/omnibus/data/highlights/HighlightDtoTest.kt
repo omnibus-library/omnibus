@@ -32,6 +32,8 @@ class HighlightDtoTest : DescribeSpec({
                 format = "epub",
                 createdAtMillis = 3_000_000_000_000L,
                 fraction = 0.125f,
+                spineIndex = 2,
+                chapterTitle = "One",
             )
         }
 
@@ -39,11 +41,36 @@ class HighlightDtoTest : DescribeSpec({
             it("TC-5: takes the defaults") {
                 val json = """
                     {"id":1,"text":null,"note":null,"color":null,"epub_cfi_range":null,"created_at":null,
-                     "percent_through_book":null,"extra":{}}
+                     "percent_through_book":null,"spine_index":null,"chapter_title":null,"extra":{}}
                 """.trimIndent()
 
                 HighlightsJson.decodeFromString<HighlightDto>(json).toDomain() shouldBe
                     Highlight(1, null, null, HighlightColor.Amber, null, null, null, null)
+            }
+        }
+    }
+
+    describe("the highlight's chapter") {
+
+        it("reads the spine index") {
+            val json = """{"id":1,"spine_index":7,"chapter_title":"Ash"}"""
+
+            HighlightsJson.decodeFromString<HighlightDto>(json).toDomain().spineIndex shouldBe 7
+        }
+
+        it("reads the chapter title") {
+            val json = """{"id":1,"spine_index":7,"chapter_title":"Ash"}"""
+
+            HighlightsJson.decodeFromString<HighlightDto>(json).toDomain().chapterTitle shouldBe "Ash"
+        }
+
+        context("when the server sends neither field") {
+            it("leaves the spine index unknown") {
+                HighlightsJson.decodeFromString<HighlightDto>("""{"id":1}""").toDomain().spineIndex shouldBe null
+            }
+
+            it("leaves the chapter title unknown") {
+                HighlightsJson.decodeFromString<HighlightDto>("""{"id":1}""").toDomain().chapterTitle shouldBe null
             }
         }
     }

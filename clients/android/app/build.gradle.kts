@@ -12,7 +12,7 @@ plugins {
 
 // The app version. release-please rewrites the version on this line in each release PR
 // (see the Releases section of the repo README); do not edit it by hand.
-val appVersionName = "0.1.20" // x-release-please-version
+val appVersionName = "0.1.23" // x-release-please-version
 
 // versionCode = major * 10000 + minor * 100 + patch, so it grows with every release.
 // minor and patch must stay below 100 or two versions would share a code.
@@ -186,6 +186,7 @@ dependencies {
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(libs.androidx.junit)
+    androidTestImplementation(libs.androidx.lifecycle.runtime.testing)
     androidTestImplementation(libs.androidx.room.testing)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     debugImplementation(libs.androidx.compose.ui.tooling)

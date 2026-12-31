@@ -8,7 +8,7 @@ import kotlinx.coroutines.flow.onStart
 
 /**
  * In-memory [BookProgressRepository] for the ViewModel tests. Progress is live: set [progressFor] to emit, and each
- * collection is recorded. Chapters and sessions answer from scripted queues, and never answer when those are empty.
+ * collection is recorded. Chapters, chapter lists and sessions answer from scripted queues, and never answer when those are empty.
  */
 class TestBookProgressRepository : BookProgressRepository {
 
@@ -27,6 +27,12 @@ class TestBookProgressRepository : BookProgressRepository {
     /** The uuid of every [getChapters] call, in call order. */
     val chaptersCalls = mutableListOf<String>()
 
+    /** The next [getChapterList] answers. */
+    val chapterListResults = ArrayDeque<BookChapterListResult>()
+
+    /** The uuid of every [getChapterList] call, in call order. */
+    val chapterListCalls = mutableListOf<String>()
+
     /** The next [getSessions] answers. */
     val sessionsResults = ArrayDeque<ReadingSessionsResult>()
 
@@ -39,6 +45,11 @@ class TestBookProgressRepository : BookProgressRepository {
     override suspend fun getChapters(bookUuid: String): BookChaptersResult {
         chaptersCalls += bookUuid
         return chaptersResults.removeFirstOrNull() ?: awaitCancellation()
+    }
+
+    override suspend fun getChapterList(bookUuid: String): BookChapterListResult {
+        chapterListCalls += bookUuid
+        return chapterListResults.removeFirstOrNull() ?: awaitCancellation()
     }
 
     override suspend fun getSessions(bookUuid: String): ReadingSessionsResult {

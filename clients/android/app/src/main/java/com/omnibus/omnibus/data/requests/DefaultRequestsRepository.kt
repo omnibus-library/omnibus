@@ -9,6 +9,7 @@ import com.omnibus.omnibus.data.network.OmnibusHttpClient
 import com.omnibus.omnibus.data.requests.remote.BookRequestDto
 import com.omnibus.omnibus.data.requests.remote.ChooseVersionDto
 import com.omnibus.omnibus.data.requests.remote.RequestListingDto
+import com.omnibus.omnibus.data.requests.remote.RequestSummaryDto
 import com.omnibus.omnibus.data.requests.remote.RequestsJson
 import com.omnibus.omnibus.data.requests.remote.ResolveMetaRequestDto
 import com.omnibus.omnibus.data.requests.remote.ScanSearchRequestDto
@@ -49,6 +50,11 @@ class DefaultRequestsRepository @Inject constructor(
 
     override suspend fun bookList(uuid: String): RequestsResult<List<RequestListing>> =
         call("GET", BOOKS_PATH, listOf(uuid, REQUESTS), decode = ::decodeListings)
+
+    override suspend fun summary(scope: RequestScope): RequestsResult<RequestSummary> =
+        call("GET", REQUESTS_PATH, listOf(SUMMARY), query = mapOf("scope" to scope.wire)) { body ->
+            RequestsJson.decodeFromString<RequestSummaryDto>(body).toDomain()
+        }
 
     override suspend fun request(id: Long): RequestsResult<BookRequest> =
         call("GET", REQUESTS_PATH, listOf(id.toString()), decode = ::decodeRequest)
@@ -221,6 +227,7 @@ class DefaultRequestsRepository @Inject constructor(
         const val RESOLVE_META_PATH = "api/scan/resolve-meta"
 
         const val REQUESTS = "requests"
+        const val SUMMARY = "summary"
         const val CHOOSE = "choose"
         const val SWAP = "swap"
         const val RETRY = "retry"

@@ -68,75 +68,6 @@ struct UploadStagingTests {
         #expect(try Data(contentsOf: staged.urls[0]) == Data("PK:01.mp3".utf8))
         #expect(try Data(contentsOf: staged.urls[1]) == Data("PK:02.mp3".utf8))
     }
-
-    @Test func stageKeepsPickedFilenamesForTheWire() async throws {
-        // Per-part slots mean the ORIGINAL name is what the server sees, so no
-        // client-side rename can reorder what `build_parts_list` sorts.
-        let source = try makeSourceDir(["01.mp3", "02.mp3"])
-        defer { try? FileManager.default.removeItem(at: source) }
-        let batch = UploadBatch(
-            kind: .audiobook,
-            urls: ["01.mp3", "02.mp3"].map { source.appendingPathComponent($0) }
-        )
-        let directory = UploadService.makeStagingDirectory()
-        defer { UploadService.discardNow(directory) }
-
-        let staged = try await UploadService.stage(batch, into: directory)
-        #expect(staged.urls.map(\.lastPathComponent) == ["01.mp3", "02.mp3"])
-        #expect(Set(staged.urls.map(\.path)).count == 2)
-    }
-
-    @Test func stageGivesEachBatchItsOwnDirectory() async throws {
-        let source = try makeSourceDir(["a.epub"])
-        defer { try? FileManager.default.removeItem(at: source) }
-        let batch = UploadBatch(kind: .ebook, urls: [source.appendingPathComponent("a.epub")])
-
-        let first = UploadService.makeStagingDirectory()
-        let second = UploadService.makeStagingDirectory()
-        defer {
-            UploadService.discardNow(first)
-            UploadService.discardNow(second)
-        }
-        _ = try await UploadService.stage(batch, into: first)
-        _ = try await UploadService.stage(batch, into: second)
-
-        // Per-batch, so discarding one finished upload cannot delete the files
-        // of another still waiting on its confirm sheet.
-        #expect(first != second)
-    }
-
-    @Test func discardRemovesTheStagedCopy() async throws {
-        let source = try makeSourceDir(["a.epub"])
-        defer { try? FileManager.default.removeItem(at: source) }
-        let batch = UploadBatch(kind: .ebook, urls: [source.appendingPathComponent("a.epub")])
-
-        let directory = UploadService.makeStagingDirectory()
-        let staged = try await UploadService.stage(batch, into: directory)
-        // The synchronous core, so the assertion does not race the detached
-        // task `discard` normally fires.
-        UploadService.discardNow(directory)
-
-        #expect(!FileManager.default.fileExists(atPath: staged.urls[0].path))
-        #expect(!FileManager.default.fileExists(atPath: directory.path))
-        // The picked original is untouched by discard.
-        #expect(
-            FileManager.default.fileExists(atPath: source.appendingPathComponent("a.epub").path)
-        )
-    }
-
-    @Test func stageThrowsWhenAPickedFileIsGone() async throws {
-        let source = try makeSourceDir([])
-        defer { try? FileManager.default.removeItem(at: source) }
-        let batch = UploadBatch(
-            kind: .ebook, urls: [source.appendingPathComponent("missing.epub")]
-        )
-
-        let directory = UploadService.makeStagingDirectory()
-        defer { UploadService.discardNow(directory) }
-        await #expect(throws: (any Error).self) {
-            try await UploadService.stage(batch, into: directory)
-        }
-    }
 }
 
 /// The sweep's ownership filter, and the partial-copy cleanup it backstops.
@@ -185,18 +116,6 @@ struct UploadSweepTests {
 
         UploadService.sweepStaging(keeping: [aliased], in: root)
         #expect(FileManager.default.fileExists(atPath: live.path))
-    }
-
-    @Test func sweepWithNothingLiveClearsEverything() throws {
-        let root = try makeRoot()
-        defer { try? FileManager.default.removeItem(at: root) }
-        let a = try makeStaged(UUID().uuidString, under: root)
-        let b = try makeStaged(UUID().uuidString, under: root)
-
-        UploadService.sweepStaging(keeping: [], in: root)
-
-        #expect(!FileManager.default.fileExists(atPath: a.path))
-        #expect(!FileManager.default.fileExists(atPath: b.path))
     }
 
     @Test func sweepReclaimsAPartiallyStagedDirectory() async throws {

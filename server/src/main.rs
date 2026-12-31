@@ -338,6 +338,7 @@ mod server {
                 "/api/auth/register",
                 "/api/auth/logout",
                 "/api/auth/password",
+                "/api/auth/account",
             ]),
         }
     }

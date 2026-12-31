@@ -11,7 +11,7 @@ describe("useBookTabs", () => {
     document.documentElement.style.removeProperty("--dir");
   });
 
-  it("ends on the tab asked for last, even when two are asked for before the page turns", () => {
+  it("ends on the tab asked for last when two are asked for at once", () => {
     const { result } = renderHook(() => useBookTabs());
     const { selectTab } = result.current;
 
@@ -23,7 +23,7 @@ describe("useBookTabs", () => {
     expect(result.current.tab).toBe("overview");
   });
 
-  it("turns toward the tab asked for from the one last asked for", () => {
+  it("slides in from the side of the tab asked for, measured from the one last asked for", () => {
     const { result } = renderHook(() => useBookTabs());
     const { selectTab } = result.current;
 
@@ -32,7 +32,7 @@ describe("useBookTabs", () => {
       void selectTab("reviews");
     });
 
-    // Reviews sits before Files, though the page still shows Overview.
+    // Reviews sits before Files, though the hook started on Overview.
     expect(document.documentElement.style.getPropertyValue("--dir")).toBe("-1");
   });
 });

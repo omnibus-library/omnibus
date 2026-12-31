@@ -106,6 +106,7 @@ async fn web_create(pool: &SqlitePool, uid: i64, uuid: &str, cfi: &str, id: Opti
         pool,
         uid,
         &CreateHighlight {
+            audience: None,
             client_id: id.map(Into::into),
             book_uuid: uuid.into(),
             epub_cfi_range: cfi.into(),

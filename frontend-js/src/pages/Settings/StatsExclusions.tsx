@@ -8,13 +8,20 @@ import {
 } from "../../api";
 import { Button } from "../../components/Button/Button";
 import { FilterBar } from "../../components/FilterBar/FilterBar";
-import { facetValue, fieldLabel } from "../../components/FilterBar/filters";
+import {
+  FILTER_FIELDS,
+  facetValue,
+  fieldLabel,
+} from "../../components/FilterBar/filters";
 import { Loading } from "../../components/Loading/Loading";
 import { Modal } from "../../components/Modal/Modal";
 import { bookCount } from "../../format";
 import { useCurrentUser, useStatsExclusions } from "../../session";
 import "../../components/ShelfPicker/ShelfPicker.css";
 import { SaveStatus, SettingRow } from "./SettingRow";
+
+// A reader's own status would feed back into the stats it filters, and the server refuses it.
+const STATS_EXCLUSION_FIELDS = FILTER_FIELDS.filter((f) => f !== "status");
 
 /** The library's first page under `clauses`, folded by series: the one request that says what a filter would leave out. */
 function usePreview(clauses: FilterClause[]) {
@@ -105,7 +112,11 @@ function EditDialog({
       onClose={onClose}
     >
       <h4 className="stats-excl-title">Leave out of my stats</h4>
-      <FilterBar clauses={draft} onChange={setDraft} />
+      <FilterBar
+        clauses={draft}
+        onChange={setDraft}
+        fields={STATS_EXCLUSION_FIELDS}
+      />
       <Preview clauses={draft} />
       <div className="shelf-modal-foot">
         <Button variant="ghost" onClick={onClose}>

@@ -6,6 +6,7 @@ import com.omnibus.omnibus.data.library.randomShelf
 import com.omnibus.omnibus.data.library.randomShelfPreview
 import com.omnibus.omnibus.testing.randomLong
 import com.omnibus.omnibus.testing.randomString
+import com.omnibus.omnibus.testing.seeded
 import com.omnibus.omnibus.ui.components.CoverIdentity
 import com.omnibus.omnibus.ui.theme.Oklch
 import io.kotest.core.spec.style.DescribeSpec
@@ -100,7 +101,7 @@ class ShelfRailTest : DescribeSpec({
         it("TC-5: keeps server order and never returns more than 8") {
             val viewer = randomLong()
 
-            checkAll(Arb.list(Arb.boolean(), 0..30)) { eligibility ->
+            checkAll(seeded(), Arb.list(Arb.boolean(), 0..30)) { eligibility ->
                 val previews = eligibility.mapIndexed { index, eligible -> previewFor(index, eligible, viewer) }
 
                 railShelvesOf(previews, viewer) shouldBe

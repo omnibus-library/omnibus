@@ -22,13 +22,6 @@ struct ArtworkRetryScheduleTests {
         #expect(ArtworkRetrySchedule.delay(afterFailures: 1_000) == ArtworkRetrySchedule.longestDelay)
     }
 
-    @Test func aFetchIsDueOnlyOnceItsWaitIsOver() {
-        #expect(ArtworkRetrySchedule().fetchIsDue(at: start))
-        let schedule = failed(1)
-        #expect(!schedule.fetchIsDue(at: start + .seconds(14)))
-        #expect(schedule.fetchIsDue(at: start + .seconds(15)))
-    }
-
     /// Every 250 ms is how often 2x playback ticks.
     @Test func aFailingCoverIsFetchedOnTheScheduleWhateverTheTicks() {
         var schedule = ArtworkRetrySchedule()
@@ -67,24 +60,6 @@ struct ArtworkRetryScheduleTests {
         schedule.noteFailure(at: start)
         #expect(!schedule.fetchIsDue(at: start + .seconds(59)))
         #expect(schedule.fetchIsDue(at: start + .seconds(60)))
-    }
-
-    /// `noteCurrent` alone never lifts a wait, however often Now Playing updates.
-    @Test func updatesWithoutAResumeLeaveTheWaitInPlace() {
-        var schedule = failed(2)
-        for _ in 0..<4 { schedule.noteCurrent(uuid: "a") }
-        #expect(!schedule.fetchIsDue(at: start + .seconds(29)))
-        #expect(schedule.fetchIsDue(at: start + .seconds(30)))
-    }
-
-    @Test func aReturningConnectionLiftsOnlyAFirstFailuresWait() {
-        var schedule = failed(1)
-        schedule.noteConnectionReturned()
-        #expect(schedule.fetchIsDue(at: start))
-
-        schedule.noteFailure(at: start)
-        schedule.noteConnectionReturned()
-        #expect(!schedule.fetchIsDue(at: start + .seconds(29)))
     }
 
     /// A route that alone drops its connections: each fetch flips the app

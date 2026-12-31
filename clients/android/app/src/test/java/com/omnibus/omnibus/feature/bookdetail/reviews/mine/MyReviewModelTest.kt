@@ -63,6 +63,29 @@ class MyReviewModelTest : DescribeSpec({
         }
     }
 
+    describe("which body the compact card shows") {
+        it("follows the writing of each kind of model") {
+            checkAll(
+                Exhaustive.of(
+                    MyReviewModel.Known(null) to MyReviewCompact.Unwritten,
+                    MyReviewModel.Known(randomReview().copy(rating = 4f, text = null, privateNotes = null)) to
+                        MyReviewCompact.Unwritten,
+                    MyReviewModel.Known(randomReview().copy(text = randomString(), privateNotes = null)) to
+                        MyReviewCompact.Preview,
+                    MyReviewModel.Known(randomReview().copy(text = randomString(), privateNotes = randomString())) to
+                        MyReviewCompact.Preview,
+                    MyReviewModel.Known(randomReview().copy(text = null, privateNotes = randomString())) to
+                        MyReviewCompact.NotesOnly,
+                    MyReviewModel.Unknown(UnknownReason.Loading) to MyReviewCompact.Unwritten,
+                    MyReviewModel.Unknown(UnknownReason.Offline) to MyReviewCompact.Unwritten,
+                    MyReviewModel.Unknown(UnknownReason.Failed) to MyReviewCompact.Unwritten,
+                ),
+            ) { (model, compact) ->
+                model.compact shouldBe compact
+            }
+        }
+    }
+
     describe("whether the prompt to write shows") {
         it("TC-38: is only for a known review with no text, across each kind of model") {
             checkAll(

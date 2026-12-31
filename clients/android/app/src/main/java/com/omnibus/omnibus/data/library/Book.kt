@@ -70,12 +70,20 @@ data class Book(
         get() = formats.any { it.equals(EPUB_FORMAT, ignoreCase = true) } ||
             bookFiles.any { it.format.equals(EPUB_FORMAT, ignoreCase = true) }
 
+    /**
+     * Whether the book has a PDF, from its formats or its files. Format names are compared case-insensitively.
+     */
+    val hasPdf: Boolean
+        get() = formats.any { it.equals(PDF_FORMAT, ignoreCase = true) } ||
+            bookFiles.any { it.format.equals(PDF_FORMAT, ignoreCase = true) }
+
     /** Whether any format is an audiobook format. Format names are compared case-insensitively. */
     val hasAudiobook: Boolean get() = formats.any { it.lowercase() in AUDIO_FORMATS }
 
     internal companion object {
         private const val UNKNOWN_AUTHOR = "Unknown author"
         private const val EPUB_FORMAT = "epub"
+        private const val PDF_FORMAT = "pdf"
 
         /** Lower-case format names that count as an ebook. */
         internal val EBOOK_FORMATS = setOf("epub", "kepub", "pdf", "mobi", "azw3", "cbz", "cbr")

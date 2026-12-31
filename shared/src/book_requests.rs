@@ -292,5 +292,41 @@ pub struct RequestListQuery {
     pub user: Option<i64>,
 }
 
+/// Whose requests `GET /api/requests/summary` counts.
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+#[serde(rename_all = "snake_case")]
+pub enum RequestScope {
+    /// The signed-in reader's own requests.
+    #[default]
+    Mine,
+    /// Every reader's requests.
+    Everyone,
+}
+
+/// Which requests `GET /api/requests/summary` counts.
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[cfg_attr(feature = "openapi", derive(utoipa::IntoParams))]
+#[cfg_attr(feature = "openapi", into_params(parameter_in = Query))]
+pub struct RequestSummaryQuery {
+    /// `mine` (the default) or `everyone`.
+    #[serde(default)]
+    pub scope: RequestScope,
+}
+
+/// How many requests are in each state. `cancelled` counts only those cancelled in the last
+/// 30 days; every other state counts every request in it.
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+pub struct RequestSummary {
+    pub looking: i64,
+    pub choose: i64,
+    pub chosen: i64,
+    pub on_its_way: i64,
+    pub ready: i64,
+    pub stuck: i64,
+    pub cancelled: i64,
+}
+
 #[cfg(test)]
 mod tests;

@@ -29,7 +29,7 @@ struct SearchView: View {
                     Masthead(title: "Search")
                     SearchField(
                         text: $query, prompt: "Books, authors, series, tags, genres",
-                        identifier: "search-query"
+                        identifier: "search-query", wantsFocus: focusRequested
                     )
                     .screenPadding()
                 }
@@ -50,6 +50,14 @@ struct SearchView: View {
             guard reselect.tab == .search else { return }
             query = ""
         }
+    }
+
+    /// Home's Search widget asks once; the field takes focus and clears the ask.
+    private var focusRequested: Binding<Bool> {
+        Binding(
+            get: { Presentation.shared.searchFocusRequested },
+            set: { Presentation.shared.searchFocusRequested = $0 }
+        )
     }
 
     @ViewBuilder

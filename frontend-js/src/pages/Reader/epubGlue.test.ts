@@ -31,10 +31,11 @@ describe("loadEpubRuntime", () => {
   afterEach(() => {
     delete window.JSZip;
     delete window.ePub;
+    delete window.OmnibusSharedHighlights;
     delete window.OmnibusReader;
   });
 
-  it("loads JSZip, then epub.js, then the glue", async () => {
+  it("loads JSZip, epub.js, the shared marks, then the glue", async () => {
     const { loadEpubRuntime } = await fresh();
 
     const loaded = loadEpubRuntime();
@@ -46,8 +47,11 @@ describe("loadEpubRuntime", () => {
     expect(scripts()[1]?.src).toContain("epub.min");
     settle(scripts()[1], "load");
     await vi.waitFor(() => expect(scripts()).toHaveLength(3));
-    expect(scripts()[2]?.src).toContain("epub-reader-glue");
+    expect(scripts()[2]?.src).toContain("shared-highlights");
     settle(scripts()[2], "load");
+    await vi.waitFor(() => expect(scripts()).toHaveLength(4));
+    expect(scripts()[3]?.src).toContain("epub-reader-glue");
+    settle(scripts()[3], "load");
 
     await expect(loaded).resolves.toBeUndefined();
   });
@@ -55,6 +59,7 @@ describe("loadEpubRuntime", () => {
   it("skips a script whose global is already on the page", async () => {
     window.JSZip = {};
     window.ePub = {};
+    window.OmnibusSharedHighlights = {};
     const { loadEpubRuntime } = await fresh();
 
     loadEpubRuntime();
@@ -102,12 +107,14 @@ describe("withReader", () => {
   afterEach(() => {
     delete window.JSZip;
     delete window.ePub;
+    delete window.OmnibusSharedHighlights;
     delete window.OmnibusReader;
   });
 
   it("runs calls made before the glue loaded after it, in call order", async () => {
     window.JSZip = {};
     window.ePub = {};
+    window.OmnibusSharedHighlights = {};
     const { withReader } = await fresh();
     const order: string[] = [];
 
@@ -128,5 +135,28 @@ describe("withReader", () => {
     withReader(seen);
 
     await vi.waitFor(() => expect(seen).toHaveBeenCalledWith(reader));
+  });
+});
+
+describe("parseSharedTap", () => {
+  const line = {
+    ids: [4, 2],
+    passages: [{ text: "The first three", ids: [2] }],
+    rects: [{ x: 10, y: 20, width: 300, height: 24 }],
+    at: { x: 40, y: 30 },
+    own: null,
+  };
+
+  it("reads a tapped line, and a tap off every line as none", async () => {
+    const { parseSharedTap } = await fresh();
+    expect(parseSharedTap(JSON.stringify({ line }))).toEqual({ line });
+    expect(parseSharedTap(JSON.stringify({ line: null }))).toEqual({
+      line: null,
+    });
+  });
+
+  it("drops a payload it can't read", async () => {
+    const { parseSharedTap } = await fresh();
+    expect(parseSharedTap(JSON.stringify({ line: { ids: "4" } }))).toBeNull();
   });
 });

@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -63,23 +62,15 @@ class ShelvesRailTest {
     }
 
     @Test
-    fun issue232_tc14_aCardIsAButtonThatOpensItsShelf() {
-        setRail(listOf(shelf(1L)), viewerId = 7L, fraction = 1f)
-        rule.waitForIdle()
-
-        rule.onNodeWithTag(ShelvesRailTestTags.card(1L))
-            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
-            .assert(SemanticsMatcher.keyIsDefined(SemanticsActions.OnClick))
-    }
-
-    @Test
-    fun issue232_tc14_tappingACardOpensThatShelf() {
+    fun issue232_tc14_aCardIsAButtonThatOpensThatShelf() {
         val opened = mutableListOf<Long>()
         setRail(listOf(shelf(1L), shelf(2L)), viewerId = 7L, fraction = 1f, onOpenShelf = { opened += it })
         rule.waitForIdle()
 
         rule.onNodeWithTag(ShelvesRailTestTags.ROW).performScrollToIndex(1)
-        rule.onNodeWithTag(ShelvesRailTestTags.card(2L)).performClick()
+        rule.onNodeWithTag(ShelvesRailTestTags.card(2L))
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
+            .performClick()
 
         rule.waitUntil { opened.isNotEmpty() }
         assertEquals(listOf(2L), opened)

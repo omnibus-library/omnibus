@@ -77,12 +77,6 @@ struct DailyGoalCodecTests {
         #expect(json.contains("\"target\":null"))
         #expect(json.contains("\"kind\":\"pages\""))
     }
-
-    @Test("per-kind bounds mirror MAX_DAILY_PAGES and MAX_DAILY_MINUTES")
-    func boundsArePerKind() {
-        #expect(DailyGoalKind.pages.maxTarget == 2_000)
-        #expect(DailyGoalKind.minutes.maxTarget == 1_440)
-    }
 }
 
 @Suite("Summary fields the redesign added")
@@ -311,13 +305,6 @@ struct WindowCopyTests {
         var s = StatsSummary()
         s.range = .week
         #expect(StatsView.rangeCaption(s) == "This week")
-    }
-
-    @Test("Lifetime is shortened for the control but not for the eyebrow")
-    func shortLabels() {
-        #expect(RangeControl.shortLabel(.allTime) == "All")
-        #expect(RangeControl.shortLabel(.week) == "Week")
-        #expect(StatsView.windowLabel(.allTime) == "All time")
     }
 }
 

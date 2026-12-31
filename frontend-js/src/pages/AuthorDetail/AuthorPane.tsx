@@ -19,6 +19,7 @@ import {
   BookCard,
   BookGrid,
   ProgressMeter,
+  TallyLine,
 } from "../../components/Browse/BookShelf";
 import {
   type BookStates,
@@ -140,17 +141,7 @@ function ReadingStrip({
     <section className="au-reading" data-testid="author-reading">
       <div className="au-progress">
         <ProgressMeter total={books.length} counts={t} />
-        <p className="au-tally">
-          <span>
-            <b>{t.finished}</b> finished
-          </span>
-          <span>
-            <b>{t.reading}</b> reading
-          </span>
-          <span>
-            <b>{t.unread}</b> unread
-          </span>
-        </p>
+        <TallyLine counts={t} />
       </div>
       {current && (
         <BookCard

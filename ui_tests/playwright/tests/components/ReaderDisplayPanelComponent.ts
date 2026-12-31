@@ -18,7 +18,8 @@ export type OptionGroup =
   | "Typeface"
   | "Line spacing"
   | "Margins"
-  | "Page view";
+  | "Page view"
+  | "Others’ highlights";
 
 /** The Aa panel: font size, page view and typeface. */
 export class ReaderDisplayPanelComponent extends BaseComponent {
@@ -88,6 +89,11 @@ export class ReaderDisplayPanelComponent extends BaseComponent {
 
   async chooseTypeface(face: Typeface): Promise<void> {
     await this.typefaceButton(face).click();
+  }
+
+  /** Picks one of an option row's segments by its label. */
+  async choose(group: OptionGroup, label: string): Promise<void> {
+    await this.optionRow(group).filter({ hasText: label }).click();
   }
 
   async closeByClickingOutside(): Promise<void> {

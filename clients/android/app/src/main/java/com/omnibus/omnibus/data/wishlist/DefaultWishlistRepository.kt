@@ -2,6 +2,7 @@ package com.omnibus.omnibus.data.wishlist
 
 import android.util.Log
 import com.omnibus.omnibus.data.network.OmnibusHttpClient
+import com.omnibus.omnibus.data.wishlist.remote.WishlistBookDto
 import com.omnibus.omnibus.data.wishlist.remote.WishlistEntryDto
 import com.omnibus.omnibus.data.wishlist.remote.WishlistJson
 import com.omnibus.omnibus.data.wishlist.remote.WishlistRemovalDto
@@ -56,6 +57,31 @@ class DefaultWishlistRepository @Inject constructor(
         return entry.state.onStart {
             val value = entry.state.value
             if (value == WishlistState.Unknown || value == WishlistState.Failed) startFetch(bookUuid, entry)
+        }
+    }
+
+    override suspend fun wanted(): WishlistListResult = withContext(ioDispatcher) {
+        val request = omnibusHttpClient.request(WISHLISTS_PATH)?.get()?.build()
+            ?: return@withContext WishlistListResult.NoServer
+        try {
+            omnibusHttpClient.execute(request).use { response ->
+                when {
+                    response.isSuccessful -> WishlistListResult.Success(
+                        WishlistJson.decodeFromString<List<WishlistBookDto>>(response.body.string()).map { it.toDomain() },
+                    )
+                    response.code == HTTP_UNAUTHORIZED -> WishlistListResult.Failed(WishlistError.SessionExpired)
+                    else -> WishlistListResult.Failed(WishlistError.Http(response.code))
+                }
+            }
+        } catch (ex: CancellationException) {
+            throw ex
+        } catch (ex: IOException) {
+            Log.w(TAG, "Unable to reach the server to read the wishlist", ex)
+            WishlistListResult.Failed(WishlistError.Unreachable)
+        } catch (ex: Exception) {
+            // A body that doesn't decode is an IllegalArgumentException, a subtype of Exception.
+            Log.w(TAG, "Unexpected response to a wishlist read", ex)
+            WishlistListResult.Failed(WishlistError.UnexpectedResponse)
         }
     }
 
@@ -190,6 +216,7 @@ class DefaultWishlistRepository @Inject constructor(
 
         /** Relative, so it resolves beneath the server's base URL. */
         const val WISHLIST_PATH = "api/physical"
+        const val WISHLISTS_PATH = "api/wishlists"
 
         const val HTTP_UNAUTHORIZED = 401
         const val HTTP_NOT_FOUND = 404

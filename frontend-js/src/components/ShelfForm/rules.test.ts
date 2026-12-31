@@ -34,7 +34,7 @@ describe("accepts", () => {
     ["rating", "gte", true],
     ["rating", "contains", false],
     ["status", "is", true],
-    ["status", "is_not", false],
+    ["status", "is_not", true],
     ["format", "includes", true],
     ["format", "is", false],
     ["year", "is", true],

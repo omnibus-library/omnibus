@@ -23,6 +23,7 @@ use super::links::{
     hand_on_author_sort, restore_target_author_sort, strip_added_links, supplied_links,
 };
 use super::overrides::restore_overrides;
+use super::reads::restore_reads;
 use super::relocation::{deleted_ids, restore_relocation};
 use super::snapshot::SourceSnapshot;
 use super::MergeError;
@@ -117,6 +118,7 @@ pub async fn undo_merge(pool: &SqlitePool, merge_log_id: i64) -> Result<String, 
         &later.rating_readers,
     )
     .await?;
+    restore_reads(&mut tx, &source_uuid, &target_uuid, &snap.curation).await?;
 
     // The restored `books` row + links + identifiers are all written by
     // now, so the code reconstructs the FTS row from them directly.

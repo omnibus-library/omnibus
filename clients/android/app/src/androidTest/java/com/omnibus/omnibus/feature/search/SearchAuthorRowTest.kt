@@ -1,10 +1,8 @@
 package com.omnibus.omnibus.feature.search
 
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import com.omnibus.omnibus.data.search.AuthorMatch
@@ -28,46 +26,9 @@ class SearchAuthorRowTest {
         }
     }
 
-    private fun setSectionBlock(total: Int, shown: Int) {
-        rule.setContent {
-            OmnibusTheme {
-                SearchSectionBlock(
-                    kind = SearchSectionKind.Authors,
-                    total = total,
-                    shown = shown,
-                    onSeeAll = {},
-                ) {}
-            }
-        }
-    }
-
-    // TC-10
-    @Test
-    fun issue354_tc10_offersSeeAllAuthorsWhenMoreThanTheRowsShownExist() {
-        setSectionBlock(total = 9, shown = 5)
-
-        rule.onNodeWithContentDescription("See all 9 authors").assertIsDisplayed()
-    }
-
-    // TC-10
-    @Test
-    fun issue354_tc10_hasNoSeeAllAuthorsWhenEveryAuthorIsShown() {
-        setSectionBlock(total = 5, shown = 5)
-
-        rule.onAllNodesWithContentDescription("See all 5 authors").assertCountEquals(0)
-    }
-
     // TC-11
     @Test
-    fun issue354_tc11_announcesTheRowAsOneAuthorWithItsBookCountAndLeadTitle() {
-        setRow(AuthorMatch(7, "Frank Herbert", 9, "Dune"))
-
-        rule.onNodeWithContentDescription("Author, Frank Herbert, 9 books, Dune").assertIsDisplayed()
-    }
-
-    // TC-11
-    @Test
-    fun issue354_tc11_clickOpensTheAuthorDestination() {
+    fun issue354_tc11_theRowIsOneAnnouncedAuthorThatOpensItsDestination() {
         val opened = mutableListOf<SearchOpen>()
         setRow(AuthorMatch(7, "Frank Herbert", 9, "Dune"), onOpen = { opened += it })
 

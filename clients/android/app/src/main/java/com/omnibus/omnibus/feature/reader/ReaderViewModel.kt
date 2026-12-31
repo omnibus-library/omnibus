@@ -1,7 +1,9 @@
 package com.omnibus.omnibus.feature.reader
 
+import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.omnibus.omnibus.R
 import com.omnibus.omnibus.data.bookmarks.Bookmark
 import com.omnibus.omnibus.data.bookmarks.BookmarkDraft
 import com.omnibus.omnibus.data.bookmarks.BookmarksRepository
@@ -35,6 +37,7 @@ import com.omnibus.omnibus.feature.reader.note.cappedNote
 import com.omnibus.omnibus.feature.reader.ui.AnnotationTapData
 import com.omnibus.omnibus.feature.reader.ui.ReaderContentsTab
 import com.omnibus.omnibus.feature.reader.ui.ReaderEvent
+import com.omnibus.omnibus.feature.reader.ui.ReaderIndicators
 import com.omnibus.omnibus.feature.reader.ui.ReaderLoadStatus
 import com.omnibus.omnibus.feature.reader.ui.RelocateData
 import com.omnibus.omnibus.feature.reader.ui.RibbonFrame
@@ -1022,6 +1025,25 @@ data class ReaderUIState(
             return RibbonFrame(page = page, shown = isPageBookmarked, tapped = page != null && bookmarkTapPage == page)
         }
 
+    /** Whether a ready book's first page has painted. The chrome, ribbon, page labels and sync banner draw only then. */
+    val pageReady: Boolean get() = book is ReaderBookState.Ready && loadStatus == ReaderLoadStatus.Ready
+
+    /** Whether the page is zoomed out into a card: the chrome is up over a ready page. */
+    val contextMode: Boolean get() = chromeVisible && pageReady
+
+    /** Whether the sync offer's banner shows: an offer, over a ready page. */
+    val syncOfferShown: Boolean get() = syncOffer != null && pageReady
+
+    /**
+     * The labels over the page, or null until it is ready. They label the focused page in context mode too, so they
+     * never switch inside the card.
+     */
+    val pageLabels: ReaderIndicators?
+        get() {
+            val ready = book as? ReaderBookState.Ready ?: return null
+            return if (pageReady) ReaderIndicators(location, ready.title, chromeVisible = false) else null
+        }
+
     /** The menu's Contents percent. Null until the book has locations, when the page's percent is a wrong 0. */
     val menuPercent: Int? get() = location?.takeIf { it.totalPages > 0 }?.pct
 
@@ -1077,8 +1099,12 @@ enum class ReaderBookmarksStatus { Loading, Failed, Loaded }
  */
 enum class ReaderMenuRow { Contents, Bookmarks, Settings }
 
-/** A one-off message for the reader. */
-enum class ReaderNotice { HighlightSaveFailed, HighlightDeleteFailed, HighlightRecolorFailed }
+/** A one-off message for the reader, with the text its snackbar shows. */
+enum class ReaderNotice(@StringRes val message: Int) {
+    HighlightSaveFailed(R.string.reader_highlight_save_failed),
+    HighlightDeleteFailed(R.string.reader_highlight_delete_failed),
+    HighlightRecolorFailed(R.string.reader_highlight_recolor_failed),
+}
 
 /** The note confirmation for deleting the drawn highlight at [cfiRange], a trimmed range. */
 data class HighlightDeleteConfirmation(val cfiRange: String)

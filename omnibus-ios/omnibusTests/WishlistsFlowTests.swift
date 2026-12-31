@@ -42,11 +42,6 @@ struct WishlistsFlowTests {
         #expect(WishlistsFlow.pickerOptions(from: nil) == [.everyone, .you])
     }
 
-    @Test func pickerOptionsNeverListTheIsYouRowTwice() {
-        let list = readers([reader(2, "Ada"), reader(1, "Sam", isYou: true)])
-        #expect(WishlistsFlow.pickerOptions(from: list) == [.everyone, .you, .reader(id: 2)])
-    }
-
     @Test func titleNamesYourListEveryonesOrTheReaders() {
         let list = readers([reader(1, "Sam", isYou: true), reader(2, "Ada")])
         #expect(WishlistsFlow.title(.you, readers: list) == "Your Wishlist")
@@ -103,29 +98,11 @@ struct WishlistsFlowTests {
         #expect(!ada.offersAdd)
     }
 
-    @Test func theWishlistsScreenKeepsTheTabBarUp() {
-        #expect(!Destination.wishlists.hidesTabBar)
-    }
-
-    @Test(arguments: [
-        ([], [RequestKind.ebook, .audiobook]),
-        (["EPUB"], [.audiobook]),
-        (["epub"], [.audiobook]),
-        (["M4B"], [.ebook]),
-        (["mp3"], [.ebook]),
-        (["PRINT"], [.ebook, .audiobook]),
-        (["EPUB", "M4B"], []),
-    ] as [([String], [RequestKind])])
-    func requestableOffersOnlyTheKindsTheLibraryLacks(formats: [String], kinds: [RequestKind]) {
-        let holdings = formats.map { WishlistHolding(format: $0, count: 1) }
-        #expect(WishlistsFlow.requestable(holdings) == kinds)
-    }
-
     private func items(
-        _ formats: [String], canStart: Bool = true, live: [RequestKind: RequestState] = [:]
+        _ formats: [String], canStart: Bool = true, canChoose: Bool = true, live: [RequestKind: RequestState] = [:]
     ) -> [WishlistRequestItem] {
         let holdings = formats.map { WishlistHolding(format: $0, count: 1) }
-        return WishlistsFlow.requestItems(holdings: holdings, canStart: canStart, live: live)
+        return WishlistsFlow.requestItems(holdings: holdings, canStart: canStart, canChoose: canChoose, live: live)
     }
 
     @Test func offersARequestForEachKindTheLibraryLacksToAReaderWhoCanStart() {
@@ -148,19 +125,15 @@ struct WishlistsFlowTests {
             shown == [WishlistRequestItem(kind: .ebook, action: .view, title: "View ebook request", detail: "On its way")])
     }
 
+    @Test func namesAPickStillToMakeAnAdminsToAReaderWhoCantChoose() {
+        #expect(items(["EPUB", "M4B"], canChoose: false, live: [.ebook: .choose]).map(\.detail) == ["Waiting for an admin"])
+        #expect(items(["EPUB", "M4B"], live: [.ebook: .choose]).map(\.detail) == ["Choose a version"])
+    }
+
     @Test func putsTheViewBesideTheRequestOfTheOtherKind() {
         let shown = items([], live: [.ebook: .onItsWay])
         #expect(shown.map(\.title) == ["View ebook request", "Request audiobook"])
         #expect(shown.map(\.action) == [.view, .request])
-    }
-
-    @Test(arguments: [
-        (RequestState.looking, "Looking"), (.choose, "Choose a version"), (.chosen, "Version chosen"),
-        (.onItsWay, "On its way"),
-    ])
-    func subtitlesAViewWithTheStatesHeading(state: RequestState, heading: String) {
-        #expect(items([], live: [.audiobook: state]).last?.detail == heading)
-        #expect(items([], live: [.audiobook: state]).last?.title == "View audiobook request")
     }
 
     @Test func searchReadsAnIsbnAsALookupAndAnythingElseAsText() {

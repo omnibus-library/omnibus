@@ -6,12 +6,15 @@ import { ChipListEditorComponent } from "../components/ChipListEditorComponent";
 import { DeleteFilesDialogComponent } from "../components/DeleteFilesDialogComponent";
 import { ExportMenuComponent } from "../components/ExportMenuComponent";
 import { FormatRowComponent } from "../components/FormatRowComponent";
+import { HighlightsSelectBarComponent } from "../components/HighlightsSelectBarComponent";
+import { HighlightsToolbarComponent } from "../components/HighlightsToolbarComponent";
 import { JournalSectionComponent } from "../components/JournalSectionComponent";
 import { ListenFilePickerComponent } from "../components/ListenFilePickerComponent";
 import { MergeDialogComponent } from "../components/MergeDialogComponent";
 import { MiniDockComponent } from "../components/MiniDockComponent";
 import { PhysicalCopyCardComponent } from "../components/PhysicalCopyCardComponent";
 import { QuoteCardModalComponent } from "../components/QuoteCardModalComponent";
+import { ReadingLogComponent } from "../components/ReadingLogComponent";
 import { ReadStatusControlComponent } from "../components/ReadStatusControlComponent";
 import { ReviewsComponent } from "../components/ReviewsComponent";
 import { SavedPassageCardComponent } from "../components/SavedPassageCardComponent";
@@ -32,8 +35,8 @@ export type FormatLabel = "EPUB" | "PDF" | "MP3" | "M4B";
 /** The page's four tabs, by the name each tab carries. */
 export type BookTab =
   | "Overview"
-  | "Reviews"
-  | "Highlights & Journal"
+  | "Reviews & Journal"
+  | "Highlights"
   | "Files & Details";
 
 export class BookDetailPage extends BasePage {
@@ -45,6 +48,7 @@ export class BookDetailPage extends BasePage {
   readonly exportMenu: ExportMenuComponent;
   readonly reviews: ReviewsComponent;
   readonly readStatus: ReadStatusControlComponent;
+  readonly readingLog: ReadingLogComponent;
   readonly quoteCardModal: QuoteCardModalComponent;
   readonly listenFilePicker: ListenFilePickerComponent;
   readonly genreChips: ChipListEditorComponent;
@@ -52,6 +56,8 @@ export class BookDetailPage extends BasePage {
   readonly summary: BookSummaryComponent;
   readonly suggestions: SuggestionsStripComponent;
   readonly journal: JournalSectionComponent;
+  readonly highlightsToolbar: HighlightsToolbarComponent;
+  readonly highlightsSelectBar: HighlightsSelectBarComponent;
   readonly deleteFilesDialog: DeleteFilesDialogComponent;
   readonly mergeDialog: MergeDialogComponent;
   readonly wishlist: WishlistCardComponent;
@@ -105,6 +111,7 @@ export class BookDetailPage extends BasePage {
     this.exportMenu = new ExportMenuComponent(page);
     this.reviews = new ReviewsComponent(page);
     this.readStatus = new ReadStatusControlComponent(page);
+    this.readingLog = new ReadingLogComponent(page);
     this.quoteCardModal = new QuoteCardModalComponent(page);
     this.listenFilePicker = new ListenFilePickerComponent(page);
     this.genreChips = new ChipListEditorComponent(page, "genres");
@@ -112,6 +119,8 @@ export class BookDetailPage extends BasePage {
     this.summary = new BookSummaryComponent(page);
     this.suggestions = new SuggestionsStripComponent(page);
     this.journal = new JournalSectionComponent(page);
+    this.highlightsToolbar = new HighlightsToolbarComponent(page);
+    this.highlightsSelectBar = new HighlightsSelectBarComponent(page);
     this.deleteFilesDialog = new DeleteFilesDialogComponent(page);
     this.mergeDialog = new MergeDialogComponent(page);
     this.wishlist = new WishlistCardComponent(page);
@@ -133,10 +142,7 @@ export class BookDetailPage extends BasePage {
     this.formatListenLinks = this.formatSwitcher.getByTestId("action-listen");
     this.savedPassagesSection = page.getByTestId("highlights-section");
     this.savedPassageCards = page.getByTestId("highlight-card");
-    // With no journal entries either, the tab shows one note for both.
-    this.savedPassagesEmptyMessage = page
-      .getByTestId("highlights-empty")
-      .or(page.getByTestId("highlights-journal-empty"));
+    this.savedPassagesEmptyMessage = page.getByTestId("highlights-empty");
     this.showMorePassagesButton = page.getByTestId("highlights-show-more");
     this.seriesShelf = page.getByRole("region", { name: / series$/ });
     this.seriesPageLink = this.seriesShelf.getByRole("link", {

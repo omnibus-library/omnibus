@@ -111,6 +111,7 @@ async fn upsert_round_trips_the_audio_file_the_position_was_taken_in() {
             client_updated_at: None,
             progress_percent: None,
             kobo_location: None,
+            read_client_id: None,
         },
     )
     .await

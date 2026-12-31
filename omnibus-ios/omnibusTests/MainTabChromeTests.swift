@@ -10,11 +10,13 @@ import Testing
 
 // MARK: - Which screens hold the bottom edge
 
-@Test func onlyTheBookDetailYieldsTheBottomEdge() {
+@Test func onlyTheBookAndClubPagesYieldTheBottomEdge() {
     #expect(Destination.book(uuid: "u").hidesTabBar)
+    #expect(Destination.club(id: 1).hidesTabBar)
     #expect(!Destination.author(id: 1).hidesTabBar)
     #expect(!Destination.shelves.hidesTabBar)
     #expect(!Destination.settings.hidesTabBar)
+    #expect(!Destination.clubs.hidesTabBar)
 }
 
 @Test func aStackYieldsTheBottomEdgeUntilTheDetailItselfPops() {
@@ -34,48 +36,53 @@ import Testing
 
 @Test func tabPathsSubscriptReadsEachTabsOwnStack() {
     var paths = TabPaths()
+    paths.home = [.stats]
     paths.library = [.book(uuid: "library")]
     paths.search = [.author(id: 1)]
-    paths.stats = [.readingGoals]
     paths.you = [.settings]
 
     // A transposed case in the subscript type checks perfectly and would
     // simply answer for the wrong tab, so each pairing is pinned by hand.
+    #expect(paths[.home] == [.stats])
     #expect(paths[.library] == [.book(uuid: "library")])
     #expect(paths[.search] == [.author(id: 1)])
-    #expect(paths[.stats] == [.readingGoals])
     #expect(paths[.you] == [.settings])
 }
 
 @Test func tabPathsSubscriptWritesEachTabsOwnStack() {
     var paths = TabPaths()
+    paths[.home] = [.stats]
     paths[.library] = [.book(uuid: "library")]
     paths[.search] = [.author(id: 1)]
-    paths[.stats] = [.readingGoals]
     paths[.you] = [.settings]
 
+    #expect(paths.home == [.stats])
     #expect(paths.library == [.book(uuid: "library")])
     #expect(paths.search == [.author(id: 1)])
-    #expect(paths.stats == [.readingGoals])
     #expect(paths.you == [.settings])
 }
 
-@Test func onlyTheSelectedTabsStackDecidesTheBar() {
-    var paths = TabPaths()
-    paths.library = [.book(uuid: "a")]
+// MARK: - Which tabs the bar holds
 
-    // Parking one tab on a detail must not take the bar away from the others
-    // — that is the whole reason the answer is scoped to the selection.
-    #expect(paths[.library].hidesTabBar)
-    #expect(!paths[.search].hidesTabBar)
-    #expect(!paths[.stats].hidesTabBar)
-    #expect(!paths[.you].hidesTabBar)
+struct AppTabTests {
+    @Test func theBarIsHomeLibrarySearchYou() {
+        #expect(AppTab.allCases == [.home, .library, .search, .you])
+    }
+
+    @Test func theHomeTabIsLabelledHomeWithAHouseIcon() {
+        #expect(AppTab.home.label == "Home")
+        #expect(AppTab.home.icon == "house")
+        #expect(AppTab.home.selectedIcon == "house.fill")
+    }
+
 }
 
-@Test func aFreshTabPathsHoldsNothing() {
-    let paths = TabPaths()
-    for tab in AppTab.allCases {
-        #expect(paths[tab].isEmpty)
-        #expect(!paths[tab].hidesTabBar)
-    }
+// MARK: - What closes when clubs are turned off
+
+@MainActor @Test func onlyTheClubsScreensCloseWhenClubsAreTurnedOff() {
+    #expect(Destination.clubs.isClubScreen)
+    #expect(Destination.club(id: 1).isClubScreen)
+    #expect(Destination.clubList(ClubListRoute(list: .upNext, model: ClubDetailModel(id: 1))).isClubScreen)
+    #expect(!Destination.book(uuid: "u").isClubScreen)
+    #expect(!Destination.wishlists.isClubScreen)
 }

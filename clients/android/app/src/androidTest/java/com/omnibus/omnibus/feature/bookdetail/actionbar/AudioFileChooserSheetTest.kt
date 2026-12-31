@@ -5,7 +5,7 @@ import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
-import com.omnibus.omnibus.feature.bookdetail.more.pressBackKey
+import com.omnibus.omnibus.testing.pressBack
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
 import com.omnibus.omnibus.ui.theme.Oklch
 import org.junit.Assert.assertEquals
@@ -87,7 +87,7 @@ class AudioFileChooserSheetTest {
         val events = mutableListOf<String>()
         rule.setChooser(events)
 
-        rule.pressBackKey()
+        rule.pressBack()
         rule.waitUntil(timeoutMillis = 5_000) { events.isNotEmpty() }
         rule.waitForIdle()
 

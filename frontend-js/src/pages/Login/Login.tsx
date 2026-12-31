@@ -57,6 +57,11 @@ export function Login() {
         </>
       }
       lede="Continue to your library."
+      notice={
+        search.get("deleted") === "1" && (
+          <Banner kind="ok" title="Your account was deleted." />
+        )
+      }
     >
       <PageTitle page="Sign in" />
       <form

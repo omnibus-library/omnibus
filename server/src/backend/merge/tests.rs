@@ -41,10 +41,7 @@ async fn set_status(
     db::read_status::set_read_status(
         pool,
         user_id,
-        &omnibus_shared::SetReadStatus {
-            book_uuid: book_uuid.to_string(),
-            status,
-        },
+        &omnibus_shared::SetReadStatus::legacy(book_uuid.to_string(), status),
     )
     .await
     .unwrap();

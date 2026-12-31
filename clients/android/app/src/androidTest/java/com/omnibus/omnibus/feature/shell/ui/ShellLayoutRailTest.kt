@@ -56,7 +56,7 @@ class ShellLayoutRailTest {
 
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
 
-    private fun items() = ShellTab.entries.map {
+    private fun items() = ShellTab.Bar.map {
         OmnibusTabBarItem(context.getString(it.label), it.icon, it.selectedIcon)
     }
 
@@ -201,8 +201,8 @@ class ShellLayoutRailTest {
                     rail = {
                         OmnibusNavigationRail(
                             items = items(),
-                            selectedIndex = ShellTab.entries.indexOf(shellNavigator.selected),
-                            onSelect = { shellNavigator.select(ShellTab.entries[it]) },
+                            selectedIndex = ShellTab.Bar.indexOf(shellNavigator.selected),
+                            onSelect = { shellNavigator.select(ShellTab.Bar[it]) },
                         )
                     },
                 ) {
@@ -213,7 +213,7 @@ class ShellLayoutRailTest {
         rule.runOnIdle {
             navigator!!.select(ShellTab.Library)
             navigator!!.navigateTo(ShelvesRoute)
-            navigator!!.select(ShellTab.Stats)
+            navigator!!.select(ShellTab.You)
         }
         rule.runOnIdle { layout.value = ShellNavigationLayout.Rail }
         rule.waitForIdle()
@@ -222,7 +222,7 @@ class ShellLayoutRailTest {
         rule.waitForIdle()
 
         val restored = navigator!!
-        assertEquals(ShellTab.Stats, restored.selected)
+        assertEquals(ShellTab.You, restored.selected)
         rule.runOnIdle { restored.select(ShellTab.Library) }
         rule.waitForIdle()
         assertEquals(listOf(LibraryRoot, ShelvesRoute), restored.backStack.takeLast(2))

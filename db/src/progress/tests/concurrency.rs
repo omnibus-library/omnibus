@@ -45,6 +45,7 @@ async fn upsert_progress_succeeds_for_many_concurrent_writers_on_one_pool() {
                         kobo_location: None,
                         book_file_id: None,
                         client_updated_at: Some(1_700_000_000 + round * 10 + i as i64),
+                        read_client_id: None,
                     },
                 )
                 .await
@@ -92,6 +93,7 @@ async fn record_session_succeeds_for_many_concurrent_writers_on_one_pool() {
                         client_id: None,
                         utc_offset_minutes: None,
                         time_zone: None,
+                        read_client_id: None,
                     },
                 )
                 .await

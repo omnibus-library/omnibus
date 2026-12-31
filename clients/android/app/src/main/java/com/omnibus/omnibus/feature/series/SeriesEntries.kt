@@ -59,6 +59,9 @@ internal fun wholeNumber(index: String?): Long? {
     return value.toLong()
 }
 
+/** The series number a book row shows and announces: [index] trimmed, or null when it is missing or blank. */
+fun shownSeriesNumber(index: String?): String? = index?.trim()?.takeIf(String::isNotEmpty)
+
 /** The count line's author: the first creator with a non-blank name on the first book, or null. */
 fun seriesCountAuthor(books: List<Book>): String? =
     books.firstOrNull()?.creators?.firstNotNullOfOrNull { it.name.trim().takeIf(String::isNotEmpty) }

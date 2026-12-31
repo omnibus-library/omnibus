@@ -17,11 +17,18 @@ internal data class AlignmentEbookDto(
     val chapters: List<AlignmentEbookChapterDto> = emptyList(),
 )
 
-/** One EPUB chapter, where it starts as a percentage of the book. */
+/**
+ * One EPUB chapter: where it starts as a percentage of the book, the spine document it starts in, and, when it shares
+ * that document with another chapter, the CFI step path of its start. A server that predates the spine fields sends none.
+ */
 @Serializable
 internal data class AlignmentEbookChapterDto(
     val title: String = "",
     val percent: Double = 0.0,
+    @SerialName("spine_index")
+    val spineIndex: Int? = null,
+    @SerialName("anchor_path")
+    val anchorPath: String? = null,
 )
 
 /** One audio file of the book, with its length and chapter starts in seconds. */

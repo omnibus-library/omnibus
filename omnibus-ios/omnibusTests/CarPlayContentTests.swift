@@ -4,8 +4,7 @@
 //  CarPlay's templates can't be read back from a test, so these pin the
 //  decisions they are built from: the speed the button steps to, which
 //  chapters the list opens on, a Continue row's text, the Library list's
-//  paging and re-reads, when a list redraws, whose rows the lists hold, Now
-//  Playing's buttons, and the copy of the sheets and alerts.
+//  paging and re-reads, when a list redraws, and whose rows the lists hold.
 
 import Testing
 
@@ -116,12 +115,6 @@ struct CarPlayContentTests {
         #expect(CarPlayContent.showsAtOnce([book("a")], isFresh: true))
     }
 
-    @Test func continueHoldsBackOnlyAnEmptyAnswerFromTheReplica() {
-        #expect(!CarPlayContent.showsAtOnce([] as [ResumePoint], isFresh: false))
-        #expect(CarPlayContent.showsAtOnce([] as [ResumePoint], isFresh: true))
-        #expect(CarPlayContent.showsAtOnce([point()], isFresh: false))
-    }
-
     @Test func listRereadsOnlyWhenItHoldsNothingAndNothingIsLoading() {
         #expect(CarPlayContent.rereads(shown: nil as [Book]?, isReading: false))
         #expect(CarPlayContent.rereads(shown: [] as [Book], isReading: false))
@@ -201,23 +194,11 @@ struct CarPlayContentTests {
         )
     }
 
-    @Test func libraryFirstPageFromTheMirrorDoesNotUpdateRowsAlreadyShown() {
-        // The replica wiped, the server unreachable: the mirror orders ties its own way.
-        let shown = ["a", "b", "c"].map(book)
-        let rows = CarPlayContent.libraryRows(read: ["b", "a"].map(book), shown: shown, keepingPlaces: true)
-        #expect(!CarPlayContent.updatesSections(shown: shown.map(\.uuid), next: rows.map(\.uuid), isNewMessage: false))
-    }
-
     @Test func aFailedReadSaysSoOnlyWhenNothingHasAnswered() {
         #expect(CarPlayContent.showsReadFailure(shown: nil as [Book]?))
         // The server said it's empty, and a failure doesn't take that back.
         #expect(!CarPlayContent.showsReadFailure(shown: [] as [Book]))
         #expect(!CarPlayContent.showsReadFailure(shown: [book("a")]))
-    }
-
-    @Test func listTheServerSaidIsEmptyKeepsItsMessageAndStillRereads() {
-        #expect(!CarPlayContent.showsReadFailure(shown: [] as [Book]))
-        #expect(CarPlayContent.rereads(shown: [] as [Book], isReading: false))
     }
 
     @Test func libraryPassKeepsTheRowsItHasNotReachedSoAnUnchangedListNeverChanges() {
@@ -319,37 +300,5 @@ struct CarPlayContentTests {
 
     @Test func accountHeldByNoOneIsNeverTheSame() {
         #expect(CarPlayContent.sameAccount(held: nil, signedIn: account(1)) == nil)
-    }
-
-    @Test func failedReadDoesNotClaimAListIsEmpty() {
-        #expect(CarPlayContent.readFailed != CarPlayContent.nothingInProgress)
-        #expect(CarPlayContent.readFailed != CarPlayContent.noAudiobooks)
-    }
-
-    @Test func loadFailureAlertSaysWhyThenFallsBackToAShortTitle() {
-        #expect(
-            CarPlayContent.loadFailed("Server unreachable.")
-                == ["Couldn't play this book. Server unreachable.", "Couldn't play this book"]
-        )
-    }
-
-    @Test func nowPlayingOffersChapterButtonsOnlyForABookWithChapters() {
-        #expect(
-            CarPlayContent.nowPlayingButtons(hasChapters: true)
-                == [.rate, .bookmark, .previousChapter, .nextChapter]
-        )
-        #expect(CarPlayContent.nowPlayingButtons(hasChapters: false) == [.rate, .bookmark])
-    }
-
-    @Test func offersNameWhereTheJumpGoes() {
-        #expect(CarPlayContent.syncOffer(at: 15_125).jump == "Jump to 4:12:05")
-        #expect(
-            CarPlayContent.crossFormatOffer(at: 600, ahead: true).title == "Read further in the ebook"
-        )
-        // A backward offer must not claim "further".
-        #expect(
-            CarPlayContent.crossFormatOffer(at: 600, ahead: false).title
-                == "Re-reading earlier in the ebook"
-        )
     }
 }

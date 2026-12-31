@@ -190,7 +190,7 @@ Data sources do one kind of I/O and contain no business decisions.
 
 ## Testing each layer
 
-Follow [Testing](testing.md). Per layer:
+Follow the [testing conventions](../conventions/engineering/testing/principles.md). Per layer:
 
 * **Repository**: Kotest `DescribeSpec` JVM test. Construct `Default<Name>Repository` directly (no Hilt), pass `Dispatchers.Unconfined`, point `OmnibusHttpClient` at a `MockWebServer` with `TestServerBaseUrlProvider`, and use fakes for local data sources. See `DefaultAuthRepositoryTest`.
 * **Local data sources**: hand-written in-memory `Test*` fakes in `app/src/test/` that implement the interface (`TestAuthTokenStore`). Fakes can expose hooks such as `saveFailure` to simulate errors. The real implementations need a `Context` and are tested with instrumented tests.
