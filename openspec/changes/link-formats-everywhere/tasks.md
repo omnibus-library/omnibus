@@ -4,8 +4,8 @@ Each group is one PR. Groups 2, 3 and 4 don't depend on each other. "The case ta
 
 ## 1. Server: confirming again keeps the follow setting
 
-- [ ] 1.1 In `confirm_link` (`db/src/cross_format/link.rs`), drop `follow = 1` from the `ON CONFLICT` branch, keep it on insert, and replace the comment above the query. Verify with `cargo test -p omnibus-db`: new `confirm_link_keeps_follow_off_when_the_reader_turned_it_off` (same files, and stale files) and `confirm_link_turns_follow_on_after_an_unlink` in `db/src/cross_format/tests/links.rs`; `reconfirm_keeps_follow_and_clears_anchors_only_when_the_audio_set_changed` still passes.
-- [ ] 1.2 Say so in the doc comment of `post_cross_format_link` (`server/src/backend/cross_format.rs`): the first link turns following on, confirming again leaves it. Run `just openapi-gen` and verify with `cargo test -p omnibus`: `spec_matches_committed_openapi_json`.
+- [x] 1.1 In `confirm_link` (`db/src/cross_format/link.rs`), drop `follow = 1` from the `ON CONFLICT` branch, keep it on insert, and replace the comment above the query. Verify with `cargo test -p omnibus-db`: new `confirm_link_keeps_follow_off_when_the_reader_turned_it_off` (same files, and stale files) and `confirm_link_turns_follow_on_after_an_unlink` in `db/src/cross_format/tests/links.rs`; `reconfirm_keeps_follow_and_clears_anchors_only_when_the_audio_set_changed` still passes.
+- [x] 1.2 Say so in the doc comment of `post_cross_format_link` (`server/src/backend/cross_format.rs`): the first link turns following on, confirming again leaves it. Run `just openapi-gen` and verify with `cargo test -p omnibus`: `spec_matches_committed_openapi_json`.
 
 ## 2. Android: link, check and unlink from the Files tab
 

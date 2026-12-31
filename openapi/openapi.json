@@ -3393,7 +3393,7 @@
           "Progress"
         ],
         "summary": "Link a book's formats",
-        "description": "Confirms how the ebook and the audiobook line up, which turns position sync between\nthem on. Confirming again replaces the link; your sync points survive only when the\naudio files, their order, the mode and the primary narration are all unchanged. The\npath's uuid is used, not the body's `book_uuid`. `audio_order` also reorders the book's\naudio files for every user, so sending it needs the edit permission.",
+        "description": "Confirms how the ebook and the audiobook line up, which turns position sync between\nthem on. The first link also turns following on. Confirming again replaces the link but\nkeeps your follow setting; your sync points survive only when the audio files, their\norder, the mode and the primary narration are all unchanged. The path's uuid is used,\nnot the body's `book_uuid`. `audio_order` also reorders the book's audio files for every\nuser, so sending it needs the edit permission.",
         "operationId": "post_cross_format_link",
         "parameters": [
           {

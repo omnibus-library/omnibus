@@ -107,10 +107,11 @@ pub(super) async fn get_alignment(
 /// Link a book's formats
 ///
 /// Confirms how the ebook and the audiobook line up, which turns position sync between
-/// them on. Confirming again replaces the link; your sync points survive only when the
-/// audio files, their order, the mode and the primary narration are all unchanged. The
-/// path's uuid is used, not the body's `book_uuid`. `audio_order` also reorders the book's
-/// audio files for every user, so sending it needs the edit permission.
+/// them on. The first link also turns following on. Confirming again replaces the link but
+/// keeps your follow setting; your sync points survive only when the audio files, their
+/// order, the mode and the primary narration are all unchanged. The path's uuid is used,
+/// not the body's `book_uuid`. `audio_order` also reorders the book's audio files for every
+/// user, so sending it needs the edit permission.
 #[utoipa::path(
     post,
     path = "/api/books/{uuid}/cross-format-link",
