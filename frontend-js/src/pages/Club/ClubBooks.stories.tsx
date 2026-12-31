@@ -207,6 +207,17 @@ export const BetweenBooksTheOwnerStartsFromAnyRow: Story = {
   },
 };
 
+export const AnUpNextBookLinksToItsPage: Story = {
+  play: async ({ canvas, userEvent }) => {
+    const panel = await openBooks(canvas, userEvent);
+
+    await expect(panel.getByRole("link", { name: "Hyperion" })).toHaveAttribute(
+      "href",
+      `/books/${CLUB_BOOKS.hyperion.uuid}`,
+    );
+  },
+};
+
 export const PastBooksGoByYearWithAll: Story = {
   beforeEach() {
     const books = Object.values(CLUB_BOOKS).filter(
