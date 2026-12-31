@@ -8,13 +8,13 @@
 
 **Goals**
 
-- Discover the sideloaded Omnibus build on Android Auto and control the audiobook already loaded on the phone.
+- Open Omnibus on Android Auto, see Home's audiobook Continue cards, and resume one through the phone's playback session.
 - Show the cover thumbnail, chapter and book metadata, and chapter scrubber above the phone player's transport controls.
 - Verify the same session and playback position on the phone, Desktop Head Unit, and a parked vehicle.
 
 **Non-Goals**
 
-- In-car catalog, search, title selection, voice requests, or resume from a cold session.
+- Full in-car catalog, search, title selection outside Continue Listening, or voice requests.
 - Connect-time autoplay, car-specific sync offers, Android Automotive OS, or Google Play distribution.
 
 ## Decisions
@@ -27,11 +27,23 @@ The mockups show a loaded chapter, a compact paused layout, a book without chapt
 | --- | --- |
 | ![Approved Now Playing mockup at wide width](mockups/now-playing.png) | ![Approved Now Playing mockup at compact width](mockups/now-playing-compact.png) |
 
+### Approved Continue Listening mockups
+
+The launcher shows the same audiobook entries as Home, with the host's Now Playing affordance when playback is available. The host renders the rows, progress indicators, and messages. Their exact arrangement and copy may vary with the head unit.
+
+| Wide display | Compact display | Light display |
+| --- | --- | --- |
+| ![Continue Listening in a wide layout](mockups/continue-listening.png) | ![Continue Listening in a compact layout](mockups/continue-listening-compact.png) | ![Continue Listening in a light layout](mockups/continue-listening-light.png) |
+
 ### Expose the existing session to the projection host
 
-Promote `AudiobookPlaybackService` to `MediaLibraryService` and build one `MediaLibrarySession` around its current player and callback. Declare the Media3 library and legacy media browser actions and add the Android Auto media descriptor to the application manifest. Preserve the app's existing explicit service connection, session activity, and foreground playback lifecycle. Use a minimal root with an empty child list for host discovery. Opening that root needs no account or library request. Media selection and search have no capability in this slice. [Media3 library service](https://developer.android.com/media/media3/session/serve-content), [Android Auto manifest setup](https://developer.android.com/training/cars/media/auto)
+Expose one `MediaLibrarySession` from `AudiobookPlaybackService` and keep the existing service connection, session activity, and foreground playback lifecycle. The Android Auto launcher asks for browse content separately from the playback controls. Serve a browsable Continue Listening node for hosts that require browsable top-level children, with the listening cards as playable entries. [Media3 library service](https://developer.android.com/media/media3/session/serve-content), [Android Auto browse hierarchy](https://developer.android.com/training/cars/media/create-media-browser/content-hierarchy)
 
-When Android Auto connects or disconnects, let the existing service and platform handle audio routing and lifecycle. Play and Pause use the loaded item and the existing controller path, including the pause notification to the controller. Guard the projected host's Play request when there is no loaded book so it cannot activate the wrapper's existing most-recent fallback. Keep that fallback available to its existing callers. Distinguish a loaded book undergoing recovery from an empty session so playback recovery can still run.
+### Share Home's Continue selection and resume behavior
+
+Use [`LibraryRepository.getRecentProgressFlow()`](../../../app/src/main/java/com/omnibus/omnibus/data/library/LibraryRepository.kt) with Home's default limit, then apply the same selection and progress rules as [`ContinueCards`](../../../app/src/main/java/com/omnibus/omnibus/feature/library/ContinueCards.kt) before filtering to the cards presented as Listening. In particular, the five-card Home limit is applied to the combined reading and listening list. Use the existing cover pipeline and bounded thumbnails for browse art. Refresh recent progress on browse and validate the selected card against recent progress in the active session. Unknown cards and responses from a previous account or library cannot select a title.
+
+Keep one player and one controller. Resolve a playback request from the head unit's opaque media ID to its Continue card. Route that card's book and file to the same controller path used by Home to resolve its saved position. If the selected book is already loaded, resume the existing session at its current position. The car's selection never passes an external media URI to ExoPlayer. Keep unsolicited connection events separate from explicit selection and playback commands.
 
 ### Use the existing chapter timeline and transport rules
 
@@ -44,5 +56,5 @@ Use Media3's projected-host identification for presentation and the existing ses
 ## Risks / Trade-offs
 
 - Platform media sessions and host layouts can differ in time-label format, action order, and overflow placement. Verify the elapsed and total values and access to all applicable actions on the Desktop Head Unit and the target parked car. Record differences from the approved mockup. If the host cannot present total chapter runtime or exposes no path to an action, resolve that discrepancy before marking the MVP verified.
-- The media browser root is intentionally minimal. Test that the projected host can reach the loaded session from the Omnibus app entry with the phone already playing and with the phone paused. If a host requires a playable browse item to reach Now Playing, review that behavior before adding a browse surface.
+- Verify discovery and playable rows through the legacy media browser as well as Media3. On the Desktop Head Unit and a parked car, enter through the Omnibus app icon with the phone app closed, select a recent audiobook, and confirm Now Playing opens at its saved position. Repeat with a book already loaded.
 - An instrumented controller can verify commands and metadata, while a projected host is needed to verify the rendered interface. Validate the sideloaded APK with Android Auto developer mode and unknown sources enabled. [Android Auto testing](https://developer.android.com/training/cars/testing)

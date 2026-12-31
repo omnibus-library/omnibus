@@ -2,13 +2,13 @@
 
 ## Purpose
 
-Let a listener control the audiobook loaded on their phone from Android Auto's Now Playing screen.
+Let a listener resume the audiobooks shown on Home and control the shared audiobook session from Android Auto.
 
 ## ADDED Requirements
 
 ### Requirement: Android Auto media app discovery
 
-Omnibus MUST be available as a media app on a projected Android Auto head unit when the phone's installed build is eligible for discovery. Opening or closing the Android Auto media connection MUST NOT by itself start or stop audiobook playback. The car MUST control the audiobook the listener opened on the phone. Without a loaded book, the car MUST NOT start a book or present a browsable audiobook catalog.
+Omnibus MUST be available as a media app on a projected Android Auto head unit when the phone's installed build is eligible for discovery. Opening or closing the Android Auto media connection MUST NOT by itself start or stop audiobook playback. The car MUST offer Continue Listening and control the same playback session as the phone.
 
 #### Scenario: Find the sideloaded build
 
@@ -20,10 +20,48 @@ Omnibus MUST be available as a media app on a projected Android Auto head unit w
 - **WHEN** Android Auto connects or disconnects without issuing a playback request
 - **THEN** Omnibus issues no play or pause action in response to the connection change
 
-#### Scenario: Open Omnibus with no book loaded
+### Requirement: Continue Listening in the car
 
-- **WHEN** the listener opens Omnibus in Android Auto or requests Play with no audiobook loaded on the phone
-- **THEN** no audiobook starts, and the car offers no catalog or playable book selection
+Continue Listening MUST take the cards presented as audiobooks from Home's current Continue list, preserving order, cover, and saved progress. A request MUST be scoped to the active library and account. Omnibus MUST distinguish an empty list from a failed read and MUST keep the existing playback session available when a list read fails.
+
+#### Scenario: Show the same audiobook cards as Home
+
+- **WHEN** Home's Continue list contains both reading and listening cards
+- **THEN** the car shows the listening cards in the same order, with their book details and progress
+
+#### Scenario: Open Omnibus with no recent audiobooks
+
+- **WHEN** the Continue list is empty or contains only reading cards and no audiobook is loaded
+- **THEN** the car offers no playable title and no audiobook starts
+
+#### Scenario: Continue Listening is unavailable
+
+- **WHEN** recent progress cannot be read
+- **THEN** the car indicates the list is unavailable and any loaded audiobook remains available through the existing playback session
+
+#### Scenario: Refresh after an account or library change
+
+- **WHEN** the account or active library changes while the car is connected
+- **THEN** the old cards are removed and only cards from the active account and library are available
+
+### Requirement: Select a Continue Listening card
+
+Selecting a card MUST open Now Playing and resume that audiobook using the phone's normal saved-position and file selection. If that book is already loaded, the session MUST continue it at its current position. The car MUST reject a selection from an expired list or a different account or library. Opening the list alone MUST leave playback as it was.
+
+#### Scenario: Resume an audiobook with the phone app closed
+
+- **WHEN** the listener selects a Continue Listening card without a book loaded on the phone
+- **THEN** the shared player loads that audiobook at its saved position and Android Auto opens Now Playing
+
+#### Scenario: Select the audiobook already playing
+
+- **WHEN** the listener selects a Continue Listening card for the audiobook already loaded on the phone
+- **THEN** Android Auto opens Now Playing at the current position without reloading the book
+
+#### Scenario: Reject a stale entry
+
+- **WHEN** a controller selects a card outside the current Continue Listening list
+- **THEN** the player's book and position do not change
 
 ### Requirement: Now Playing cover and chapter timeline
 
