@@ -71,6 +71,8 @@ export default defineConfig({
           name: "storybook",
           // Chromium under load drops the odd play function.
           retry: 1,
+          // addon-vitest turns these off unless set; reduceMotion's cdp() needs both.
+          api: { allowWrite: true, allowExec: true },
           browser: {
             enabled: true,
             headless: true,
