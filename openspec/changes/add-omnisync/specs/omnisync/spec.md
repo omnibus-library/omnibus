@@ -39,6 +39,10 @@ For a book whose formats are linked with follow mode on, a Kobo or KOReader devi
 - **WHEN** a reader listens to chapter 5 on the web player, stops mid-chapter, and syncs their Kobo
 - **THEN** the Kobo opens the book at the position holding the word where listening stopped
 
+#### Scenario: Listening then picking up KOReader
+- **WHEN** a reader listens on the web player, stops mid-chapter, and opens the book on a KOReader that syncs progress with the server
+- **THEN** KOReader's next pull returns the position holding the word where listening stopped
+
 #### Scenario: Reading on KOReader then listening
 - **WHEN** a reader's KOReader pushes a position through progress sync and the reader then opens the audiobook on the web
 - **THEN** playback resumes at the word KOReader reported
@@ -109,24 +113,64 @@ A book SHALL map positions through the existing tiers, exactly as before this ch
 - **WHEN** a linked reader switches formats while the book's map is being generated
 - **THEN** the position maps by matched chapters or percentage, as it did before this change
 
-### Requirement: A map below 90% coverage fails
-Coverage SHALL be the share of the ebook's narrated words that the map matched. A generation that ends with coverage below 90% SHALL fail with a reason that gives the share matched, and SHALL NOT be used. A map at 90% or above SHALL be used, and positions in an unmatched stretch longer than one chapter SHALL map through the existing tiers for that stretch.
+### Requirement: Matching picks up again after a cut
+When the audio leaves out a stretch of the ebook's text, matching SHALL find where the audio picks up and continue from there, so the words after the cut can still match. The text the audio left out SHALL count as unmatched.
+
+#### Scenario: Pages cut from a chapter
+- **WHEN** a recording leaves out three pages from the middle of chapter 9
+- **THEN** the words after the cut match, and the three pages are unmatched
+
+#### Scenario: A whole chapter cut
+- **WHEN** a recording leaves out chapter 14 entirely, and the ebook's chapters don't pair with the audio's chapter marks
+- **THEN** matching picks up again at chapter 15
+
+### Requirement: A map is judged on its text and its audio
+Text matched SHALL be the share of the ebook's narrated words the map matched, leaving out a trailing run of whole documents with almost none of their words matched, up to 15% of the narrated words. Audio matched SHALL be the share of the audio, in 30-second stretches, holding a matched word. A generation SHALL fail, with a reason giving the share, when audio matched is below 80% or text matched is below 50%, and SHALL NOT be used.
 
 #### Scenario: Wrong pair picked
 - **WHEN** an admin generates a map for an EPUB and an audiobook of different books, and 4% of the words match
 - **THEN** the map fails, the sync row says it couldn't match and that only 4% of the text lined up, and readers keep today's sync
 
-#### Scenario: Abridged recording
-- **WHEN** a map's audio skips sections of the ebook and 84% of the words match
-- **THEN** the map fails, and readers keep today's sync
+#### Scenario: Audio that doesn't follow the text
+- **WHEN** 70% of the text matches but only 60% of the audio holds a matched word
+- **THEN** the map fails, and the sync row says only 60% of the audio lined up
 
-#### Scenario: Short gap in a usable map
-- **WHEN** a map reaches 96% coverage and its audio skips one long chapter the ebook contains
-- **THEN** the map is used, positions in matched chapters map by word, and positions in the skipped chapter map through the existing tiers
+#### Scenario: Ebook-only text at the end
+- **WHEN** the ebook ends with a bonus chapter and acknowledgments the audiobook doesn't narrate, 10% of its words, and the rest matches 96%
+- **THEN** text matched leaves that text out, and the map is used as matched word by word
 
 #### Scenario: Regenerating below the floor
-- **WHEN** an admin regenerates a book whose map is ready, and the new run reaches only 80% coverage
+- **WHEN** an admin regenerates a book whose map is ready, and the new run matches only 40% of the text
 - **THEN** the new run fails and the previous map stays in use
+
+### Requirement: A recording that stops early fails
+When the trailing run of documents with almost none of their words matched holds more than 15% of the narrated words, the generation SHALL fail with a reason that says where the audio ends, and SHALL NOT be used.
+
+#### Scenario: Recording that stops early
+- **WHEN** a map's audio ends 80% of the way through the ebook and the text it covers matches 97%
+- **THEN** the map fails, the sync row says the audio ends at 80% of the text, and readers keep today's sync
+
+### Requirement: An abridged recording gives a partial map
+A map that passes with text matched below 90% SHALL be used as an abridged map, at once and without an admin's approval. The sync row SHALL say it is abridged and give the share of the text matched. A map at 90% or above SHALL be called matched word by word.
+
+#### Scenario: Dramatized recording
+- **WHEN** a full-cast dramatization leaves out a third of the ebook's narration, and 64% of the text and 91% of the audio match
+- **THEN** the map is used, and the sync row says the formats are matched, abridged, with 64% of the text
+
+#### Scenario: Abridged recording
+- **WHEN** a map's audio skips sections of the ebook and 84% of the words match
+- **THEN** the map is used as an abridged map
+
+### Requirement: Gaps in a map
+In a map with 90% or more of its text matched, a position in an unmatched stretch that holds a whole chapter SHALL map through the existing tiers for that stretch. In an abridged map, a position in an unmatched stretch of any length SHALL map to the next matched word, as any unmatched word does.
+
+#### Scenario: Short gap in a usable map
+- **WHEN** a map reaches 96% of the text and its audio skips one long chapter the ebook contains
+- **THEN** the map is used, positions in matched chapters map by word, and positions in the skipped chapter map through the existing tiers
+
+#### Scenario: Chapter cut from an abridged map
+- **WHEN** an abridged map's audio leaves out chapter 14, and a reader reading chapter 14 opens the audiobook
+- **THEN** playback starts at the first matched word of chapter 15
 
 ### Requirement: Maps are generated only when an admin asks
 A map SHALL be generated only when an admin completes the *Generate* (or *Regenerate*) flow for that book in the **Files & Details** tab of the web book page. Nothing else SHALL start generation: not a scan, a new or changed file, a link being confirmed, a server restart, a model change, or the admin turning Omnisync on.
@@ -148,7 +192,7 @@ A map SHALL be generated only when an admin completes the *Generate* (or *Regene
 - **THEN** the book is queued, and its sync row shows it waiting, then its progress, then the result
 
 ### Requirement: Only admins can generate or remove a map
-The Files & Details tab SHALL show *Generate*, *Regenerate* and *Remove* only to admins, and only while Omnisync is turned on, its model is installed, and the book has both an EPUB and an audiobook. The REST API SHALL refuse generate, regenerate and remove requests from anyone else, and nothing SHALL change.
+The Files & Details tab SHALL show *Generate*, *Cancel*, *Regenerate* and *Remove* only to admins, and only while Omnisync is turned on, its model is installed, and the book has both an EPUB and an audiobook. The REST API SHALL refuse generate, regenerate and remove requests from anyone else, and nothing SHALL change.
 
 #### Scenario: Omnisync off
 - **WHEN** Omnisync is off and an admin opens a book's Files & Details tab
@@ -178,7 +222,7 @@ The Files & Details tab SHALL show *Generate*, *Regenerate* and *Remove* only to
 - **THEN** the request is refused and nothing is queued
 
 ### Requirement: The admin's choice is the only source of a map's files
-The generate flow SHALL open with nothing selected, and SHALL NOT start generation until one ebook file and one audio source are selected. The server SHALL NOT choose a map's files from any reader's link or from the book's served file. Before the admin confirms, the flow SHALL state roughly how long generation will take.
+The generate flow SHALL open with nothing selected, and SHALL NOT start generation until one ebook file and one audio source are selected. The server SHALL NOT choose a map's files from any reader's link or from the book's served file. Before the admin confirms, the flow SHALL say that generation can take an hour or more and that one book is matched at a time.
 
 #### Scenario: Nothing picked yet
 - **WHEN** an admin opens the generate flow and picks only an EPUB
@@ -186,7 +230,7 @@ The generate flow SHALL open with nothing selected, and SHALL NOT start generati
 
 #### Scenario: Confirming shows the cost
 - **WHEN** an admin has picked an EPUB and an audio source
-- **THEN** the flow says roughly how long generation will take on this server before the admin confirms
+- **THEN** the flow says that matching can take an hour or more, and that one book is matched at a time, before the admin confirms
 
 #### Scenario: Regenerating
 - **WHEN** an admin presses *Regenerate* on a book with a map
@@ -234,14 +278,14 @@ While a book's map is being regenerated, the existing map SHALL stay in use unle
 - **THEN** readers on the old pair keep the old map until the new one is ready, and from then on only readers on the new pair map by word
 
 ### Requirement: An admin can remove a book's map
-Pressing *Remove* SHALL delete the book's map, and SHALL cancel the book's generation if it is queued or running. The book SHALL then map through the existing tiers until an admin generates a map again.
+Pressing *Remove* SHALL delete the book's map. The book SHALL then map through the existing tiers until an admin generates a map again. While a book's generation is queued or running, the sync row SHALL offer *Cancel*, which SHALL stop it and take it out of the queue.
 
 #### Scenario: Removing a bad map
 - **WHEN** an admin removes a book's map
 - **THEN** positions map through the existing tiers, and nothing regenerates the map on its own
 
-#### Scenario: Removing a queued request
-- **WHEN** an admin removes a book's map while its generation is waiting in the queue
+#### Scenario: Cancelling a queued request
+- **WHEN** an admin presses *Cancel* while a book's generation is waiting in the queue
 - **THEN** the request leaves the queue and no map is generated
 
 ### Requirement: A map stops being used when its own files change
@@ -267,7 +311,7 @@ Books whose language is not English SHALL not offer *Generate*, and their sync r
 - **THEN** *Generate* isn't offered, and the sync row says the language isn't supported yet
 
 ### Requirement: Readers can see how a book is matched on the web
-For a book with both formats, the web Files & Details tab SHALL say whether its formats are matched word by word, waiting to be matched, being matched (with progress), out of date, or failed and why, including when too little of the text matched. The REST API's resume and alignment responses SHALL say when a position came from a map. The UI SHALL describe this in plain words, without terms such as "alignment", "CTC" or "media overlay".
+For a book with both formats, the web Files & Details tab SHALL say whether its formats are matched word by word, matched but abridged (with the share of the text), waiting to be matched, being matched (with progress), out of date, or failed and why. The REST API's resume and alignment responses SHALL say when a position came from a map. The UI SHALL describe this in plain words, without terms such as "alignment", "CTC" or "media overlay".
 
 #### Scenario: Map ready
 - **WHEN** a reader opens the Files & Details tab of a book with a usable map
@@ -277,9 +321,13 @@ For a book with both formats, the web Files & Details tab SHALL say whether its 
 - **WHEN** the book's map is being generated
 - **THEN** the sync row says the book is being matched and shows how far along it is
 
+#### Scenario: Abridged map
+- **WHEN** a reader opens the Files & Details tab of a book whose map matched 64% of the text
+- **THEN** the sync row says the formats are matched, abridged, with 64% of the text
+
 #### Scenario: Too little matched
-- **WHEN** a book's map failed because 72% of its words matched
-- **THEN** the sync row says the formats couldn't be matched and that 72% of the text lined up
+- **WHEN** a book's map failed because 41% of its words matched
+- **THEN** the sync row says the formats couldn't be matched and that 41% of the text lined up
 
 ### Requirement: The sync row names the mapped pair
 When a book has a map, the web Files & Details sync row SHALL name the ebook file and the audio the map covers, so a reader on another pair can see why their book isn't matched word by word.
@@ -289,7 +337,7 @@ When a book has a map, the web Files & Details sync row SHALL name the ebook fil
 - **THEN** the sync row names the mapped EPUB and narration A's file
 
 ### Requirement: Admins control Omnisync
-An admin SHALL be able to turn Omnisync on and off from the Admin page. Turning it on SHALL fetch the model before any control is offered, and SHALL show download progress and any failure. Turning it off SHALL hide every generate control, cancel queued requests and stop the one running. Maps already made SHALL stay in use while it is off. The Admin page SHALL show the book being generated and how many are waiting.
+An admin SHALL be able to turn Omnisync on and off from the Admin page. Turning it on SHALL fetch the model before any control is offered, and SHALL show download progress and any failure. After a failed download the Admin page SHALL offer to try again. Turning it off SHALL hide every generate control, cancel queued requests and stop the one running. Maps already made SHALL stay in use while it is off. The Admin page SHALL show the book being generated and how many are waiting.
 
 #### Scenario: First enable
 - **WHEN** an admin turns Omnisync on for the first time
@@ -297,7 +345,7 @@ An admin SHALL be able to turn Omnisync on and off from the Admin page. Turning 
 
 #### Scenario: Model download fails
 - **WHEN** the model cannot be downloaded or fails its checksum
-- **THEN** the admin card says why, no generate control is offered, and every book keeps its current sync
+- **THEN** the admin card says why and offers *Try again*, no generate control is offered, and every book keeps its current sync
 
 #### Scenario: Turning Omnisync off mid-generation
 - **WHEN** an admin turns Omnisync off while one map is generating and two are queued
