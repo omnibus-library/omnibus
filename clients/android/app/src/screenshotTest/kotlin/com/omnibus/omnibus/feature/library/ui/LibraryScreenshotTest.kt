@@ -19,11 +19,11 @@ import com.omnibus.omnibus.data.library.Shelf
 import com.omnibus.omnibus.data.library.ShelfKind
 import com.omnibus.omnibus.data.library.ShelfPreview
 import com.omnibus.omnibus.data.library.ShelfVisibility
-import com.omnibus.omnibus.feature.library.ContinueCard
+import com.omnibus.omnibus.data.library.ContinueCard
 import com.omnibus.omnibus.feature.library.LibraryUIState
 import com.omnibus.omnibus.feature.library.continuePageCount
-import com.omnibus.omnibus.feature.library.PositionLabel
-import com.omnibus.omnibus.feature.library.RelativeAge
+import com.omnibus.omnibus.data.library.PositionLabel
+import com.omnibus.omnibus.data.library.RelativeAge
 import com.omnibus.omnibus.screenshot.Shot
 
 /**

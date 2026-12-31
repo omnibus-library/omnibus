@@ -3,6 +3,7 @@ package com.omnibus.omnibus.data.audiobook.playback.media3
 import android.Manifest
 import android.app.NotificationManager
 import android.content.ComponentName
+import android.media.browse.MediaBrowser as PlatformBrowser
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
@@ -12,7 +13,6 @@ import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.CommandButton
-import androidx.media3.session.LibraryResult
 import androidx.media3.session.MediaBrowser
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
@@ -22,6 +22,7 @@ import com.omnibus.omnibus.data.audiobook.playback.Chapter
 import com.omnibus.omnibus.data.audiobook.playback.NowPlaying
 import com.omnibus.omnibus.data.audiobook.playback.NowPlayingImage
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.CompletableFuture
 import android.media.MediaMetadata as PlatformMetadata
 import android.media.session.MediaController as PlatformController
 import org.junit.After
@@ -117,25 +118,48 @@ class AudiobookPlaybackServiceTest {
         assertEquals(R.xml.automotive_app_desc, app.metaData.getInt("com.google.android.gms.car.application"))
     }
 
-    // Scenario: android-auto-playback › Open Omnibus with no book loaded
     @Test
-    fun theBrowserRootContainsNoPlayableItems() {
+    fun theLegacyLauncherOpensContinueListeningWithoutStartingAudio() {
         val phone = connect()
         // The service can stay alive while a previous controller's unbind is in flight.
         onMain { requireNotNull(bridge.player).clearMediaItems() }
         awaitUntil("the phone player to have no loaded media") { phone.mediaItemCount == 0 }
 
-        val browser = connectBrowser()
-        val root = onMain { browser.getLibraryRoot(null) }.get(WAIT_MILLIS, TimeUnit.MILLISECONDS)
-        assertEquals(LibraryResult.RESULT_SUCCESS, root.resultCode)
-        val item = requireNotNull(root.value)
-        assertEquals(true, item.mediaMetadata.isBrowsable)
-        assertEquals(false, item.mediaMetadata.isPlayable)
-        val children = onMain { browser.getChildren(item.mediaId, 0, 10, null) }.get(WAIT_MILLIS, TimeUnit.MILLISECONDS)
-        assertEquals(LibraryResult.RESULT_SUCCESS, children.resultCode)
-        assertTrue(requireNotNull(children.value).isEmpty())
-        assertEquals(0, onMain { browser.mediaItemCount })
-        assertFalse(onMain { browser.playWhenReady })
+        val connected = CompletableFuture<Unit>()
+        val children = CompletableFuture<List<PlatformBrowser.MediaItem>>()
+        val browser = onMain {
+            PlatformBrowser(
+                context,
+                ComponentName(context, AudiobookPlaybackService::class.java),
+                object : PlatformBrowser.ConnectionCallback() {
+                    override fun onConnected() { connected.complete(Unit) }
+                    override fun onConnectionFailed() { connected.completeExceptionally(AssertionError("Browse connection failed")) }
+                },
+                null,
+            ).also { it.connect() }
+        }
+        try {
+            connected.get(WAIT_MILLIS, TimeUnit.MILLISECONDS)
+            onMain {
+                browser.subscribe(browser.root, object : PlatformBrowser.SubscriptionCallback() {
+                    override fun onChildrenLoaded(parentId: String, items: List<PlatformBrowser.MediaItem>) {
+                        children.complete(items)
+                    }
+
+                    override fun onError(parentId: String) {
+                        children.completeExceptionally(AssertionError("Root children failed to load"))
+                    }
+                })
+            }
+            val entry = children.get(WAIT_MILLIS, TimeUnit.MILLISECONDS).single()
+            assertEquals(CarContinueListening.CONTINUE_ID, entry.mediaId)
+            assertTrue(entry.isBrowsable)
+            assertFalse(entry.isPlayable)
+            assertEquals(0, onMain { phone.mediaItemCount })
+            assertFalse(onMain { phone.playWhenReady })
+        } finally {
+            onMain { browser.disconnect() }
+        }
     }
 
     // Scenario: android-auto-playback › Connect or disconnect without a playback request

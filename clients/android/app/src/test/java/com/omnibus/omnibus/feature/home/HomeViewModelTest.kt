@@ -28,7 +28,7 @@ import com.omnibus.omnibus.data.requests.toRequestViewer
 import com.omnibus.omnibus.data.stats.randomReadingActivity
 import com.omnibus.omnibus.data.stats.randomStatsSummary
 import com.omnibus.omnibus.feature.library.ResumeTarget
-import com.omnibus.omnibus.feature.library.cardId
+import com.omnibus.omnibus.data.library.cardId
 import com.omnibus.omnibus.testing.TestTimeSource
 import com.omnibus.omnibus.data.home.WidgetKind
 import com.omnibus.omnibus.data.home.WidgetSize

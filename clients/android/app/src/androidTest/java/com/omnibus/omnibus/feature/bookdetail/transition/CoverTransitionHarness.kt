@@ -33,10 +33,10 @@ import com.omnibus.omnibus.feature.bookdetail.slots.BookDetailSlots
 import com.omnibus.omnibus.feature.bookdetail.testDetailBook
 import com.omnibus.omnibus.feature.bookdetail.ui.BookDetailScreenContent
 import com.omnibus.omnibus.feature.bookdetail.ui.BookDetailTestTags
-import com.omnibus.omnibus.feature.library.ContinueCard
+import com.omnibus.omnibus.data.library.ContinueCard
 import com.omnibus.omnibus.feature.library.LibraryUIState
-import com.omnibus.omnibus.feature.library.PositionLabel
-import com.omnibus.omnibus.feature.library.RelativeAge
+import com.omnibus.omnibus.data.library.PositionLabel
+import com.omnibus.omnibus.data.library.RelativeAge
 import com.omnibus.omnibus.feature.library.ui.LibraryScreenContent
 import com.omnibus.omnibus.ui.theme.OmnibusTheme
 import kotlinx.serialization.Serializable

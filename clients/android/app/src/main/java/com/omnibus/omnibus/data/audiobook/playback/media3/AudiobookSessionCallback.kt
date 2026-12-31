@@ -2,10 +2,13 @@ package com.omnibus.omnibus.data.audiobook.playback.media3
 
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
+import android.os.Process
 import android.view.KeyEvent
 import androidx.annotation.OptIn
 import androidx.core.content.IntentCompat
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
@@ -24,15 +27,19 @@ import com.omnibus.omnibus.R
 import com.omnibus.omnibus.data.audiobook.playback.AudiobookController
 import com.omnibus.omnibus.data.audiobook.playback.NowPlaying
 import com.omnibus.omnibus.data.audiobook.playback.RemoteTransport
+import kotlinx.coroutines.CancellationException
 
 /**
- * Exposes discovery and transport for the audiobook on the phone, including Android Auto's empty browse root.
+ * Exposes Continue Listening and transport for the phone's audiobook session.
  */
 @OptIn(UnstableApi::class)
 internal class AudiobookSessionCallback(
     private val player: ChapterForwardingPlayer,
+    private val continueListening: CarContinueListening? = null,
     private val audiobookController: () -> AudiobookController,
 ) : MediaLibrarySession.Callback {
+
+    private var selectionGeneration = 0L
 
     override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult {
         val isAuto = session.isAutoCompanionController(controller)
@@ -44,7 +51,8 @@ internal class AudiobookSessionCallback(
         }
         val playerCommands = MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS.buildUpon()
         if (isAuto) {
-            playerCommands.remove(Player.COMMAND_SET_MEDIA_ITEM).remove(Player.COMMAND_CHANGE_MEDIA_ITEMS)
+            playerCommands.remove(Player.COMMAND_CHANGE_MEDIA_ITEMS)
+            if (!canBrowse(session, controller)) playerCommands.remove(Player.COMMAND_SET_MEDIA_ITEM)
         }
         return MediaSession.ConnectionResult.AcceptedResultBuilder(session, controller)
             .setAvailableSessionCommands(commands.build())
@@ -78,10 +86,62 @@ internal class AudiobookSessionCallback(
         page: Int,
         pageSize: Int,
         params: LibraryParams?,
-    ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = Futures.immediateFuture(
-        if (parentId == ROOT.mediaId) LibraryResult.ofItemList(emptyList(), params)
-        else LibraryResult.ofError(LibraryResult.RESULT_ERROR_BAD_VALUE),
-    )
+    ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
+        val browse = continueListening?.takeIf { canBrowse(session, browser) }
+        return when (parentId) {
+            ROOT.mediaId -> Futures.immediateFuture(LibraryResult.ofItemList(listOfNotNull(browse?.section), params))
+            CarContinueListening.CONTINUE_ID -> browse?.request { browse.listing(page, pageSize, params) }
+                ?: Futures.immediateFuture(LibraryResult.ofError(LibraryResult.RESULT_ERROR_PERMISSION_DENIED))
+            else -> Futures.immediateFuture(LibraryResult.ofError(LibraryResult.RESULT_ERROR_BAD_VALUE))
+        }
+    }
+
+    override fun onGetItem(
+        session: MediaLibrarySession,
+        browser: MediaSession.ControllerInfo,
+        mediaId: String,
+    ): ListenableFuture<LibraryResult<MediaItem>> {
+        if (mediaId == ROOT.mediaId) return Futures.immediateFuture(LibraryResult.ofItem(ROOT, null))
+        val browse = continueListening?.takeIf { canBrowse(session, browser) }
+            ?: return Futures.immediateFuture(LibraryResult.ofError(LibraryResult.RESULT_ERROR_PERMISSION_DENIED))
+        return if (mediaId == CarContinueListening.CONTINUE_ID) {
+            Futures.immediateFuture(LibraryResult.ofItem(browse.section, null))
+        } else {
+            browse.request { browse.item(mediaId) }
+        }
+    }
+
+    override fun onSetMediaItems(
+        session: MediaSession,
+        controller: MediaSession.ControllerInfo,
+        mediaItems: List<MediaItem>,
+        startIndex: Int,
+        startPositionMs: Long,
+    ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
+        val browse = continueListening?.takeIf { canBrowse(session, controller) }
+        val requested = mediaItems.singleOrNull()
+        if (!session.isAutoCompanionController(controller) &&
+            mediaItems.none { it.mediaId.startsWith("${CarContinueListening.CONTINUE_ID}/") }
+        ) {
+            return super.onSetMediaItems(session, controller, mediaItems, startIndex, startPositionMs)
+        }
+        if (browse == null || requested == null) {
+            return Futures.immediateFailedFuture(UnsupportedOperationException("Only a Continue Listening card can be selected"))
+        }
+        val generation = ++selectionGeneration
+        return browse.request {
+            val selection = browse.selection(requested.mediaId)
+                ?: throw IllegalArgumentException("The Continue Listening card is unavailable")
+            if (generation != selectionGeneration) throw CancellationException("A newer Continue Listening card was selected")
+            // The forwarding player consumes this private tag. ExoPlayer never receives the placeholder URI.
+            val item = MediaItem.Builder().setMediaId(requested.mediaId).setUri(CONTINUE_URI).setTag(selection).build()
+            MediaSession.MediaItemsWithStartPosition(listOf(item), C.INDEX_UNSET, C.TIME_UNSET)
+        }
+    }
+
+    private fun canBrowse(session: MediaSession, controller: MediaSession.ControllerInfo): Boolean =
+        controller.uid == Process.myUid() ||
+            session.isAutoCompanionController(controller) && (controller.isPackageNameVerified || controller.isTrusted)
 
     override fun onCustomCommand(
         session: MediaSession,
@@ -117,6 +177,8 @@ internal class AudiobookSessionCallback(
         val SKIP_FORWARD = SessionCommand(SKIP_FORWARD_ACTION, Bundle.EMPTY)
         val PREVIOUS_CHAPTER = SessionCommand("com.omnibus.omnibus.audiobook.PREVIOUS_CHAPTER", Bundle.EMPTY)
         val NEXT_CHAPTER = SessionCommand("com.omnibus.omnibus.audiobook.NEXT_CHAPTER", Bundle.EMPTY)
+
+        private val CONTINUE_URI = Uri.parse("omnibus://continue-listening")
 
         private val ROOT = MediaItem.Builder()
             .setMediaId("omnibus-playback-root")

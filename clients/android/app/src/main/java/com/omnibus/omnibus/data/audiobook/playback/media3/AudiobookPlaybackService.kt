@@ -11,6 +11,7 @@ import androidx.media3.session.MediaSession
 import com.omnibus.omnibus.R
 import com.omnibus.omnibus.data.audiobook.playback.AudiobookController
 import com.omnibus.omnibus.data.audiobook.playback.RemotePressFilter
+import com.omnibus.omnibus.data.library.MAX_CONTINUE_CARDS
 import com.omnibus.omnibus.di.TimeSource
 import dagger.Lazy
 import dagger.hilt.android.AndroidEntryPoint
@@ -32,8 +33,11 @@ class AudiobookPlaybackService : MediaLibraryService() {
 
     @Inject lateinit var timeSource: TimeSource
 
+    @Inject internal lateinit var continueListening: CarContinueListening
+
     private var player: ChapterForwardingPlayer? = null
     private var session: MediaLibrarySession? = null
+    private var browseBookUuid: String? = null
 
     override fun onCreate() {
         super.onCreate() // Hilt injects here.
@@ -43,10 +47,13 @@ class AudiobookPlaybackService : MediaLibraryService() {
                 .build(),
         )
         val exo = playerFactory.createPlayer()
-        val forwarding = ChapterForwardingPlayer(exo, bridge, RemotePressFilter(timeSource)) {
+        val forwarding = ChapterForwardingPlayer(exo, bridge, RemotePressFilter(timeSource), ::selectCarBook) {
             controller.get().play()
         }
-        val builder = MediaLibrarySession.Builder(this, forwarding, AudiobookSessionCallback(forwarding, controller::get))
+        val builder = MediaLibrarySession.Builder(
+            this, forwarding, AudiobookSessionCallback(forwarding, continueListening, controller::get),
+        )
+            .setLibraryErrorReplicationMode(MediaLibrarySession.LIBRARY_ERROR_REPLICATION_MODE_NONE)
             .setMediaButtonPreferences(AudiobookSessionCallback.buttons(this, bridge.nowPlaying))
             .setBitmapLoader(
                 CacheBitmapLoader(
@@ -70,6 +77,7 @@ class AudiobookPlaybackService : MediaLibraryService() {
         bridge.mediaSession = built
         bridge.attach(exo)
         bridge.addNowPlayingListener(::refreshTransportButtons)
+        continueListening.observeAccount(::refreshContinueListening)
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = session
@@ -78,10 +86,27 @@ class AudiobookPlaybackService : MediaLibraryService() {
         val current = session ?: return
         val buttons = AudiobookSessionCallback.buttons(this, bridge.nowPlaying)
         if (current.mediaButtonPreferences != buttons) current.setMediaButtonPreferences(buttons)
+        val bookUuid = bridge.nowPlaying?.bookUuid
+        if (bookUuid != browseBookUuid) {
+            browseBookUuid = bookUuid
+            refreshContinueListening()
+        }
+    }
+
+    private fun refreshContinueListening() {
+        session?.notifyChildrenChanged(CarContinueListening.CONTINUE_ID, MAX_CONTINUE_CARDS, null)
+    }
+
+    private fun selectCarBook(selection: CarBookSelection) {
+        val playback = controller.get()
+        if (playback.state.value.book?.bookUuid != selection.bookUuid) {
+            playback.load(selection.bookUuid, selection.bookFileId, positionSeconds = null, autoplay = false)
+        }
     }
 
     override fun onDestroy() {
         bridge.removeNowPlayingListener(::refreshTransportButtons)
+        continueListening.close()
         bridge.detach()
         bridge.mediaSession = null
         session?.release()

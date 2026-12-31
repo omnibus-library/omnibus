@@ -1,4 +1,5 @@
 <resources>
+    <string name="audiobook_car_continue_unavailable">Couldn’t load recent audiobooks</string>
     <!-- The system's name for the notification channel of audiobook playback. -->
     <string name="audiobook_playback_notification_channel">Audiobook playback</string>
     <!-- The notification and lock-screen button that goes back 15 seconds. -->

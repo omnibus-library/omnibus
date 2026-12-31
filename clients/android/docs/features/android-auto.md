@@ -10,11 +10,11 @@ Omnibus in Android Auto lets a listener play their audiobooks from the car's scr
 
 ## Playback MVP verification
 
-The playback MVP starts with an audiobook loaded on the phone. The broader requirements below describe the planned Library and car-specific resume behavior.
+The playback MVP includes the audiobook cards from Home's Continue list and shared Now Playing controls. The broader requirements below describe the planned full Library and car-specific resume behavior.
 
 1. From `clients/android`, run `./gradlew assembleDebug` and install the build with `adb install -r app/build/outputs/apk/debug/app-debug.apk`.
 2. On the phone, enable Android Auto developer mode and **Unknown sources**. For the Desktop Head Unit, install **Android Auto Desktop Head Unit Emulator** in SDK Manager, start the head-unit server in Android Auto's developer menu, run `adb forward tcp:5277 tcp:5277`, and start `desktop-head-unit` from the SDK's `extras/google/auto` directory. For a vehicle check, connect the phone to Android Auto while parked. [Android Auto testing instructions](https://developer.android.com/training/cars/testing)
-3. Before loading a book, open Omnibus on the head unit and confirm that it offers no book selection and starts no audio. Then load a book on the phone. Check that Now Playing is reachable both during playback and while paused, including with the phone screen locked.
+3. Open Omnibus from the head-unit launcher with the phone app closed. Compare Continue Listening with the audiobook cards on Home, including order, cover, and progress. Select a card and confirm that Android Auto opens Now Playing at the saved position. With a book already loaded on the phone, select that card and confirm that its current position is preserved. Opening the list alone should leave playback as it was.
 4. Confirm that the cover, current chapter title, elapsed position, and total chapter runtime match the loaded audiobook. Drag the scrubber within a chapter and confirm that the car and phone show the corresponding position. Pause, play, skip back 15 seconds, skip forward 30 seconds, and exercise both chapter buttons, including from overflow when present. Check that hardware previous and next apply the time skips.
 5. Move to the final chapter, then load a book without chapter markers. Verify that Next chapter is unavailable in the final chapter and that a chapterless book uses the whole-book timeline with no chapter buttons. Record the host version, control placement, time-label format, and any differences from the approved mockups.
 

@@ -12,9 +12,9 @@ import com.android.tools.screenshot.PreviewTest
 import com.omnibus.omnibus.data.library.Book
 import com.omnibus.omnibus.data.library.Creator
 import com.omnibus.omnibus.data.library.ProgressFormat
-import com.omnibus.omnibus.feature.library.ContinueCard
-import com.omnibus.omnibus.feature.library.PositionLabel
-import com.omnibus.omnibus.feature.library.RelativeAge
+import com.omnibus.omnibus.data.library.ContinueCard
+import com.omnibus.omnibus.data.library.PositionLabel
+import com.omnibus.omnibus.data.library.RelativeAge
 import com.omnibus.omnibus.feature.library.continuePageCount
 import com.omnibus.omnibus.screenshot.Shot
 

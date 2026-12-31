@@ -1,5 +1,14 @@
 package com.omnibus.omnibus.feature.library
 
+import com.omnibus.omnibus.data.library.PositionLabel
+import com.omnibus.omnibus.data.library.RelativeAge
+import com.omnibus.omnibus.data.library.cardId
+import com.omnibus.omnibus.data.library.continueCardsOf
+import com.omnibus.omnibus.data.library.formatDuration
+import com.omnibus.omnibus.data.library.fraction
+import com.omnibus.omnibus.data.library.positionLabelOf
+import com.omnibus.omnibus.data.library.relativeAgeOf
+import com.omnibus.omnibus.data.library.resumeMedium
 import com.omnibus.omnibus.data.library.PositionConfidence
 import com.omnibus.omnibus.data.library.ProgressFormat.Listening
 import com.omnibus.omnibus.data.library.ProgressFormat.Reading
@@ -8,11 +17,11 @@ import com.omnibus.omnibus.data.library.randomBook
 import com.omnibus.omnibus.data.library.about
 import com.omnibus.omnibus.data.library.randomResumePoint
 import com.omnibus.omnibus.data.library.withRecord
-import com.omnibus.omnibus.feature.library.PositionLabel.Chapter
-import com.omnibus.omnibus.feature.library.PositionLabel.InProgress
-import com.omnibus.omnibus.feature.library.PositionLabel.Part
-import com.omnibus.omnibus.feature.library.PositionLabel.PercentRead
-import com.omnibus.omnibus.feature.library.PositionLabel.TimeLeft
+import com.omnibus.omnibus.data.library.PositionLabel.Chapter
+import com.omnibus.omnibus.data.library.PositionLabel.InProgress
+import com.omnibus.omnibus.data.library.PositionLabel.Part
+import com.omnibus.omnibus.data.library.PositionLabel.PercentRead
+import com.omnibus.omnibus.data.library.PositionLabel.TimeLeft
 import com.omnibus.omnibus.testing.randomLong
 import com.omnibus.omnibus.testing.randomString
 import io.kotest.core.spec.style.DescribeSpec

@@ -8,12 +8,14 @@ import android.view.KeyEvent
 import androidx.annotation.OptIn
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaController
 import androidx.media3.session.MediaLibraryService.MediaLibrarySession
 import androidx.media3.session.MediaSession
 import androidx.media3.session.SessionResult
 import androidx.test.platform.app.InstrumentationRegistry
+import com.omnibus.omnibus.data.audiobook.playback.AudioSource
 import com.omnibus.omnibus.data.audiobook.playback.RemotePressFilter
 import com.omnibus.omnibus.data.audiobook.playback.RemoteTransport
 import com.omnibus.omnibus.di.TimeSource
@@ -101,7 +103,7 @@ class AudiobookSessionCallbackTest {
         assertEquals(KeyEvent.ACTION_DOWN, RemoteTransport.ACTION_DOWN)
     }
 
-    // Scenario: android-auto-playback › Open Omnibus with no book loaded
+    // Scenario: android-auto-playback › Open Omnibus with no recent audiobooks
     @Test
     fun androidAutoCannotRequestPlayOnAnEmptySession() {
         onMain {
@@ -150,6 +152,57 @@ class AudiobookSessionCallbackTest {
         val paused = onMain { phone.currentPosition }
         onMain { platform.transportControls.play() }
         awaitUntil("the phone player to resume") { phone.isPlaying && phone.currentPosition >= paused }
+    }
+
+    // Scenario: android-auto-playback › Resume an audiobook with the phone app closed
+    // Scenario: android-auto-playback › Select the audiobook already playing
+    @Test
+    fun legacyPlayFromMediaIdUsesTheSharedPlayer() {
+        val fixture = CarContinueFixture(context)
+        try {
+            val mediaId = awaitOnMain { requireNotNull(fixture.source.listing(0, 10, null).value).single().mediaId }
+            val parts = localParts(context, "car-resume", FIXTURE_PART_SECONDS)
+            val exo = onMain { factory.createPlayer().apply { setAudioAttributes(audioAttributes, false) } }
+            var requestedBook: CarBookSelection? = null
+            val playbackSession = onMain {
+                val forwarding = ChapterForwardingPlayer(
+                    exo, PlaybackServiceBridge(), RemotePressFilter(TimeSource { nowMillis }),
+                    onCarBookSelected = { selection ->
+                        requestedBook = selection
+                        if (exo.mediaItemCount == 0) {
+                            val source = AudioSource.Parts(selection.bookUuid, parts, emptyMap())
+                            exo.setMediaSource(factory.mediaSource(source, DefaultDataSource.Factory(context)), 25_000L)
+                            exo.prepare()
+                        }
+                    },
+                    onPlayRequested = exo::play,
+                )
+                player = forwarding
+                val callback = AudiobookSessionCallback(forwarding, fixture.source) {
+                    error("A car card routes to the selected book")
+                }
+                MediaLibrarySession.Builder(context, forwarding, callback)
+                    .setId("car-resume-${UUID.randomUUID()}")
+                    .build().also { session = it; forwarding.session = it }
+            }
+            val platform = onMain { PlatformController(context, playbackSession.platformToken) }
+
+            onMain { platform.transportControls.playFromMediaId(mediaId, null) }
+            awaitUntil("the selected audiobook to play at the saved location") {
+                exo.isPlaying && exo.currentMediaItem?.mediaId == "1" && exo.currentPosition >= 25_000L
+            }
+            assertEquals(CarBookSelection("1", 101L), onMain { requestedBook })
+
+            onMain { platform.transportControls.pause() }
+            awaitUntil("the audiobook to pause") { !exo.playWhenReady }
+            seekTo(exo, 70_000L)
+            onMain { platform.transportControls.playFromMediaId(mediaId, null) }
+            awaitUntil("the loaded audiobook to continue without seeking back") {
+                exo.isPlaying && exo.currentPosition >= 70_000L
+            }
+        } finally {
+            fixture.source.close()
+        }
     }
 
     private fun seekTo(exo: ExoPlayer, bookMs: Long) {
