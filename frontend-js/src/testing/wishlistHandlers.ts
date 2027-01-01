@@ -455,10 +455,7 @@ export function wishlistFake({
       }
       const own = state.entries.get(viewer) ?? [];
       if (!own.some((e) => e.uuid === uuid)) {
-        state.entries.set(viewer, [
-          ...own,
-          { uuid, addedAt: addedNow() },
-        ]);
+        state.entries.set(viewer, [...own, { uuid, addedAt: addedNow() }]);
       }
       return HttpResponse.json({ book_uuid: uuid });
     }),
