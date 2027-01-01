@@ -34,7 +34,7 @@ type FakeBook = {
 /** One entry on a reader's list, when it was added in Unix seconds. */
 type FakeEntry = { uuid: string; addedAt: number };
 
-const THIS_YEAR = new Date().getUTCFullYear();
+const THIS_YEAR = new Date().getFullYear();
 
 /** Noon on a day this year, on the viewer's calendar, so the page shows it as that month and day. */
 const thisYear = (month: number, day: number) =>
@@ -206,6 +206,14 @@ export function wishlistFake({
     };
   };
 
+  // The fixtures sit on this year's dates, which early in a year are still
+  // ahead of today; an add must still land newest, as it does on the server.
+  const addedNow = () =>
+    Math.max(
+      Math.floor(Date.now() / 1000),
+      ...[...state.entries.values()].flat().map((e) => e.addedAt + 1),
+    );
+
   /** One reader's list, newest first. */
   const listOf = (id: number) =>
     [...(state.entries.get(id) ?? [])]
@@ -327,7 +335,7 @@ export function wishlistFake({
       const existing = own.find((e) => e.uuid === uuid);
       const entry = existing ?? {
         uuid,
-        addedAt: Math.floor(Date.now() / 1000),
+        addedAt: addedNow(),
       };
       if (!existing) state.entries.set(viewer, [...own, entry]);
       return HttpResponse.json({
@@ -449,7 +457,7 @@ export function wishlistFake({
       if (!own.some((e) => e.uuid === uuid)) {
         state.entries.set(viewer, [
           ...own,
-          { uuid, addedAt: Math.floor(Date.now() / 1000) },
+          { uuid, addedAt: addedNow() },
         ]);
       }
       return HttpResponse.json({ book_uuid: uuid });
